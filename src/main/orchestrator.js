@@ -16,8 +16,19 @@ const { Memory, day } = require('./memory');
 const { Scheduler } = require('./scheduler');
 const { Conversations } = require('./conversations');
 const { assistantOf, findByName, exists } = require('./assistants');
-// "switch to FRIDAY", "let KAREN take over", "change to EDITH". The name is matched against every assistant.
-const SWITCH_TO = /^(?:(?:please |can you |could you )?(?:switch|change|swap)(?: over)? to|let|bring in) ([a-z0-9 ]{2,30}?)(?: take over| in)?(?: please)?$/;
+// "switch to FRIDAY", "let KAREN take over", "change to EDITH", and in German "wechsel zu JARVIS",
+// "wechsle auf FRIDAY", "schalte um auf KAREN", "switche zu VISION". The name is matched against every assistant.
+const SWITCH_TO = /^(?:(?:please |can you |could you )?(?:switch|change|swap)(?: over)? to|let|bring in|(?:bitte )?(?:(?:wechsel|wechsle|wechsele|switche?)(?: mal)? (?:zu|auf|to)|schalte?(?: mal)?(?: um)? (?:zu|auf))) ([a-z0-9 ]{2,30}?)(?: take over| in)?(?: please| bitte)?$/;
+// How speech recognition mishears a name after "switch to". Only here: as wake words these would fire on ordinary speech.
+const SWITCH_ALIASES = { edit: 'edith', edits: 'edith', freitag: 'friday' };
+
+/** "wechsel zu Edith", "switch to edit" → that assistant's id, or '' when it isn't a switch command. */
+function switchTarget(text, cfg) {
+  const sw = SWITCH_TO.exec(String(text || '').toLowerCase().trim().replace(/[.!?,]+/g, ''));
+  if (!sw) return '';
+  const name = sw[1].replace(/^the /, '');
+  return findByName(name, cfg) || (SWITCH_ALIASES[name] ? findByName(SWITCH_ALIASES[name], cfg) : '');
+}
 
 const STOP_WORDS = ['wait', 'stop', 'hold on', 'cancel', 'never mind', 'nevermind', 'quiet', 'shut up', "that's all", 'thats all', 'enough', 'okay stop', 'ok stop'];
 const FILLERS = ['On it.', 'One moment.', 'Right away.', 'Let me see.'];
@@ -885,8 +896,7 @@ class Orchestrator extends EventEmitter {
     const t = c.toLowerCase();
     if (source.kind === 'telegram' || source.kind === 'peer') return null;
     const done = () => this.finishedTurn();
-    const sw = SWITCH_TO.exec(t.trim().replace(/[.!?,]+/g, ''));
-    const to = sw && findByName(sw[1].replace(/^the /, ''), this.cfg);
+    const to = switchTarget(t, this.cfg);
     if (to) return () => { this.requestSwitch(to); done(); };
     const p = this.pendingApproval;
     if (p && Date.now() - p.at < 120000) {
@@ -956,4 +966,4 @@ class Orchestrator extends EventEmitter {
   }
 }
 
-module.exports = { Orchestrator, radioQuery };
+module.exports = { Orchestrator, radioQuery, switchTarget };

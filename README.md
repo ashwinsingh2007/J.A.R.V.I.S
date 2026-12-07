@@ -60,7 +60,7 @@ KAREN triages your inbox, drafts replies in your tone, keeps track of who's wait
 
 EDITH looks after JARVIS. Ask her to change something in JARVIS and she opens an issue, makes the change on its own branch in a separate git worktree, runs the checks and tests, and opens a pull request for you to review. She never merges it herself. Once you've merged it, tell her: she pulls it, builds JARVIS.app and restarts JARVIS as soon as it's idle. She also checks that JARVIS is healthy, keeps the memory tidy and looks after the Mac's RAM, CPU and disk. Only an agent with "May change JARVIS's own code" switched on in its guardrails can do this, and by default that's only EDITH. Even she can't edit the checkout JARVIS runs from, `~/.claude` or your keys. Builds use the signing identity in `~/.jarvis/build.env` (`JARVIS_SIGN_ID=…`), so macOS keeps JARVIS's permissions.
 
-Pick one in Setup, switch by clicking another one on the HUD's home screen, or say "switch to FRIDAY". Each one answers to its own name and has its own voice. Brain, model and voice changes are saved per assistant in the Agents tab. A switch waits until any running background job has finished.
+Pick one in Setup, switch by clicking another one on the HUD's home screen, or say "switch to FRIDAY" (in German "wechsel zu FRIDAY" or "schalte um auf FRIDAY"). Each one answers to its own name and has its own voice. Brain, model and voice changes are saved per assistant in the Agents tab. A switch waits until any running background job has finished.
 
 The Agents tab lists every assistant. Open one to change it without switching to it:
 
@@ -205,7 +205,7 @@ Without a signing identity, `./build.sh` signs the app ad hoc, which gives every
 | Say | What happens |
 |---|---|
 | "Jarvis, wake up" | It starts listening, and every sentence is a command. |
-| "Switch to FRIDAY" | Another assistant takes over, with the same memory and conversation. Say its name from then on. |
+| "Switch to FRIDAY" or "Wechsel zu FRIDAY" | Another assistant takes over, with the same memory and conversation. Say its name from then on. |
 | Pause for 3 seconds, or end with "over" | Sends what you said. |
 | "Jarvis" while it's talking | Stops it. |
 | "Friday, wake up" while viewing a computer whose agent is FRIDAY | Talks to that computer's agent. Its answer is spoken here in its voice. |

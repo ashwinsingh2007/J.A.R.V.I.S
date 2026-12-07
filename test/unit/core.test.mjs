@@ -247,6 +247,22 @@ test('the user can make their own assistant and rewrite any persona', () => {
   fs.rmSync(C.CONFIG_FILE);
 });
 
+test('"switch to" works in English and German, and hears "edit" as EDITH only there', () => {
+  const { switchTarget } = require('../../src/main/orchestrator');
+  const c = { ...C.DEFAULTS };
+  const cases = {
+    'switch to FRIDAY': 'friday', 'Switch to the Vision.': 'vision', 'let KAREN take over': 'karen', 'change to EDITH please': 'edith',
+    'Wechsel zu Jarvis.': 'jarvis', 'wechsle zu Edith': 'edith', 'wechsel auf Friday': 'friday', 'schalte um auf Karen': 'karen',
+    'schalte zu Vision': 'vision', 'switche zu Jarvis': 'jarvis', 'switche to Jarvis': 'jarvis', 'bitte wechsel mal zu Karen': 'karen',
+    'wechsel zu Freitag': 'friday', 'switch to edit': 'edith', 'Wechsel zu edit!': 'edith',
+  };
+  for (const [said, id] of Object.entries(cases)) assert.equal(switchTarget(said, c), id, said);
+  for (const said of ['ich gehe heute zu Edith', 'edit the file', 'switch to edit mode', 'wechsel zu einem anderen Thema', 'schalte das Licht um',
+    'kannst du die Datei edit', 'zu Jarvis', 'switch to', 'wechsel zu', 'edit']) {
+    assert.equal(switchTarget(said, c), '', said);
+  }
+});
+
 test('the Agents tab can set any assistant\'s brain and voice, not only the one in use', () => {
   fs.writeFileSync(C.CONFIG_FILE, JSON.stringify({ onboarded: true, assistant: 'jarvis' }));
   C.saveSettings('karen', { brainProvider: 'gemini', geminiModel: ' gemini-pro-latest ', kokoroSpeed: 9, effort: 'extreme', model: 'haiku', wakeWords: ['x'], ttsEngine: 'edge' });
