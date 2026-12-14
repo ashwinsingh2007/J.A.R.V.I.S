@@ -1,6 +1,7 @@
 // The macOS permissions JARVIS uses, for the Setup and Settings permission lists: check each one,
 // and ask for it (show the system dialog, or open the right System Settings pane when it was denied).
 const fs = require('fs');
+const os = require('os');
 const path = require('path');
 const { run, paths } = require('./util');
 
@@ -10,14 +11,16 @@ const PANES = {
   ax: 'Privacy_Accessibility',
   screen: 'Privacy_ScreenCapture',
   iterm: 'Privacy_Automation',
+  disk: 'Privacy_AllFiles',
 };
+const CHAT_DB = path.join(os.homedir(), 'Library', 'Messages', 'chat.db');
 
 /**
  * "allowed" | "not-asked" | "denied" | "unknown" for each, plus "absent" for iTerm when it isn't installed,
  * and "no-helper" for the microphone and speech when the speech helper isn't built (it needs macOS 14).
  */
 async function state(earsBin) {
-  const out = { mic: 'unknown', speech: 'unknown', ax: 'unknown', screen: 'unknown', iterm: 'absent' };
+  const out = { mic: 'unknown', speech: 'unknown', ax: 'unknown', screen: 'unknown', iterm: 'absent', disk: diskState(CHAT_DB) };
   if (!earsBin || !fs.existsSync(earsBin)) {
     out.mic = out.speech = 'no-helper';
   } else {
@@ -32,6 +35,13 @@ async function state(earsBin) {
   }
   if (fs.existsSync('/Applications/iTerm.app')) out.iterm = await itermState(false);
   return out;
+}
+
+/** Full Disk Access, which reading iMessages needs: macOS refuses to open the Messages database without it. */
+function diskState(file) {
+  try { fs.closeSync(fs.openSync(file, 'r')); return 'allowed'; } catch (e) {
+    return e.code === 'EPERM' || e.code === 'EACCES' ? 'not-asked' : 'unknown';
+  }
 }
 
 /** Apple Events to iTerm. Asking only when iTerm is running avoids starting it just to check. */
@@ -62,10 +72,13 @@ async function ask(which, { earsBin, openPane, notify }) {
     return now;
   } else if (which === 'iterm') {
     if ((await itermState(true)) === 'denied') openPane(PANES.iterm);
+  } else if (which === 'disk') {
+    // macOS has no dialog for Full Disk Access: the user turns JARVIS on in the list.
+    if (diskState(CHAT_DB) !== 'allowed') openPane(PANES.disk);
   } else if (which === 'notifications') {
     notify('JARVIS', 'Reminders will show up here.');
   }
   return state(earsBin);
 }
 
-module.exports = { state, ask, PANES };
+module.exports = { state, ask, diskState, PANES };

@@ -518,6 +518,7 @@
               <li data-perm="ax"><b>Accessibility<small class="pd">Use other apps when you ask</small></b><i class="chip"></i><button class="btn"></button></li>
               <li data-perm="screen"><b>Screen Recording<small class="pd">Look at a window when a job needs it</small></b><i class="chip"></i><button class="btn"></button></li>
               <li data-perm="iterm"><b>Control iTerm<small class="pd">Read and type into your sessions</small></b><i class="chip"></i><button class="btn"></button></li>
+              <li data-perm="disk"><b>Full Disk Access<small class="pd">Read the iMessages you send JARVIS</small></b><i class="chip"></i><button class="btn"></button></li>
             </ul>
           </div>
           <p class="note">After a "Don't Allow", the button opens the right page in System Settings. Turn JARVIS on there and come back.</p>
@@ -565,6 +566,14 @@
               <li><b>Bot token</b><input class="key" id="x-tg-token" type="password" placeholder="stored, leave empty to keep" autocomplete="off"><button class="btn" data-btest="telegram">Test</button></li>
               <li><b>Chat id</b><input class="key" id="x-tg-chat" type="number" placeholder="sent by your bot"></li>
               <li><b>Voice replies</b><label class="tog"><input id="x-tg-voice" type="checkbox"><span></span></label></li>
+            </ul>
+          </div>
+          <h3>iMessage</h3>
+          <p class="note">Text JARVIS from your iPhone. It reads only your own chat, from the handles below, and needs Full Disk Access (Access). A separate Apple ID on this Mac works best.</p>
+          <div class="group">
+            <ul class="rows form">
+              <li><b>On</b><label class="tog"><input id="x-im-on" type="checkbox"><span></span></label></li>
+              <li><b>Your handles</b><input class="key" id="x-im-handles" type="text" placeholder="+15551234567, you@icloud.com" autocomplete="off"></li>
             </ul>
           </div>
           <h3>Claude Code sessions</h3>

@@ -72,6 +72,10 @@ const DEFAULTS = {
   telegramToken: '',
   telegramChatId: 0,
   telegramVoiceReplies: true,
+
+  // iMessage: JARVIS reads texts from these handles only (the user's own phone number or Apple ID email).
+  imessageEnabled: false,
+  imessageHandles: [],
 };
 
 let safeStorage = null;
@@ -176,6 +180,9 @@ function sanitize(cfg) {
   }
   const chat = Number(cfg.telegramChatId);
   cfg.telegramChatId = Number.isSafeInteger(chat) ? chat : 0;
+  cfg.imessageEnabled = cfg.imessageEnabled === true;
+  cfg.imessageHandles = (Array.isArray(cfg.imessageHandles) ? cfg.imessageHandles : String(cfg.imessageHandles || '').split(','))
+    .filter((h) => typeof h === 'string').map((h) => h.trim()).filter((h) => h && h.length <= 80).slice(0, 5);
   for (const k of ['honorific', 'model', 'anthropicModel', 'geminiModel', 'ollamaModel', 'ollamaUrl', 'speechLocale', 'kokoroVoice', 'edgeVoice', 'nativeVoice', 'elevenLabsVoiceId', 'elevenLabsModel']) {
     cfg[k] = typeof cfg[k] === 'string' && cfg[k].trim() ? cfg[k].trim() : DEFAULTS[k];
   }
