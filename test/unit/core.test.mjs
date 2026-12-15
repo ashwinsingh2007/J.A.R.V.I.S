@@ -346,3 +346,32 @@ test('echo cancellation runs only while JARVIS talks or music plays, and switche
   t.mock.timers.tick(60000);
   assert.deepEqual(sent, [true, false, true, true], '"always" never switches it off');
 });
+
+test('ElevenLabs picked without a key falls back, and a key saved later applies without a restart', () => {
+  const { Orchestrator } = require('../../src/main/orchestrator');
+  const Speaker = require('../../src/main/speaker');
+  const { Ears } = require('../../src/main/ears');
+  const cfg = { ...C.DEFAULTS, ttsEngine: 'elevenlabs', sttEngine: 'elevenlabs', elevenLabsApiKey: '' };
+  const speaker = Object.assign(Object.create(Speaker.prototype), { cfg, kokoro: null, stop() {} });
+  speaker.reconfigure();
+  assert.equal(speaker.engine, 'native', 'no key: the macOS voice, never silence');
+  const cloud = [];
+  const ears = Object.assign(Object.create(Ears.prototype), { cfg, cloudWanted: false, openCloud: () => cloud.push('open'), closeCloud: () => cloud.push('close') });
+  ears.setAwake(true);
+  assert.deepEqual(cloud, [], 'no key: on-device listening only');
+  const o = Object.assign(Object.create(Orchestrator.prototype), {
+    cfg, speaker, ears, wake: { conversationMode: true }, sendStats() {},
+  });
+  cfg.elevenLabsApiKey = 'sk_test';
+  o.applySettings(['elevenLabsApiKey']);
+  assert.equal(speaker.engine, 'elevenlabs', 'the new key switches the voice over at once');
+  assert.deepEqual(cloud, ['open'], 'and the ears, while awake');
+  // Neither set to ElevenLabs: a new key leaves them alone.
+  let reconfigured = 0;
+  const p = Object.assign(Object.create(Orchestrator.prototype), {
+    cfg: { ...C.DEFAULTS, ttsEngine: 'native', sttEngine: 'apple' }, speaker: { reconfigure: () => reconfigured++ },
+    ears: { setAwake: () => assert.fail('ears restarted for nothing') }, wake: { conversationMode: true }, sendStats() {},
+  });
+  p.applySettings(['elevenLabsApiKey']);
+  assert.equal(reconfigured, 0);
+});
