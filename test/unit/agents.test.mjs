@@ -18,7 +18,6 @@ require('../../src/main/util').initPaths(ROOT);
 const A = require('../../src/main/assistants');
 const { systemPrompt, workerPrompt, claudeSettings, claudeDisallowed } = require('../../src/main/brain/common');
 const { Memory, ownFile, memoryEnv } = require('../../src/main/memory');
-const tools = require('../../src/main/brain/tools');
 
 const cfgFor = (id) => { C.save({ assistant: id }); return C.load(); };
 
@@ -73,13 +72,14 @@ test('the brain and the worker may not type to JARVIS through the jarvis command
   assert.match(off, /Bash\(\*jarvis\.sock\*\)/);
 });
 
-test('the API brains refuse tools and folders an agent may not use', async () => {
+test('VISION runs on Claude Code, with the same tool and folder limits as the rest', () => {
   C.saveProfile('vision', { tools: ['browser', 'terminals', 'screen', 'files', 'reminders'], blockedPaths: [path.join(HOME, 'Private')] });
   const cfg = cfgFor('vision');
-  assert.match(await tools.execute('run_script', { script: 'mac.sh', args: ['battery'] }, cfg), /switched off/);
-  fs.mkdirSync(path.join(HOME, 'Private'), { recursive: true });
-  fs.writeFileSync(path.join(HOME, 'Private', 'x.txt'), 'secret');
-  assert.match(await tools.execute('read_file', { path: '~/Private/x.txt' }, cfg), /off limits/);
+  assert.equal(cfg.model, 'sonnet');
+  assert.equal(A.assistantOf('vision', cfg).role, 'research');
+  assert.match(claudeDisallowed(cfg), /Bash\(\*mac\.sh\*\)/);
+  const deny = JSON.parse(claudeSettings(cfg)).permissions.deny;
+  assert.ok(deny.includes(`Read(/${path.join(HOME, 'Private')}/**)`));
   C.saveProfile('vision', { tools: null, blockedPaths: null });
 });
 
@@ -110,7 +110,7 @@ test('EDITH maintains JARVIS: only a maintainer may work on its code, and never 
   const a = A.assistantOf('edith', cfg);
   assert.ok(a.maintainer);
   assert.equal(a.role, 'maintainer');
-  assert.equal(cfg.brainProvider, 'claude-code');
+  assert.equal(cfg.model, 'opus');
   assert.match(systemPrompt(cfg), /MAINTAINING JARVIS \(you are/);
   assert.match(workerPrompt(cfg), /maintain\.sh start/);
   let deny = JSON.parse(claudeSettings(cfg)).permissions.deny;

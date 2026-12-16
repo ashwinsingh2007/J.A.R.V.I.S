@@ -1,14 +1,11 @@
-// Picks the brain: Claude Code if installed and signed in, else the Anthropic
-// API if a key is set, else Gemini if a key is set, else a local Ollama model.
-// "brainProvider" in the config forces one.
-const { findClaude, run, log } = require('../util');
+// The brain is Claude Code: one long-lived `claude -p` process (claude-code.js), with its background
+// worker as a subagent. This finds Claude Code on the Mac and says whether it is ready to use.
+const { findClaude, run } = require('../util');
 const ClaudeCodeBrain = require('./claude-code');
-const ApiBrain = require('./api-brain');
-const { Worker } = require('./worker');
 
-/** What is available on this Mac. Used by onboarding and at start-up. */
-async function detect(cfg) {
-  const out = { claude: { path: null, version: '', loggedIn: false }, anthropic: { key: !!cfg.anthropicApiKey }, gemini: { key: !!cfg.geminiApiKey }, ollama: { running: false, models: [] } };
+/** Claude Code on this Mac: where it is, its version, and whether it is signed in. */
+async function detect() {
+  const out = { claude: { path: null, version: '', loggedIn: false } };
   const claude = findClaude();
   if (claude) {
     out.claude.path = claude;
@@ -16,75 +13,30 @@ async function detect(cfg) {
     const auth = (await run(claude, ['auth', 'status'], { timeout: 15000 })).out;
     out.claude.loggedIn = /"loggedIn":\s*true/.test(auth);
   }
-  try {
-    const r = await fetch(`${cfg.ollamaUrl.replace(/\/$/, '')}/api/tags`, { signal: AbortSignal.timeout(2500) });
-    if (r.ok) { out.ollama.running = true; out.ollama.models = ((await r.json()).models || []).map((m) => m.name); }
-  } catch {}
   return out;
 }
 
-/** What the assistant's chosen brain still needs on this Mac, or '' when it can run ('auto' always can). */
-function unavailable(cfg, found) {
-  switch (cfg.brainProvider) {
-    case 'claude-code': return !found.claude.path ? 'Claude Code, which is not installed' : !found.claude.loggedIn ? 'Claude Code, which needs you to sign in' : '';
-    case 'anthropic': return cfg.anthropicApiKey ? '' : 'an Anthropic API key';
-    case 'gemini': return cfg.geminiApiKey ? '' : 'a Gemini API key';
-    case 'ollama': return found.ollama.running ? '' : 'Ollama, which is not running on this Mac';
-    default: return '';
-  }
-}
-
-/** The brain to run. A chosen brain that can't run here falls back to the best one that can. */
-function choose(cfg, found) {
-  const want = unavailable(cfg, found) ? 'auto' : cfg.brainProvider || 'auto';
-  if (want === 'claude-code' || (want === 'auto' && found.claude.path && found.claude.loggedIn)) {
-    if (found.claude.path) return 'claude-code';
-  }
-  if (want === 'anthropic' || (want === 'auto' && cfg.anthropicApiKey)) {
-    if (cfg.anthropicApiKey) return 'anthropic';
-  }
-  if (want === 'gemini' || (want === 'auto' && cfg.geminiApiKey)) {
-    if (cfg.geminiApiKey) return 'gemini';
-  }
-  if (want === 'ollama' || want === 'auto') return 'ollama';
-  return found.claude.path ? 'claude-code' : cfg.anthropicApiKey ? 'anthropic' : cfg.geminiApiKey ? 'gemini' : 'ollama';
+/** What Claude Code still needs on this Mac, or '' when it can run. */
+function unavailable(found) {
+  const c = (found && found.claude) || {};
+  return !c.path ? 'Claude Code, which is not installed' : !c.loggedIn ? 'Claude Code, which needs you to sign in' : '';
 }
 
 /** opts.fresh: another assistant took over, so start a new session from the shared conversation. */
 function create(cfg, found, opts = {}) {
-  const kind = choose(cfg, found);
-  const missing = unavailable(cfg, found);
-  log(`brain: provider ${kind} (setting: ${cfg.brainProvider}${missing ? `, which needs ${missing}` : ''})`);
-  const brain = make(cfg, found, kind, opts);
-  brain.fallback = missing;
-  return brain;
-}
-
-function make(cfg, found, kind, opts) {
-  if (kind === 'claude-code') return new ClaudeCodeBrain(cfg, found.claude.path, opts);
-  if (kind === 'ollama' && found.ollama.models.length && !found.ollama.models.some((m) => m === cfg.ollamaModel || m.startsWith(cfg.ollamaModel + ':'))) {
-    log(`brain: ollama model ${cfg.ollamaModel} not installed; using ${found.ollama.models[0]}`);
-    cfg = { ...cfg, ollamaModel: found.ollama.models[0] };
-  }
-  // The background worker takes heavy jobs off a brain that isn't Claude Code, when Claude Code is here to run it.
-  // The worker setting is read per turn, so switching her off in Settings applies at once.
-  const worker = found.claude.path && found.claude.loggedIn ? new Worker(cfg, found.claude.path) : null;
-  log(`brain: worker ${worker ? `on Claude Code · ${cfg.agentModel}${cfg.worker === 'off' ? ' (switched off)' : ''}` : 'none (Claude Code not available)'}`);
-  return new ApiBrain(cfg, kind, worker, opts);
+  return new ClaudeCodeBrain(cfg, found.claude.path, opts);
 }
 
 /**
  * One reply from an assistant that may not be the one in use, for "Try it" in the Agents tab: its own
- * brain, model and prompt, no tools and nothing saved, so the conversation and memory are untouched.
+ * model and prompt, no tools and nothing saved, so the conversation and memory are untouched.
  */
 async function tryAgent(cfg, found, text) {
   const { systemPrompt } = require('./common');
-  const why = unavailable(cfg, found);
+  const why = unavailable(found);
   if (why) throw new Error(`It needs ${why}.`);
-  const kind = choose(cfg, found);
   const system = systemPrompt(cfg, 'This is a test from the Agents tab: the user is trying you out. Answer as you normally would, but you have no tools here, so say what you would do instead of doing it.');
-  if (kind === 'claude-code') return ClaudeCodeBrain.prototype.complete.call({ claudePath: found.claude.path, cfg }, system, text);
-  return ApiBrain.prototype.complete.call({ kind, cfg }, system, text);
+  return ClaudeCodeBrain.prototype.complete.call({ claudePath: found.claude.path, cfg }, system, text);
 }
 
-module.exports = { detect, create, choose, unavailable, tryAgent };
+module.exports = { detect, create, unavailable, tryAgent };

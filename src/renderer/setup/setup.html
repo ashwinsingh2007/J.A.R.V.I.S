@@ -54,12 +54,12 @@
         <option value="jarvis">JARVIS · Balanced: fast and smart</option>
         <option value="friday">FRIDAY · Maximum: the smartest, slower to answer</option>
         <option value="karen">KAREN · Light: the fastest and cheapest</option>
-        <option value="edith">EDITH · Private: a local model on this Mac (needs Ollama)</option>
-        <option value="vision">VISION · No Claude needed: Google's Gemini</option>
+        <option value="edith">EDITH · Maintainer: looks after JARVIS and this Mac</option>
+        <option value="vision">VISION · Research: reads widely and checks the sources</option>
       </select>
       <p class="note">They all do everything, with the same memory. They differ in how they run and how they sound. You can switch any time on the HUD.</p>
     </div>
-    <div class="callout">Everything stays on this Mac unless you pick a cloud service. Keys are encrypted with your macOS Keychain.</div>
+    <div class="callout">Speech recognition and the default voice run on this Mac. Keys are encrypted with your macOS Keychain.</div>
   </section>
 
   <!-- APPEARANCE -->
@@ -88,15 +88,12 @@
   <section data-step="brain">
     <p class="eyebrow">Step 3</p>
     <h1>Brain</h1>
-    <p class="lead">This is what JARVIS thinks with. Pick one and get it working here; you can change it later.</p>
+    <p class="lead">JARVIS thinks with Claude Code, using your Claude plan or an Anthropic API key. It steers your coding sessions, works in your Chrome and runs long jobs in the background.</p>
     <div class="cards" id="brain-cards">
-      <button class="card" data-brain="claude-code"><b>Claude Code</b><small>The most capable. Steers your coding sessions, works in your Chrome and runs long jobs in the background. Uses your Claude plan.</small><span class="chip" id="cc-status"></span></button>
-      <button class="card" data-brain="ollama"><b>Ollama</b><small>Free and private: the model runs on this Mac. Best for everyday questions and quick tasks.</small><span class="chip" id="ollama-status"></span></button>
-      <button class="card" data-brain="gemini"><b>Gemini</b><small>Google's models with your own key. Has a free tier. Smaller, sandboxed tool set.</small><span class="chip" id="gemini-status"></span></button>
-      <button class="card" data-brain="anthropic"><b>Anthropic API</b><small>Claude with your own API key, pay per use. Smaller, sandboxed tool set.</small><span class="chip" id="api-status"></span></button>
+      <div class="card on"><b>Claude Code</b><small>Install it once and sign in, with a Claude plan or an Anthropic Console account.</small><span class="chip" id="cc-status"></span></div>
     </div>
 
-    <div class="group" data-for="claude-code">
+    <div class="group show">
       <h3>Claude Code</h3>
       <p class="note" id="cc-help"></p>
       <div class="grid2" id="cc-fields">
@@ -104,47 +101,12 @@
         <div class="field"><label for="effort">Effort</label><select id="effort"><option>low</option><option>medium</option><option>high</option></select></div>
       </div>
     </div>
-    <div class="group" data-for="anthropic">
-      <h3>Anthropic API</h3>
-      <div class="field">
-        <div class="lrow"><label for="anthropicApiKey">API key</label><span class="stored" id="anthropicApiKey-stored"></span></div>
-        <div class="ig"><input id="anthropicApiKey" type="password" placeholder="sk-ant-…" autocomplete="off"><button data-test="anthropic">Test</button></div>
-      </div>
-      <div class="field"><label for="anthropicModel">Model</label><input id="anthropicModel" list="anthropic-models"><datalist id="anthropic-models"></datalist></div>
-      <p class="note">Get a key at <a data-href="https://console.anthropic.com/settings/keys">console.anthropic.com</a>.</p>
-    </div>
-    <div class="group" data-for="gemini">
-      <h3>Gemini</h3>
-      <div class="field">
-        <div class="lrow"><label for="geminiApiKey">API key</label><span class="stored" id="geminiApiKey-stored"></span></div>
-        <div class="ig"><input id="geminiApiKey" type="password" placeholder="AIza…" autocomplete="off"><button data-test="gemini">Test</button></div>
-      </div>
-      <div class="field"><label for="geminiModel">Model</label><input id="geminiModel" list="gemini-models"><datalist id="gemini-models"></datalist></div>
-      <p class="note">Get a free key at <a data-href="https://aistudio.google.com/apikey">aistudio.google.com</a>. Leave the model as <code>gemini-flash-latest</code> to always use the newest Flash model.</p>
-    </div>
-    <div class="group" data-for="ollama">
-      <h3>Ollama</h3>
-      <p class="note" id="ol-text"></p>
-      <div class="actions" id="ol-actions"><button class="btn primary" id="ol-action"></button></div>
-      <div class="bar" id="ol-bar" hidden><div><i></i></div><span id="ol-phase"></span></div>
-      <ul class="models" id="ol-models"></ul>
-      <input id="ollamaModel" type="hidden">
-      <details class="adv">
-        <summary>Advanced</summary>
-        <div class="field">
-          <label for="ollamaUrl">Server</label>
-          <div class="ig"><input id="ollamaUrl"><button data-test="ollama">Check</button></div>
-        </div>
-      </details>
-    </div>
     <div class="group show" id="worker-group">
       <h3>The background worker</h3>
-      <p class="note">JARVIS answers you straight away, so its brain can be a smaller, faster model. Long jobs, like reading your email, research or working in your browser, go to the background worker. It runs them in the background on a stronger model and reports back. A fast brain with a strong worker feels quick and still gets hard things done.</p>
+      <p class="note">JARVIS answers you straight away, so its own model can be a smaller, faster one. Long jobs, like reading your email, research or working in your browser, go to the background worker. It runs them in the background on a stronger model and reports back. A fast voice with a strong worker feels quick and still gets hard things done.</p>
       <div class="grid2">
-        <div class="field" id="worker-field"><label for="worker">Worker</label><select id="worker"><option value="claude-code">Claude Code (recommended)</option><option value="off">Off</option></select></div>
         <div class="field" id="agent-field"><label for="agentModel">Worker model</label><select id="agentModel"><option value="opus">opus (most capable)</option><option value="sonnet">sonnet</option><option value="haiku">haiku (fastest)</option></select></div>
       </div>
-      <p class="note" id="worker-help"></p>
     </div>
     <p class="msg brain-msg" id="brain-msg"></p>
   </section>

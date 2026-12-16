@@ -8,7 +8,7 @@ const path = require('path');
 const HOME = os.homedir();
 const STATE_DIR = process.env.JARVIS_STATE_DIR || path.join(HOME, '.jarvis');
 const CONFIG_FILE = path.join(STATE_DIR, 'config.json');
-const SECRET_KEYS = new Set(['anthropicApiKey', 'geminiApiKey', 'elevenLabsApiKey', 'telegramToken']);
+const SECRET_KEYS = new Set(['elevenLabsApiKey', 'telegramToken']);
 const { SCOPED, PROFILE, assistantOf, exists } = require('./assistants');
 
 const DEFAULTS = {
@@ -22,23 +22,15 @@ const DEFAULTS = {
   assistantSettings: {},          // the user's own changes, per assistant: { friday: { model: 'sonnet', persona: '…' } }
   customAssistants: {},           // assistants the user made: { coach: { name, tier, about, needs, hello, persona, settings } }
 
-  // Brain: "auto" picks Claude Code, then the Anthropic API, then Gemini, then Ollama.
-  brainProvider: 'auto',          // auto | claude-code | anthropic | gemini | ollama
+  // Brain: Claude Code
   model: 'sonnet',                // Claude Code model alias
   effort: 'low',
   agentModel: 'opus',             // model for the background worker
-  worker: 'claude-code',          // the background worker when the brain isn't Claude Code: claude-code | off
   screenControl: true,
   greetOnStart: true,             // "Online, sir. Say wake up when you need me." at start
   autoHide: true,                 // HOME hides its panels after a few idle seconds, leaving the reactor
   morningBriefing: true,          // briefing on the first "wake up" of the morning
   checkIns: 'sometimes',          // proactive check-ins while awake and quiet: off | sometimes (~3 h) | often (~90 min)            // agents may use Mac apps outside Chrome (Accessibility, mouse, keyboard), after asking
-  anthropicApiKey: '',
-  anthropicModel: 'claude-sonnet-5-5',
-  geminiApiKey: '',
-  geminiModel: 'gemini-flash-latest', // Google's alias for the newest Flash model
-  ollamaUrl: 'http://127.0.0.1:11434',
-  ollamaModel: 'llama3.2',
 
   // Ears
   sttEngine: 'apple',             // apple (on-device) | elevenlabs (Scribe realtime)
@@ -131,11 +123,25 @@ function migrate(raw) {
   return true;
 }
 
+// Settings from when JARVIS could think with the Anthropic API, Gemini or Ollama. Claude Code is the only
+// brain now, so these (and the keys among them) are removed from config.json the next time it loads.
+const OBSOLETE = ['brainProvider', 'worker', 'anthropicApiKey', 'anthropicModel', 'geminiApiKey', 'geminiModel', 'ollamaUrl', 'ollamaModel'];
+
+/** Drops OBSOLETE settings, the user's per-assistant ones included. True when something was removed. */
+function dropObsolete(raw) {
+  let changed = false;
+  const strip = (o) => { for (const k of OBSOLETE) if (o && typeof o === 'object' && k in o) { delete o[k]; changed = true; } };
+  strip(raw);
+  if (raw.assistantSettings && typeof raw.assistantSettings === 'object') Object.values(raw.assistantSettings).forEach(strip);
+  if (raw.customAssistants && typeof raw.customAssistants === 'object') Object.values(raw.customAssistants).forEach((a) => strip(a && a.settings));
+  return changed;
+}
+
 /** The live config; asId reads it as that assistant would run, without switching to it. */
 function load(asId) {
   fs.mkdirSync(STATE_DIR, { recursive: true });
   const raw = readRaw();
-  if (Object.keys(raw).length && migrate(raw)) writeRaw(raw);
+  if (Object.keys(raw).length && (migrate(raw) | dropObsolete(raw))) writeRaw(raw);
   const cfg = { ...DEFAULTS };
   for (const [k, v] of Object.entries(raw)) cfg[k] = SECRET_KEYS.has(k) ? decrypt(v) : v;
   // The assistant's preset, then the user's own changes to it.
@@ -154,14 +160,12 @@ function load(asId) {
 }
 
 const ENUMS = {
-  brainProvider: ['auto', 'claude-code', 'anthropic', 'gemini', 'ollama'],
   sttEngine: ['apple', 'elevenlabs'],
   appleSpeech: ['instant', 'accurate'],
   echoCancel: ['auto', 'always'],
   ttsEngine: ['kokoro', 'elevenlabs', 'edge', 'native'],
   effort: ['low', 'medium', 'high'],
   agentModel: ['opus', 'sonnet', 'haiku', 'fable', 'inherit'],
-  worker: ['claude-code', 'off'],
   checkIns: ['off', 'sometimes', 'often'],
   theme: ['jarvis', 'terminal', 'neon', 'stark', 'minimal'],
   themeMode: ['dark', 'light', 'system'],
@@ -183,10 +187,9 @@ function sanitize(cfg) {
   cfg.imessageEnabled = cfg.imessageEnabled === true;
   cfg.imessageHandles = (Array.isArray(cfg.imessageHandles) ? cfg.imessageHandles : String(cfg.imessageHandles || '').split(','))
     .filter((h) => typeof h === 'string').map((h) => h.trim()).filter((h) => h && h.length <= 80).slice(0, 5);
-  for (const k of ['honorific', 'model', 'anthropicModel', 'geminiModel', 'ollamaModel', 'ollamaUrl', 'speechLocale', 'kokoroVoice', 'edgeVoice', 'nativeVoice', 'elevenLabsVoiceId', 'elevenLabsModel']) {
+  for (const k of ['honorific', 'model', 'speechLocale', 'kokoroVoice', 'edgeVoice', 'nativeVoice', 'elevenLabsVoiceId', 'elevenLabsModel']) {
     cfg[k] = typeof cfg[k] === 'string' && cfg[k].trim() ? cfg[k].trim() : DEFAULTS[k];
   }
-  if (!/^https?:\/\/[^\s]+$/.test(cfg.ollamaUrl)) cfg.ollamaUrl = DEFAULTS.ollamaUrl;
   cfg.userName = typeof cfg.userName === 'string' ? cfg.userName.trim().slice(0, 40) : '';
   cfg.voiceMuted = cfg.voiceMuted === true;
   for (const k of ['assistantSettings', 'customAssistants']) if (!cfg[k] || typeof cfg[k] !== 'object' || Array.isArray(cfg[k])) cfg[k] = {};
@@ -222,7 +225,7 @@ function putScoped(raw, id, preset, k, v) {
 }
 
 /**
- * One assistant's brain, model, worker and voice (SCOPED keys), from the Agents tab. Works for any
+ * One assistant's model, worker model and voice (SCOPED keys), from the Agents tab. Works for any
  * assistant, not only the one in use. Values that don't fit are dropped.
  */
 function saveSettings(id, patch) {
@@ -300,5 +303,5 @@ module.exports = {
   BRAIN_SESSIONS_FILE: path.join(STATE_DIR, 'brain-sessions.txt'),
   MEMORY_FILE: path.join(STATE_DIR, 'memory.md'),
   EVENTS_FILE: path.join(STATE_DIR, 'events.jsonl'),
-  attachSafeStorage, onFirstKeychain, encrypt, decrypt, load, save, saveSettings, resetAssistant, saveProfile, saveCustom, sanitize, findProjectRoot,
+  attachSafeStorage, onFirstKeychain, encrypt, decrypt, load, save, saveSettings, resetAssistant, saveProfile, saveCustom, sanitize, dropObsolete, findProjectRoot,
 };

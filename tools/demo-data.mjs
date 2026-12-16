@@ -18,7 +18,7 @@ export function assistantsEvent(current = 'jarvis') {
   }));
   return {
     type: 'assistants', id: current, list,
-    env: { ready: { 'claude-code': true, anthropic: false, gemini: true, ollama: false }, ollamaModels: [], engine: 'kokoro' },
+    env: { ready: { 'claude-code': true }, engine: 'kokoro' },
     roles: Object.fromEntries(Object.entries(A.ROLES).map(([k, r]) => [k, r.label])),
     tools: Object.fromEntries(Object.entries(A.TOOLS).map(([k, t]) => [k, { label: t.label, about: t.about }])),
     guards: Object.fromEntries(Object.entries(A.GUARDS).map(([k, g]) => [k, { label: g.label, about: g.about }])),

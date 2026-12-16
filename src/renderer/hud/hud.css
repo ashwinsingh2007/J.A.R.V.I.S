@@ -262,17 +262,7 @@ body.disabled #stage, body.disabled canvas { opacity: 0.35; filter: grayscale(0.
 .music-pop button.off b { color: var(--red); }
 
 .h2 { margin: 12px 0 4px; font-size: var(--lab); letter-spacing: 0.2em; color: var(--faint); }
-.mlist button { display: grid; grid-template-columns: 12px 1fr auto; grid-template-rows: auto auto; column-gap: 10px; width: 100%; text-align: left; border: 0; border-bottom: 1px solid var(--hair); background: transparent; color: var(--muted); padding: 7px 4px; cursor: pointer; }
-.mlist button:hover { background: rgba(var(--rgb), 0.06); color: var(--text); }
-.mlist .dot { grid-row: 1 / span 2; align-self: center; width: 7px; height: 7px; border-radius: 50%; border: 1px solid var(--line2); }
-.mlist b { font: 500 13px var(--mono); }
-.mlist i { grid-column: 2; font-style: normal; font-size: 11px; color: var(--faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.mlist em { grid-column: 3; grid-row: 1; font-style: normal; font-size: 10px; letter-spacing: 0.16em; color: var(--faint); }
-.mlist button.cur b { color: var(--text); }
-.mlist button.on b { color: var(--cyan); }
-.mlist button.on .dot { background: var(--cyan); border-color: var(--cyan); box-shadow: 0 0 8px var(--cyan); }
 .mcredit { margin-top: 6px; font-size: 10px; color: var(--faint); line-height: 1.4; }
-
 
 /* equaliser bars (Home block, lists) */
 .eq { display: inline-flex; align-items: flex-end; gap: 2px; height: 12px; width: 14px; }
@@ -582,21 +572,6 @@ body.focus[data-view="cc"] #ask { opacity: 0; transform: translateY(calc(100% + 
 input.key { flex: 1; min-width: 0; max-width: 360px; margin-left: auto; height: 32px; padding: 0 10px; border: 1px solid var(--line); background: var(--field-bg, transparent); color: var(--bright); font: var(--val) var(--mono); -webkit-user-select: text; user-select: text; }
 input.key:focus { outline: none; border-color: var(--cyan); }
 .rows.form li input.key + .mini { margin-left: 8px; }
-.hbar { margin: 10px 0; }
-.hbar > div { height: 4px; background: var(--hair); overflow: hidden; }
-.hbar i { display: block; height: 100%; width: 0; background: var(--cyan); box-shadow: 0 0 calc(8px * var(--glow)) var(--cyan); transition: width .25s; }
-.hbar span { display: block; margin-top: 6px; font: var(--lab) var(--mono); letter-spacing: 0.12em; color: var(--muted); }
-.mlist { list-style: none; margin: 8px 0; padding: 0; display: grid; gap: 6px; }
-.mlist:empty { display: none; }
-.mlist li { display: flex; align-items: center; gap: 12px; padding: 9px 12px; border: 1px solid var(--line); }
-.mlist li.ready { cursor: pointer; }
-.mlist li.on { border-color: var(--cyan); background: rgba(var(--rgb), 0.08); }
-.mlist li > div { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-.mlist li b { font: var(--lab) var(--mono); letter-spacing: 0.16em; color: var(--bright); }
-.mlist li small { font: 0.88em var(--font-ui); color: var(--muted); }
-.mlist li em { font: var(--lab) var(--mono); font-style: normal; letter-spacing: 0.14em; color: var(--green); }
-.mlist .dot { width: 12px; height: 12px; flex: none; border-radius: 50%; border: 1px solid var(--line2); }
-.mlist li.on .dot { border-color: var(--cyan); background: radial-gradient(circle, var(--cyan) 0 3px, transparent 4px); }
 #hud-perms li small.pd { margin-left: 12px; margin-right: auto; text-align: left; }
 #hud-perms li .chip { margin-left: auto; }
 

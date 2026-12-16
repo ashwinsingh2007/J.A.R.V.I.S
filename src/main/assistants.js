@@ -1,6 +1,6 @@
-// The assistants to choose from. Every one of them does everything, with the same tools, the same
-// background worker, the same memory and the same safety rules. They differ only in how they run:
-// the brain and its model, how hard it thinks, the worker's model, the voice, and the name you call.
+// The assistants to choose from. Every one of them runs on Claude Code and does everything, with the
+// same tools, the same background worker, the same memory and the same safety rules. They differ only
+// in how they run: the model, how hard it thinks, the worker's model, the voice, and the name you call.
 //
 // The live config is the defaults, then the chosen assistant's preset, then the user's own changes
 // for that assistant (cfg.assistantSettings[id]). SCOPED lists the settings that belong to an assistant.
@@ -8,7 +8,7 @@
 // assistant's role, quick commands, tools and colour (PROFILE). Assistants the user made
 // live in cfg.customAssistants, each a full copy of the one it started from.
 
-const SCOPED = ['brainProvider', 'model', 'effort', 'agentModel', 'worker', 'anthropicModel', 'geminiModel', 'ollamaModel',
+const SCOPED = ['model', 'effort', 'agentModel',
   'kokoroVoice', 'kokoroSpeed', 'edgeVoice', 'nativeVoice', 'elevenLabsVoiceId', 'wakeWords'];
 
 // What an assistant specialises in. A role shapes what it pays attention to and offers to do; every
@@ -41,12 +41,12 @@ const ROLES = {
 // Tools an assistant can be kept away from. Each blocks what it names for the assistant's brain and its
 // background worker (deny rules, which hold in bypass mode too), and the prompt says it is switched off.
 const TOOLS = {
-  browser: { label: 'Web and your browser', about: 'Search, read pages, and use your signed-in Chrome for email and social media', deny: ['WebSearch', 'WebFetch', 'mcp__claude-in-chrome'], api: ['web_fetch'] },
-  terminals: { label: 'Your Claude Code terminals', about: 'Type into, press keys in and close your Claude Code sessions', deny: ['Bash(*send.sh*)', 'Bash(*keys.sh*)', 'Bash(*close-session.sh*)'], scripts: ['send.sh', 'keys.sh'] },
-  mac: { label: 'Mac controls', about: 'Volume, apps, and checking and cleaning the Mac', deny: ['Bash(*mac.sh*)', 'Bash(*system.sh*)'], scripts: ['mac.sh'] },
+  browser: { label: 'Web and your browser', about: 'Search, read pages, and use your signed-in Chrome for email and social media', deny: ['WebSearch', 'WebFetch', 'mcp__claude-in-chrome'] },
+  terminals: { label: 'Your Claude Code terminals', about: 'Type into, press keys in and close your Claude Code sessions', deny: ['Bash(*send.sh*)', 'Bash(*keys.sh*)', 'Bash(*close-session.sh*)'] },
+  mac: { label: 'Mac controls', about: 'Volume, apps, and checking and cleaning the Mac', deny: ['Bash(*mac.sh*)', 'Bash(*system.sh*)'] },
   screen: { label: 'Screen control', about: 'Click, type and read other apps (also needs Screen control on in Settings › Access)', deny: ['Bash(*hands.sh*)', 'Bash(*jarvis-hands*)'] },
   files: { label: 'Editing files', about: 'Write and change files on this Mac', deny: ['Edit', 'Write', 'NotebookEdit'] },
-  reminders: { label: 'Reminders and routines', about: 'Set reminders and scheduled tasks', deny: ['Bash(*remind.py*)'], scripts: ['remind.py'] },
+  reminders: { label: 'Reminders and routines', about: 'Set reminders and scheduled tasks', deny: ['Bash(*remind.py*)'] },
 };
 
 // Guardrails: how careful the assistant is. Each only adds limits on top of JARVIS's own safety rules
@@ -55,8 +55,7 @@ const GUARDS = {
   standard: { label: 'Standard', about: 'Asks before it sends, posts, deletes, pays or changes an account', rule: '' },
   careful: { label: 'Careful', about: 'Also asks before any change: files, apps, sessions, settings', rule: 'GUARDRAIL (careful): before ANY action that changes something (a file, an app, a terminal session, a setting, a reminder, a message), say in one sentence what you will do and ask "Shall I go ahead?". Only looking, reading and answering need no yes.' },
   readonly: { label: 'Read only', about: 'Looks and answers, but never changes anything', rule: 'GUARDRAIL (read only): you may look, read and answer, but never change anything: no editing or deleting files, no typing into terminals, no sending or posting, no changing apps, settings or reminders. If the user asks for a change, say it is read only and that they can change that in the Agents tab.',
-    deny: ['Edit', 'Write', 'NotebookEdit', 'Bash(*send.sh*)', 'Bash(*keys.sh*)', 'Bash(*close-session.sh*)', 'Bash(*mac.sh*)', 'Bash(*hands.sh*)', 'Bash(*jarvis-hands*)', 'Bash(*remind.py*)', 'Bash(rm *)', 'Bash(mv *)'],
-    scripts: ['send.sh', 'keys.sh', 'mac.sh', 'remind.py'] },
+    deny: ['Edit', 'Write', 'NotebookEdit', 'Bash(*send.sh*)', 'Bash(*keys.sh*)', 'Bash(*close-session.sh*)', 'Bash(*mac.sh*)', 'Bash(*hands.sh*)', 'Bash(*jarvis-hands*)', 'Bash(*remind.py*)', 'Bash(rm *)', 'Bash(mv *)'] },
 };
 
 // The per-assistant fields saveProfile keeps, besides SCOPED settings.
@@ -69,10 +68,10 @@ const ASSISTANTS = {
     tier: 'BALANCED',
     role: 'none',
     about: 'Fast and smart. Quick replies, strong background work.',
-    needs: 'Claude Code (or an API key)',
+    needs: 'Claude Code',
     persona: "Think of the JARVIS who served Tony Stark: a loyal, quick-witted British companion who runs the house, the work and the details, so the user can think about bigger things. Dry, understated British wit.",
     settings: {
-      brainProvider: 'auto', model: 'sonnet', effort: 'medium', agentModel: 'opus',
+      model: 'sonnet', effort: 'medium', agentModel: 'opus',
       kokoroVoice: 'bm_george', edgeVoice: 'en-GB-RyanNeural', nativeVoice: 'Daniel', elevenLabsVoiceId: 'JBFqnCBsd6RMkjVDRZzb',
       wakeWords: ['jarvis', 'jervis', 'jarvus', 'jar vis'],
     },
@@ -86,7 +85,7 @@ const ASSISTANTS = {
     needs: 'Claude Code',
     persona: 'Think of FRIDAY, who took over from JARVIS in Tony Stark\'s lab: quick, direct and practical, with a light Irish warmth. She gets on with it and says plainly what she found.',
     settings: {
-      brainProvider: 'auto', model: 'opus', effort: 'high', agentModel: 'opus',
+      model: 'opus', effort: 'high', agentModel: 'opus',
       kokoroVoice: 'bf_emma', edgeVoice: 'en-IE-EmilyNeural', nativeVoice: 'Moira', elevenLabsVoiceId: 'pFZP5JQG7iQjIQuC4Bku',
       wakeWords: ['friday', 'fri day'],
     },
@@ -100,7 +99,7 @@ const ASSISTANTS = {
     needs: 'Claude Code',
     persona: 'Think of KAREN, the suit AI Peter Parker named: friendly, upbeat and tactful, warm with people, and quick to help. She knows who is waiting on whom and keeps every reply in the user\'s own voice.',
     settings: {
-      brainProvider: 'auto', model: 'haiku', effort: 'low', agentModel: 'sonnet',
+      model: 'haiku', effort: 'low', agentModel: 'sonnet',
       kokoroVoice: 'af_heart', edgeVoice: 'en-US-JennyNeural', nativeVoice: 'Samantha', elevenLabsVoiceId: 'EXAVITQu4vr4xnSDxMaL',
       wakeWords: ['karen', 'caren', 'karin', 'carin'],
     },
@@ -116,21 +115,21 @@ const ASSISTANTS = {
     needs: 'Claude Code',
     persona: "Think of EDITH, the security AI Tony Stark left behind: careful, precise and calm. She says how sure she is and never hides a risk.",
     settings: {
-      brainProvider: 'claude-code', model: 'opus', effort: 'high', agentModel: 'opus',
+      model: 'opus', effort: 'high', agentModel: 'opus',
       kokoroVoice: 'bf_isabella', edgeVoice: 'en-GB-SoniaNeural', nativeVoice: 'Tessa', elevenLabsVoiceId: 'Xb7hH8MSUJpSbSDYk0k2',
       wakeWords: ['edith', 'edeth', 'eadith'],
     },
   },
   vision: {
     name: 'VISION',
-    hello: "Research is my speciality, and I run on Google's Gemini.",
-    tier: 'NO CLAUDE NEEDED',
+    hello: 'Research is my speciality. I read widely and tell you what holds up.',
+    tier: 'RESEARCH',
     role: 'research',
-    about: "Research, on Google's Gemini with a free tier. For when you don't have Claude.",
-    needs: 'A Gemini API key',
+    about: 'Research: reads widely, weighs the sources and tells you what holds up.',
+    needs: 'Claude Code',
     persona: 'Think of Vision: thoughtful, calm and exact, a little philosophical, kind, and always precise about what he knows.',
     settings: {
-      brainProvider: 'gemini', geminiModel: 'gemini-flash-latest', worker: 'claude-code', agentModel: 'opus',
+      model: 'sonnet', effort: 'medium', agentModel: 'opus',
       kokoroVoice: 'am_michael', edgeVoice: 'en-US-GuyNeural', nativeVoice: 'Rishi', elevenLabsVoiceId: 'nPczCjzI2devNBz1zQrb',
       wakeWords: ['vision', 'visions'],
     },

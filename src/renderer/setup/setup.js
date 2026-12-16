@@ -1,22 +1,19 @@
 // Setup / onboarding wizard. Reads detection results from the main process,
-// lets the user choose brain, ears and voice, saves to ~/.jarvis/config.json.
+// checks Claude Code, lets the user choose models, ears and voice, saves to ~/.jarvis/config.json.
 const $ = (id) => document.getElementById(id);
 const FIRST = new URLSearchParams(location.search).get('first') === '1';
 // After the first run the same screens are the Settings window: free navigation and a Save button.
 const SECTION = new URLSearchParams(location.search).get('section') || '';
 const STEPS = ['welcome', 'look', 'brain', 'ears', 'voice', 'access', 'extras', 'finish'];
-const TEXT = ['userName', 'honorific', 'assistant', 'model', 'effort', 'worker', 'agentModel', 'anthropicModel', 'geminiModel', 'ollamaUrl', 'ollamaModel', 'speechLocale', 'appleSpeech', 'kokoroVoice', 'elevenLabsVoiceId', 'elevenLabsModel', 'edgeVoice', 'nativeVoice', 'radioCountry'];
+const TEXT = ['userName', 'honorific', 'assistant', 'model', 'effort', 'agentModel', 'speechLocale', 'appleSpeech', 'kokoroVoice', 'elevenLabsVoiceId', 'elevenLabsModel', 'edgeVoice', 'nativeVoice', 'radioCountry'];
 const NUM = ['commandSilenceSeconds', 'kokoroSpeed', 'telegramChatId'];
 const BOOL = ['requireEndWord', 'telegramVoiceReplies'];
-const SECRET = ['anthropicApiKey', 'geminiApiKey', 'elevenLabsApiKey', 'telegramToken'];
+const SECRET = ['elevenLabsApiKey', 'telegramToken'];
 
 let info = null;
-let ol = { installed: false, running: false, models: [], recommended: [] };   // Ollama, as main reports it
-let olBusy = '';                       // '', 'install', 'start' or a model being downloaded
-const tested = {};                     // anthropic / gemini: the typed key passed Test
 let step = 0;
 let furthest = 0;   // first run: steps up to here can be revisited by clicking
-const choice = { brainProvider: 'auto', sttEngine: 'apple', ttsEngine: 'kokoro', theme: 'jarvis', themeMode: 'dark' };
+const choice = { sttEngine: 'apple', ttsEngine: 'kokoro', theme: 'jarvis', themeMode: 'dark' };
 
 function status(el, text, cls) {
   if (!el) return;
@@ -69,148 +66,25 @@ async function refreshPerms() {
   renderPerms();
 }
 
-/** The Brain step only lets you on once the chosen brain works. */
+/** The Brain step only lets you on once Claude Code works. */
 function updateNext() {
   const why = STEPS[step] === 'brain' ? brainProblem() : null;
   $('next').disabled = !!why;
   status($('brain-msg'), why || '', why ? '' : 'ok');
 }
 
-/** Why the chosen brain can't be used yet, or null when it's ready. */
+/** Why Claude Code can't be used yet, or null when it's ready. */
 function brainProblem() {
-  const f = info.found, b = choice.brainProvider;
-  if (b === 'claude-code') {
-    if (!f.claude.path) return 'JARVIS can\'t find Claude Code on this Mac. Pick Ollama for a free brain, or install Claude Code. If it is installed, see the note under Claude Code.';
-    if (!f.claude.loggedIn) return 'Claude Code needs you to sign in once: run claude in Terminal.';
-    return null;
-  }
-  if (b === 'ollama') {
-    if (olBusy) return 'Working on it…';
-    if (!ol.installed) return 'Install Ollama to continue.';
-    if (!ol.running) return 'Start Ollama to continue.';
-    if (!hasModel($('ollamaModel').value)) return 'Download a model to continue.';
-    return null;
-  }
-  if (b === 'anthropic' || b === 'gemini') {
-    const key = b === 'anthropic' ? 'anthropicApiKey' : 'geminiApiKey';
-    const typed = $(key).value.trim();
-    if (!typed && !info.cfg[`has_${key}`]) return `Paste your ${b === 'anthropic' ? 'Anthropic' : 'Gemini'} API key, then press Test.`;
-    if (typed && tested[b] === false) return 'That key was rejected. Check it and press Test again.';
-    if (typed && !tested[b]) return 'Press Test to check the key.';
-    return null;
-  }
-  return null;
-}
-
-/** The best brain this Mac can use right now. */
-function bestBrain() {
   const f = info.found;
-  if (f.claude.path && f.claude.loggedIn) return 'claude-code';
-  if (info.cfg.has_anthropicApiKey) return 'anthropic';
-  if (info.cfg.has_geminiApiKey) return 'gemini';
-  return 'ollama';
-}
-
-/** The background worker runs on Claude Code: as its background agents when it is the brain, or as a separate worker. */
-function renderWorker() {
-  const f = info.found, cc = !!(f.claude.path && f.claude.loggedIn), brainIsCC = choice.brainProvider === 'claude-code';
-  $('worker-field').hidden = brainIsCC;
-  $('worker').disabled = !cc;
-  if (!cc) $('worker').value = 'off';
-  $('agent-field').hidden = !cc || (!brainIsCC && $('worker').value === 'off');
-  $('worker-help').textContent = !cc
-    ? 'The background worker runs on Claude Code, which is not set up on this Mac. Without it, JARVIS does short jobs itself and tells you when something needs more.'
-    : brainIsCC ? 'With Claude Code as the brain, the worker runs as its background agent.'
-    : $('worker').value === 'off' ? 'Off: JARVIS does short jobs itself and tells you when something needs more.'
-    : 'The worker uses your Claude plan. JARVIS still asks you before anything that sends, posts, deletes or pays.';
-}
-
-// ---------- Ollama, done for the user ----------
-
-const hasModel = (m) => !!m && ol.models.some((x) => x === m || x.startsWith(m + ':') || m === x.replace(/:latest$/, ''));
-
-function renderOllama() {
-  const text = $('ol-text'), btn = $('ol-action');
-  $('ol-actions').hidden = ol.running || !!olBusy && olBusy !== 'install' && olBusy !== 'start';
-  btn.disabled = !!olBusy;
-  if (!ol.installed) {
-    text.textContent = 'Ollama is not on this Mac yet. JARVIS can download it from ollama.com and set it up for you.';
-    btn.textContent = olBusy === 'install' ? 'Installing…' : 'Install Ollama';
-  } else if (!ol.running) {
-    text.textContent = 'Ollama is installed but not running.';
-    btn.textContent = olBusy === 'start' ? 'Starting…' : 'Start Ollama';
-  } else {
-    text.textContent = ol.models.length ? 'Ollama is running. Choose the model JARVIS should think with.' : 'Ollama is running. Download a model to think with; it only downloads once.';
-  }
-  // Installed models first, then recommended ones that aren't here yet.
-  const rows = [];
-  if (ol.running) {
-    for (const m of ol.models) {
-      const rec = ol.recommended.find((r) => m === r.id || m.startsWith(r.id + ':'));
-      rows.push({ id: m.replace(/:latest$/, ''), name: rec ? rec.name : m, note: rec ? rec.note : 'Installed', installed: true });
-    }
-    for (const r of ol.recommended) if (!hasModel(r.id)) rows.push({ ...r, installed: false });
-  }
-  const cur = $('ollamaModel').value;
-  if (ol.running && !hasModel(cur)) { const first = rows.find((r) => r.installed); $('ollamaModel').value = first ? first.id : ''; }
-  const ul = $('ol-models');
-  ul.innerHTML = '';
-  for (const r of rows) {
-    const li = document.createElement('li');
-    li.className = r.installed ? 'ready' : '';
-    li.classList.toggle('on', r.installed && hasModel($('ollamaModel').value) && (r.id === $('ollamaModel').value || r.id === $('ollamaModel').value.replace(/:latest$/, '')));
-    li.innerHTML = '<span class="dot"></span><div><b></b><small></small></div><em></em>';
-    li.querySelector('b').textContent = r.name;
-    li.querySelector('small').textContent = r.note + (r.size && !r.installed ? ` · ${r.size}` : '');
-    const em = li.querySelector('em');
-    if (r.installed) { em.textContent = 'Ready'; li.addEventListener('click', () => { $('ollamaModel').value = r.id; renderOllama(); updateNext(); }); }
-    else {
-      const b = document.createElement('button');
-      b.className = 'btn'; b.textContent = olBusy === r.id ? 'Downloading…' : 'Download'; b.disabled = !!olBusy;
-      b.addEventListener('click', () => ollamaDo('pull', r.id));
-      em.appendChild(b);
-    }
-    ul.appendChild(li);
-  }
-  const chip = $('ollama-status');
-  if (!ol.installed) status(chip, '— not installed', '');
-  else if (!ol.running) status(chip, '! installed · not running', 'warn');
-  else if (!ol.models.length) status(chip, '! running · no models yet', 'warn');
-  else status(chip, `✓ ready · ${ol.models.length} model${ol.models.length === 1 ? '' : 's'}`, 'ok');
-}
-
-async function refreshOllama() {
-  ol = await window.setup.ollama('state', { url: $('ollamaUrl').value.trim() });
-  info.found.ollama = { running: ol.running, models: ol.models };
-  renderOllama();
-  updateNext();
-}
-
-async function ollamaDo(action, model) {
-  olBusy = action === 'pull' ? model : action;
-  $('ol-bar').hidden = action === 'start';
-  setBar(0, action === 'install' ? 'Downloading Ollama' : `Downloading ${model}`);
-  renderOllama(); updateNext();
-  const r = await window.setup.ollama(action, { url: $('ollamaUrl').value.trim(), model });
-  olBusy = '';
-  $('ol-bar').hidden = true;
-  if (action === 'pull' && r.ok) $('ollamaModel').value = model;
-  await refreshOllama();
-  if (!r.ok) status($('brain-msg'), r.msg || 'That did not work.', 'bad');
-}
-
-function setBar(pct, phase) {
-  $('ol-bar').querySelector('i').style.width = `${Math.max(0, Math.min(100, pct))}%`;
-  $('ol-phase').textContent = pct ? `${phase} · ${pct}%` : phase;
+  if (!f.claude.path) return 'JARVIS can\'t find Claude Code on this Mac. Install it, or see the note under Claude Code if it is installed.';
+  if (!f.claude.loggedIn) return 'Claude Code needs you to sign in once: run claude in Terminal.';
+  return null;
 }
 
 function select(group, attr, value) {
   choice[group] = value;
   document.querySelectorAll(`[data-${attr}]`).forEach((c) => c.classList.toggle('on', c.dataset[attr] === value));
-  if (attr === 'brain') {
-    document.querySelectorAll('[data-for]').forEach((g) => g.classList.toggle('show', g.dataset.for === value));
-    if (info) { renderWorker(); updateNext(); }
-  } else if (attr === 'stt') {
+  if (attr === 'stt') {
     document.querySelectorAll('[data-for-stt]').forEach((g) => g.classList.toggle('show', g.dataset.forStt === value));
   } else if (attr === 'tts') {
     document.querySelectorAll('[data-for-tts]').forEach((g) => g.classList.toggle('show', g.dataset.forTts === value));
@@ -230,24 +104,13 @@ function pickTheme(theme, mode) {
   document.querySelectorAll('[data-mode-pick]').forEach((b) => b.classList.toggle('on', b.dataset.modePick === choice.themeMode));
 }
 
-function autoPick() {
-  const f = info.found;
-  const hasKey = $('anthropicApiKey').value || info.cfg.has_anthropicApiKey;
-  if (f.claude.path && f.claude.loggedIn) return 'Claude Code';
-  if (hasKey) return 'Anthropic API';
-  if ($('geminiApiKey').value || info.cfg.has_geminiApiKey) return 'Gemini';
-  return 'Ollama';
-}
-
 function renderDetection() {
   const f = info.found;
   const cc = $('cc-status');
-  if (!f.claude.path) { status(cc, '— not installed', ''); $('cc-help').innerHTML = 'JARVIS can\'t find Claude Code. To install it, run <code>npm install -g @anthropic-ai/claude-code</code> in Terminal, then <code>claude</code> once to sign in, and reopen Setup. If it is already installed, run <code>which claude</code> in Terminal and add that folder to PATH in <code>~/.zprofile</code> (<code>~/.zshrc</code> isn\'t read by apps), then reopen JARVIS.'; }
-  else if (!f.claude.loggedIn) { status(cc, '! not signed in', 'warn'); $('cc-help').innerHTML = 'Run <code>claude</code> in Terminal once and sign in, then reopen Setup.'; }
+  if (!f.claude.path) { status(cc, '— not installed', ''); $('cc-help').innerHTML = 'JARVIS can\'t find Claude Code. To install it, run <code>npm install -g @anthropic-ai/claude-code</code> in Terminal, then <code>claude</code> once to sign in with your Claude plan or an Anthropic Console account, and reopen Setup. If it is already installed, run <code>which claude</code> in Terminal and add that folder to PATH in <code>~/.zprofile</code> (<code>~/.zshrc</code> isn\'t read by apps), then reopen JARVIS.'; }
+  else if (!f.claude.loggedIn) { status(cc, '! not signed in', 'warn'); $('cc-help').innerHTML = 'Run <code>claude</code> in Terminal once and sign in with your Claude plan or an Anthropic Console account, then reopen Setup.'; }
   else { status(cc, `✓ ready · ${f.claude.version.replace(/\s*\(Claude Code\)/i, '')}`, 'ok'); $('cc-help').textContent = 'Runs without permission prompts and hands long tasks to background agents. It asks before anything that sends, posts, deletes or pays.'; }
   $('cc-fields').hidden = !(f.claude.path && f.claude.loggedIn);
-  status($('api-status'), info.cfg.has_anthropicApiKey ? '✓ key stored' : '— no key', info.cfg.has_anthropicApiKey ? 'ok' : '');
-  status($('gemini-status'), info.cfg.has_geminiApiKey ? '✓ key stored' : '— no key', info.cfg.has_geminiApiKey ? 'ok' : '');
   const i = info.installed;
   status($('kokoro-status'), i.kokoro ? '✓ installed' : '! run ./setup.sh', i.kokoro ? 'ok' : 'warn');
   $('kokoro-help').innerHTML = i.kokoro ? '' : 'Kokoro needs Python and a 330 MB model. Run <code>./setup.sh</code> in the JARVIS folder, or pick another voice.';
@@ -259,8 +122,6 @@ function renderDetection() {
   nv.innerHTML = '';
   for (const v of info.sayVoices.length ? info.sayVoices : ['Daniel', 'Samantha']) nv.add(new Option(v, v));
 }
-
-function fillList(id, items) { $(id).innerHTML = items.map((m) => `<option value="${m.replace(/"/g, '&quot;')}">`).join(''); }
 
 function load() {
   const c = info.cfg;
@@ -275,7 +136,6 @@ function load() {
   const nv = $('nativeVoice');
   const opts = [...nv.options].map((o) => o.value);
   nv.value = opts.find((v) => v === c.nativeVoice) || opts.find((v) => v.startsWith(c.nativeVoice || 'Daniel')) || opts.find((v) => /UK/.test(v)) || opts[0] || '';
-  select('brainProvider', 'brain', !c.brainProvider || c.brainProvider === 'auto' ? bestBrain() : c.brainProvider);
   select('sttEngine', 'stt', c.sttEngine === 'elevenlabs' ? 'elevenlabs' : 'apple');
   select('ttsEngine', 'tts', c.ttsEngine || 'kokoro');
   pickTheme(c.theme || 'jarvis', c.themeMode || 'dark');
@@ -286,8 +146,6 @@ function gather() {
   for (const k of TEXT) if ($(k)) p[k] = $(k).value.trim();
   for (const k of NUM) { const v = parseFloat($(k).value); p[k] = isNaN(v) ? (k === 'telegramChatId' ? 0 : undefined) : v; if (p[k] === undefined) delete p[k]; }
   for (const k of BOOL) p[k] = $(k).checked;
-  p.anthropicApiKey = $('anthropicApiKey').value.trim();
-  p.geminiApiKey = $('geminiApiKey').value.trim();
   p.elevenLabsApiKey = ($('elevenLabsApiKey').value || $('elevenLabsApiKey2').value).trim();
   p.telegramToken = $('telegramToken').value.trim();
   if (!p.honorific) p.honorific = 'sir';
@@ -296,14 +154,11 @@ function gather() {
 
 function renderSummary() {
   const p = gather();
-  const brain = { auto: `Automatic (${autoPick()})`, 'claude-code': `Claude Code · ${p.model}`, anthropic: `Anthropic API · ${p.anthropicModel}`, gemini: `Gemini · ${p.geminiModel}`, ollama: `Ollama · ${p.ollamaModel}` }[p.brainProvider];
-  const cc = info.found.claude.path && info.found.claude.loggedIn;
-  const worker = !cc ? 'off' : p.brainProvider === 'claude-code' ? `background agents · ${p.agentModel}` : p.worker === 'off' ? 'off' : `on Claude Code · ${p.agentModel}`;
   const rows = [
     ['Name', p.userName ? `${p.userName} (“${p.honorific}”)` : `“${p.honorific}”`],
     ['Look', `${choice.theme[0].toUpperCase() + choice.theme.slice(1)} · ${choice.themeMode === 'system' ? 'match macOS' : choice.themeMode}`],
-    ['Brain', brain],
-    ['Worker', worker],
+    ['Brain', `Claude Code · ${p.model}`],
+    ['Worker', `background agents · ${p.agentModel}`],
     ['Listening', p.sttEngine === 'elevenlabs' ? 'ElevenLabs Scribe (awake), on-device (asleep)' : 'On-device (Apple)'],
     ['Voice', { kokoro: `Kokoro · ${p.kokoroVoice}`, elevenlabs: 'ElevenLabs', edge: `Edge · ${p.edgeVoice}`, native: `macOS · ${p.nativeVoice}` }[p.ttsEngine]],
     ['Telegram', p.telegramToken || info.cfg.has_telegramToken ? 'configured' : 'off'],
@@ -315,22 +170,15 @@ function renderSummary() {
 /** Problems that would stop the chosen setup from working. */
 function problem() {
   const p = gather();
-  const f = info.found;
   const why = brainProblem();
   if (why) return why;
-  if (p.brainProvider === 'claude-code' && !f.claude.path) return 'Claude Code is not installed. Pick another brain or install it.';
-  if (p.brainProvider === 'anthropic' && !p.anthropicApiKey && !info.cfg.has_anthropicApiKey) return 'Enter an Anthropic API key.';
-  if (p.brainProvider === 'gemini' && !p.geminiApiKey && !info.cfg.has_geminiApiKey) return 'Enter a Gemini API key.';
   const needs11 = p.sttEngine === 'elevenlabs' || p.ttsEngine === 'elevenlabs';
   if (needs11 && !p.elevenLabsApiKey && !info.cfg.has_elevenLabsApiKey) return 'Enter an ElevenLabs API key.';
-  if (p.brainProvider === 'auto' && !(f.claude.path && f.claude.loggedIn) && !p.anthropicApiKey && !info.cfg.has_anthropicApiKey && !p.geminiApiKey && !info.cfg.has_geminiApiKey && !f.ollama.running) {
-    return 'No brain is available yet: install Claude Code, add an API key, or start Ollama.';
-  }
   return null;
 }
 
 /** Save, and treat any secret just typed as stored from now on. */
-/** Another assistant: keep the name typed so far, then show that assistant's own brain and voice settings. */
+/** Another assistant: keep the name typed so far, then show that assistant's own model and voice settings. */
 async function pickAssistant() {
   await window.setup.save({ userName: $('userName').value.trim(), honorific: $('honorific').value || 'sir', assistant: $('assistant').value });
   info = await window.setup.get();
@@ -369,19 +217,14 @@ async function next() {
 
 async function test(kind) {
   const map = {
-    anthropic: ['anthropicApiKey', 'api-status'], gemini: ['geminiApiKey', 'gemini-status'], ollama: ['ollamaUrl', 'ollama-status'],
     elevenlabs: ['elevenLabsApiKey', 'el-status'], elevenlabs2: ['elevenLabsApiKey2', 'el2-status'], telegram: ['telegramToken', 'tg-status'],
   };
   const [field, statusId] = map[kind];
   const out = $(statusId);
   status(out, 'testing…');
   const r = await window.setup.test(kind === 'elevenlabs2' ? 'elevenlabs' : kind, $(field).value.trim());
-  if (kind === 'anthropic' || kind === 'gemini') tested[kind] = !!r.ok;
-  if (kind === 'ollama') { await refreshOllama(); if (!r.ok) status(out, '✗ not reachable', 'bad'); return; }
   if (!r.ok) { status(out, `✗ ${r.msg || 'failed'}`, 'bad'); updateNext(); return; }
-  if (kind === 'anthropic') { status(out, '✓ key works', 'ok'); fillList('anthropic-models', r.models || []); }
-  else if (kind === 'gemini') { status(out, '✓ key works', 'ok'); fillList('gemini-models', ['gemini-flash-latest', ...(r.models || [])]); }
-  else if (kind === 'telegram') status(out, `✓ ${r.msg}`, 'ok');
+  if (kind === 'telegram') status(out, `✓ ${r.msg}`, 'ok');
   else {
     status(out, `✓ ${r.voices.length} voices`, 'ok');
     const sel = $('elevenLabsVoiceId');
@@ -395,7 +238,6 @@ async function test(kind) {
 
 function bind() {
   $('assistant').addEventListener('change', pickAssistant);
-  document.querySelectorAll('[data-brain]').forEach((c) => c.addEventListener('click', () => { select('brainProvider', 'brain', c.dataset.brain); }));
   document.querySelectorAll('[data-stt]').forEach((c) => c.addEventListener('click', () => select('sttEngine', 'stt', c.dataset.stt)));
   document.querySelectorAll('[data-tts]').forEach((c) => c.addEventListener('click', () => { select('ttsEngine', 'tts', c.dataset.tts); status($('voice-result'), ''); }));
   document.querySelectorAll('[data-test]').forEach((b) => b.addEventListener('click', () => test(b.dataset.test)));
@@ -409,9 +251,6 @@ function bind() {
   // One ElevenLabs key, two fields.
   $('elevenLabsApiKey').addEventListener('input', () => { $('elevenLabsApiKey2').value = $('elevenLabsApiKey').value; });
   $('elevenLabsApiKey2').addEventListener('input', () => { $('elevenLabsApiKey').value = $('elevenLabsApiKey2').value; });
-  for (const [k, kind] of [['anthropicApiKey', 'anthropic'], ['geminiApiKey', 'gemini']]) $(k).addEventListener('input', () => { delete tested[kind]; updateNext(); });
-  $('ol-action').addEventListener('click', () => ollamaDo(ol.installed ? 'start' : 'install'));
-  $('worker').addEventListener('change', renderWorker);
   document.querySelectorAll('#perms li').forEach((li) => li.querySelector('button').addEventListener('click', async (ev) => {
     const b = ev.currentTarget;
     b.disabled = true; b.textContent = 'Asking…';
@@ -422,7 +261,6 @@ function bind() {
   }));
   // Back from System Settings: show what changed.
   window.addEventListener('focus', () => { if (STEPS[step] === 'access') refreshPerms(); });
-  window.setup.onOllamaProgress((pr) => setBar(pr.pct, pr.phase));
   $('back').addEventListener('click', () => show(step - 1));
   $('restart').addEventListener('click', async () => { status($('saved'), 'Restarting…', 'ok'); await window.setup.finish(); });
   window.setup.onGoto((s) => { const i = STEPS.indexOf(s); if (i >= 0) show(i); });
@@ -444,7 +282,6 @@ function bind() {
   renderDetection();
   load();
   bind();
-  await refreshOllama();
   if (!FIRST) {
     document.body.classList.add('settings');
     $('logo-sub').textContent = 'SETTINGS';

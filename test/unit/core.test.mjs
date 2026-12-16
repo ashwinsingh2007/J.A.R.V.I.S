@@ -88,11 +88,11 @@ test('wake phrases are recognised', () => {
 });
 
 test('config sanitising replaces junk with defaults', () => {
-  const c = C.sanitize({ ...C.DEFAULTS, effort: 'turbo', commandSilenceSeconds: -7, checkIns: 'always', ollamaUrl: 'ftp://x' });
+  const c = C.sanitize({ ...C.DEFAULTS, effort: 'turbo', commandSilenceSeconds: -7, checkIns: 'always', agentModel: 'gpt' });
   assert.equal(c.effort, C.DEFAULTS.effort);
   assert.equal(c.commandSilenceSeconds, 0.5);
   assert.equal(c.checkIns, C.DEFAULTS.checkIns);
-  assert.equal(c.ollamaUrl, C.DEFAULTS.ollamaUrl);
+  assert.equal(c.agentModel, C.DEFAULTS.agentModel);
 });
 
 test('screen-control instructions follow the setting', () => {
@@ -247,29 +247,44 @@ test('the user can make their own assistant and rewrite any persona', () => {
   fs.rmSync(C.CONFIG_FILE);
 });
 
-test('the Agents tab can set any assistant\'s brain and voice, not only the one in use', () => {
+test('the Agents tab can set any assistant\'s models and voice, not only the one in use', () => {
   fs.writeFileSync(C.CONFIG_FILE, JSON.stringify({ onboarded: true, assistant: 'jarvis' }));
-  C.saveSettings('karen', { brainProvider: 'gemini', geminiModel: ' gemini-pro-latest ', kokoroSpeed: 9, effort: 'extreme', model: 'haiku', wakeWords: ['x'], ttsEngine: 'edge' });
+  C.saveSettings('karen', { agentModel: 'opus', kokoroVoice: ' bf_emma ', kokoroSpeed: 9, effort: 'extreme', model: 'haiku', wakeWords: ['x'], ttsEngine: 'edge', brainProvider: 'gemini' });
   const raw = JSON.parse(fs.readFileSync(C.CONFIG_FILE, 'utf8'));
   // haiku is KAREN's preset, so it isn't stored; junk and non-assistant keys are dropped.
-  assert.deepEqual(raw.assistantSettings.karen, { brainProvider: 'gemini', geminiModel: 'gemini-pro-latest', kokoroSpeed: 2 });
-  assert.equal(C.load().brainProvider, 'auto');
+  assert.deepEqual(raw.assistantSettings.karen, { agentModel: 'opus', kokoroVoice: 'bf_emma', kokoroSpeed: 2 });
+  assert.equal(C.load().agentModel, 'opus');
+  assert.equal(C.load().kokoroVoice, 'bm_george');
   C.save({ assistant: 'karen' });
-  assert.deepEqual([C.load().brainProvider, C.load().geminiModel], ['gemini', 'gemini-pro-latest']);
+  assert.deepEqual([C.load().agentModel, C.load().kokoroVoice], ['opus', 'bf_emma']);
   C.saveSettings('nobody', { model: 'opus' });
   assert.ok(!JSON.parse(fs.readFileSync(C.CONFIG_FILE, 'utf8')).assistantSettings.nobody);
   fs.rmSync(C.CONFIG_FILE);
 });
 
-test('an assistant whose brain is not set up says what it needs, and falls back to one that is', () => {
-  const { choose, unavailable } = require('../../src/main/brain');
-  const found = { claude: { path: '/bin/claude', loggedIn: true }, ollama: { running: false, models: [] } };
-  const edith = { ...C.DEFAULTS, brainProvider: 'ollama' };
-  assert.match(unavailable(edith, found), /Ollama/);
-  assert.equal(choose(edith, found), 'claude-code');
-  assert.equal(choose(edith, { ...found, ollama: { running: true, models: ['llama3.2'] } }), 'ollama');
-  assert.equal(unavailable({ ...C.DEFAULTS, brainProvider: 'gemini' }, found), 'a Gemini API key');
-  assert.equal(unavailable({ ...C.DEFAULTS, brainProvider: 'auto' }, found), '');
+test('Claude Code is the brain: it says what is missing until it is installed and signed in', () => {
+  const { unavailable } = require('../../src/main/brain');
+  assert.equal(unavailable({ claude: { path: null, loggedIn: false } }), 'Claude Code, which is not installed');
+  assert.equal(unavailable({ claude: { path: '/bin/claude', loggedIn: false } }), 'Claude Code, which needs you to sign in');
+  assert.equal(unavailable({ claude: { path: '/bin/claude', loggedIn: true } }), '');
+  assert.equal(unavailable({}), 'Claude Code, which is not installed');
+});
+
+test('settings for the old API, Gemini and Ollama brains are dropped from config.json', () => {
+  fs.writeFileSync(C.CONFIG_FILE, JSON.stringify({
+    onboarded: true, assistant: 'vision', brainProvider: 'gemini', worker: 'off', geminiApiKey: 'enc:abc', anthropicApiKey: 'enc:def', ollamaUrl: 'http://x', userName: 'Tony',
+    assistantSettings: { vision: { brainProvider: 'gemini', geminiModel: 'gemini-pro-latest', model: 'opus' } },
+    customAssistants: { coach: { name: 'COACH', settings: { brainProvider: 'ollama', ollamaModel: 'llama3.2', model: 'haiku' } } },
+  }));
+  const c = C.load();
+  assert.equal(c.assistant, 'vision');
+  assert.equal(c.model, 'opus');
+  const raw = JSON.parse(fs.readFileSync(C.CONFIG_FILE, 'utf8'));
+  for (const k of ['brainProvider', 'worker', 'geminiApiKey', 'anthropicApiKey', 'ollamaUrl']) assert.ok(!(k in raw), k);
+  assert.equal(raw.userName, 'Tony');
+  assert.deepEqual(raw.assistantSettings.vision, { model: 'opus' });
+  assert.deepEqual(raw.customAssistants.coach.settings, { model: 'haiku' });
+  fs.rmSync(C.CONFIG_FILE);
 });
 
 test('a running job shows its progress on the HUD but is never announced until it ends', (t) => {

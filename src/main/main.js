@@ -45,6 +45,9 @@ app.whenReady().then(async () => {
   const brains = require('./brain');
   found = await brains.detect(cfg);
   if (!cfg.onboarded || flags.has('--setup')) { openSetup(true); return; }
+  // Claude Code is the brain: until it is installed and signed in, Setup shows what to do.
+  const why = brains.unavailable(found);
+  if (why) { log(`jarvis: needs ${why}; opening Setup`); openSetup(true, 'brain'); return; }
   startJarvis(brains);
 });
 
@@ -65,7 +68,6 @@ function startJarvis(brains) {
   orch = new Orchestrator({ cfg, brain, ears, audio, hud, found });
   lap('the orchestrator');
   hud.send('info', { claude: found.claude.version || 'not installed', model: brain.label, voice: cfg.ttsEngine });
-  if (brain.fallback) hud.send('notice', { text: `${assistantOf(cfg.assistant, cfg).name} needs ${brain.fallback}, so it is thinking with ${brain.label} for now.` });
 
   buildTray();
   orch.liveState = liveState;
@@ -244,7 +246,6 @@ async function setupInfo() {
     sayVoices,
     running: !!orch,
     brain: orch ? orch.brain.label : '',
-    workerAvailable: !!(orch && orch.brain.worker) || !!(found && found.claude.path && found.claude.loggedIn),
   };
 }
 ipcMain.handle('setup:get', (e) => (fromSetup(e) ? setupInfo() : null));
@@ -267,10 +268,10 @@ function setupSave(patch) {
 }
 ipcMain.handle('setup:save', (e, patch) => (fromSetup(e) ? setupSave(patch) : false));
 
-// Settings the HUD can change live. Keys, Telegram and the brain provider stay in Setup.
+// Settings the HUD can change live. Keys and Telegram stay in Setup.
 const HUD_KEYS = ['ttsEngine', 'kokoroVoice', 'kokoroSpeed', 'edgeVoice', 'nativeVoice', 'elevenLabsModel',
   'sttEngine', 'appleSpeech', 'speechLocale', 'commandSilenceSeconds', 'requireEndWord', 'echoCancel', 'voiceVolume', 'voiceMuted',
-  'model', 'effort', 'agentModel', 'screenControl', 'morningBriefing', 'checkIns', 'honorific', 'announceSessions', 'autoHide', 'worker', 'greetOnStart'];
+  'model', 'effort', 'agentModel', 'screenControl', 'morningBriefing', 'checkIns', 'honorific', 'announceSessions', 'autoHide', 'greetOnStart'];
 // Keys that apply without a restart. Never in HUD_KEYS: those values are sent to the HUD.
 const LIVE_SECRETS = ['elevenLabsApiKey'];
 
@@ -283,10 +284,9 @@ function sendAssistants(extra = {}) {
   hud.send('assistants', {
     id: cfg.assistant,
     ...extra,
-    // What the Agents tab needs to say which brains are set up here.
+    // What the Agents tab needs: whether Claude Code is set up here, and the voice engine every agent shares.
     env: {
-      ready: { 'claude-code': !!(f.claude && f.claude.path && f.claude.loggedIn), anthropic: !!cfg.anthropicApiKey, gemini: !!cfg.geminiApiKey, ollama: !!(f.ollama && f.ollama.running) },
-      ollamaModels: (f.ollama && f.ollama.models) || [],
+      ready: { 'claude-code': !!(f.claude && f.claude.path && f.claude.loggedIn) },
       engine: cfg.ttsEngine,
     },
     // The roles and tools to choose from.
@@ -305,7 +305,7 @@ function sendAssistants(extra = {}) {
         memory: new Memory(ownFile(a.id)).facts,
         wakeWords: own.wakeWords || a.settings.wakeWords || [], changed: Object.keys(own).length > 0,
         skills: Array.isArray(own.skills) ? own.skills : null, mcp: Array.isArray(own.mcp) ? own.mcp : null,
-        // Its brain, model, worker and voice as they stand: defaults, then its preset, then the user's changes.
+        // Its model, worker model and voice as they stand: defaults, then its preset, then the user's changes.
         settings: a.id === cfg.assistant ? Object.fromEntries(Object.keys(base).map((k) => [k, cfg[k]]))
           : { ...base, ...Object.fromEntries(Object.entries(a.settings || {}).filter(([k]) => k in base)), ...Object.fromEntries(Object.entries(own).filter(([k]) => k in base)) },
       };
@@ -316,29 +316,10 @@ function sendAssistants(extra = {}) {
 /** Another assistant takes over: its preset with the user's changes to it, and a fresh brain from the shared conversation. */
 async function switchAssistant(id, { quiet = false } = {}) {
   if (!orch || !exists(id, cfg)) return;
-  // Another assistant whose brain can't run here stays put, and says what it needs. (Looked up again
-  // first, in case Ollama was started or a key added since.) The one in use, refreshed after a change,
-  // falls back to the best brain instead.
-  if (id !== cfg.assistant) {
-    const brains = require('./brain');
-    const next = C.load(id);
-    let why = brains.unavailable(next, found);
-    if (why) { found = await brains.detect(next); why = brains.unavailable(next, found); }
-    if (why) {
-      const name = assistantOf(id, cfg).name;
-      log(`assistant: ${name} needs ${why}; staying with ${orch.name}`);
-      orch.speaker.speak(`${name} needs ${why}, ${cfg.honorific}. Set that up in Settings, under Brains and keys, first.`);
-      hud.send('notice', { text: `${name} needs ${why}. Set it up in Settings › Brains & keys.` });
-      hud.send('assistant', { id: cfg.assistant, name: orch.name });
-      sendAssistants();
-      return;
-    }
-  }
   C.save({ assistant: id });
   Object.assign(cfg, C.load());
   const brain = require('./brain').create(cfg, found, { fresh: true });
   orch.switchBrain(brain, { quiet });
-  if (brain.fallback) hud.send('notice', { text: `${assistantOf(id, cfg).name} needs ${brain.fallback}, so it is thinking with ${brain.label} for now.` });
   sendHudSettings();
   sendAssistants();
   buildTray();
@@ -612,7 +593,7 @@ async function terminalAgent(name) {
   const wait = orch.canSwitch();
   if (wait) return { ok: false, text: `${to} can take over once ${wait}.` };
   await switchAssistant(id, { quiet: true });
-  return cfg.assistant === id ? { ok: true, text: `${to} has taken over.` } : { ok: false, text: `${to} can't take over yet. See the HUD or Settings › Brains & keys.` };
+  return cfg.assistant === id ? { ok: true, text: `${to} has taken over.` } : { ok: false, text: `${to} can't take over yet. See the HUD or Settings › Claude Code.` };
 }
 
 /** The jarvis chat's second connection: what happens outside its own turns, as JSON lines, until it closes. */
@@ -907,7 +888,6 @@ function sendHudSettings() {
     autoHideMs: Number(process.env.JARVIS_TEST_AUTOHIDE_MS) || 0,
     hands: handsState,
     brain: orch ? orch.brain.label : '',
-    workerAvailable: !!(orch && orch.brain.worker),
     available: {
       kokoro: fs.existsSync(paths.python) && fs.existsSync(path.join(paths.models, 'kokoro-v1.0.onnx')),
       edge: fs.existsSync(paths.edgeTTS),
@@ -957,25 +937,10 @@ ipcMain.handle('setup:clear-secret', (e, key) => { if (fromSetup(e) && C.SECRET_
 async function testKey(kind, key) {
   const stored = C.load();
   try {
-    if (kind === 'anthropic') {
-      const r = await fetch('https://api.anthropic.com/v1/models?limit=50', { headers: { 'x-api-key': key || stored.anthropicApiKey, 'anthropic-version': '2023-06-01' }, signal: AbortSignal.timeout(10000) });
-      if (!r.ok) return { ok: false, msg: `HTTP ${r.status}` };
-      return { ok: true, models: ((await r.json()).data || []).map((m) => m.id) };
-    }
-    if (kind === 'gemini') {
-      const r = await fetch('https://generativelanguage.googleapis.com/v1beta/openai/models', { headers: { authorization: `Bearer ${key || stored.geminiApiKey}` }, signal: AbortSignal.timeout(10000) });
-      if (!r.ok) return { ok: false, msg: `HTTP ${r.status}` };
-      const ids = ((await r.json()).data || []).map((m) => String(m.id).replace(/^models\//, ''));
-      return { ok: true, models: ids.filter((id) => /^gemini/.test(id) && !/embedding|image|tts|audio|live/.test(id)) };
-    }
     if (kind === 'elevenlabs') {
       const r = await fetch('https://api.elevenlabs.io/v1/voices', { headers: { 'xi-api-key': key || stored.elevenLabsApiKey }, signal: AbortSignal.timeout(10000) });
       if (!r.ok) return { ok: false, msg: `HTTP ${r.status}` };
       return { ok: true, voices: ((await r.json()).voices || []).map((v) => ({ id: v.voice_id, name: v.name })) };
-    }
-    if (kind === 'ollama') {
-      const r = await fetch(`${(key || stored.ollamaUrl).replace(/\/$/, '')}/api/tags`, { signal: AbortSignal.timeout(4000) });
-      return { ok: r.ok, models: r.ok ? ((await r.json()).models || []).map((m) => m.name) : [] };
     }
     if (kind === 'telegram') {
       const r = await fetch(`https://api.telegram.org/bot${key || stored.telegramToken}/getMe`, { signal: AbortSignal.timeout(10000) });
@@ -1005,18 +970,6 @@ async function permissionsCall({ action, which } = {}) {
   return perms.state(earsBin);
 }
 ipcMain.handle('setup:permissions', (e, opts) => (fromSetup(e) ? permissionsCall(opts) : null));
-
-// Ollama from Setup or Settings: state, start, install the app, download a model, with progress.
-async function ollamaCall({ action, url, model } = {}, progress = () => {}) {
-  const ollama = require('./ollama');
-  const where = url || C.load().ollamaUrl;
-  if (action === 'state') return ollama.state(where);
-  if (action === 'start') return ollama.start(where);
-  if (action === 'install') return ollama.install(where, progress);
-  if (action === 'pull') return ollama.pull(where, model, progress);
-  return { ok: false };
-}
-ipcMain.handle('setup:ollama', (e, opts) => (fromSetup(e) ? ollamaCall(opts, (p) => { const sc = setupContents(); if (sc) sc.send('ollama-progress', p); }) : { ok: false }));
 
 ipcMain.handle('setup:test-voice', async (e, patch) => {
   if (!fromSetup(e)) return false;
@@ -1076,7 +1029,6 @@ async function hudSettingsAction(name, msg = {}) {
   try {
     if (name === 'cfg:info') reply('cfg-info', await setupInfo());
     else if (name === 'cfg:test') reply('cfg-test', { kind: msg.kind, ...(await testKey(msg.kind, msg.key)) });
-    else if (name === 'cfg:ollama') reply('cfg-ollama', { action: msg.action, model: msg.model, ...(await ollamaCall(msg, (p) => reply('cfg-ollama-progress', p))) });
     else if (name === 'cfg:perms') reply('cfg-perms', (await permissionsCall({ action: msg.op, which: msg.which })) || {});
     else if (name === 'cfg:hooks') reply('cfg-hooks', await installHooks());
     else if (name === 'cfg:save') { setupSave(msg.patch); reply('cfg-saved', applySaved()); }

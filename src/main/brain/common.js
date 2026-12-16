@@ -1,4 +1,4 @@
-// Shared pieces for every brain provider.
+// Shared pieces for the brain (claude-code.js) and the background worker (worker.js).
 //
 // A brain is an EventEmitter with:
 //   events:  'delta' (text), 'sentence' (text), 'tool' ({name, summary}),
@@ -91,15 +91,11 @@ function workerPrompt(cfg) {
   return text;
 }
 
-/**
- * System prompt with placeholders filled and the memory file appended.
- * file: system.md for capable models, local.md (shorter) for small local ones.
- * worker: keep the parts between <!--worker--> markers (the background worker is available).
- */
-function systemPrompt(cfg, extra = '', { file = 'system.md', worker = false } = {}) {
+/** System prompt (prompts/system.md) with placeholders filled and the memory file appended. */
+function systemPrompt(cfg, extra = '') {
   let text;
-  try { text = fs.readFileSync(path.join(paths.prompts, file), 'utf8'); } catch { text = 'You are {{NAME}}, a concise spoken assistant.'; }
-  text = fill(text, cfg).replace(/<!--worker-->([\s\S]*?)<!--\/worker-->\n?/g, (_, inner) => (worker ? inner : ''));
+  try { text = fs.readFileSync(path.join(paths.prompts, 'system.md'), 'utf8'); } catch { text = 'You are {{NAME}}, a concise spoken assistant.'; }
+  text = fill(text, cfg);
   if (cfg.userName) text += `\n\nThe user's name is ${cfg.userName}.`;
   text += agentBlock(cfg) + devicesBlock(cfg);
   if (extra) text += '\n\n' + extra;
@@ -157,13 +153,10 @@ function summarise(name, input = {}) {
   const cut = (s) => String(s || '').slice(0, 90);
   switch (name) {
     case 'Bash': return cut(String(input.command || '').replaceAll(paths.scripts + '/', ''));
-    case 'run_script': return cut(`${input.script || ''} ${[].concat(input.args || []).join(' ')}`);
-    case 'Read': case 'Glob': case 'Grep': case 'read_file': return cut(input.file_path || input.pattern || input.path);
+    case 'Read': case 'Glob': case 'Grep': return cut(input.file_path || input.pattern || input.path);
     case 'WebSearch': return cut(input.query);
-    case 'WebFetch': case 'web_fetch': return cut(input.url);
-    case 'open': return cut(input.target);
+    case 'WebFetch': return cut(input.url);
     case 'Agent': case 'Task': return cut(`agent: ${input.description || input.prompt || ''}`);
-    case 'delegate': return cut(`agent: ${input.description || input.task || ''}`);
     default: return cut(JSON.stringify(input));
   }
 }

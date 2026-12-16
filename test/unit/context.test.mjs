@@ -13,7 +13,6 @@ const require = createRequire(import.meta.url);
 const C = require('../../src/main/config');
 require('../../src/main/util').initPaths(ROOT);
 const { Context } = require('../../src/main/brain/context');
-const ApiBrain = require('../../src/main/brain/api-brain');
 const ClaudeCodeBrain = require('../../src/main/brain/claude-code');
 
 const fresh = (kind) => { const c = new Context(kind); c.clear(); return c; };
@@ -107,34 +106,6 @@ test('the Claude Code brain summarises and starts a fresh session once its conte
   assert.equal(brain.contextTokens, 0);
   assert.equal(started, 1);
   assert.match(brain.context.carried, /The user asked about lines\./);
-});
-
-test('the API brain starts its history again from the summary', async (t) => {
-  const brain = new ApiBrain({ ...C.DEFAULTS, anthropicApiKey: 'test-key' }, 'anthropic');
-  brain.reset();
-  const sent = [];
-  t.mock.method(globalThis, 'fetch', async (url, opts) => {
-    const body = JSON.parse(opts.body);
-    sent.push(body);
-    if (!body.stream) return Response.json({ content: [{ type: 'text', text: 'The user likes long questions.' }] });
-    return new Response([
-      { type: 'content_block_start', index: 0, content_block: { type: 'text', text: '' } },
-      { type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text: 'Right.' } },
-      { type: 'content_block_stop', index: 0 },
-    ].map((e) => `data: ${JSON.stringify(e)}\n\n`).join(''));
-  });
-  for (let i = 0; i < 14; i++) await brain.ask(`question ${i} ${'x'.repeat(13000)}`);
-  await new Promise((r) => setImmediate(r));
-  await new Promise((r) => setTimeout(r, 20));
-  const summary = sent.find((b) => !b.stream);
-  assert.ok(summary, 'a summary was asked for');
-  assert.match(summary.messages[0].content, /User: question 0/);
-  assert.deepEqual(brain.history, []);
-  await brain.ask('and now?');
-  const last = sent[sent.length - 1];
-  assert.deepEqual(last.messages, [{ role: 'user', content: 'and now?' }]);
-  assert.match(last.system, /Summary of earlier turns:\nThe user likes long questions\./);
-  assert.match(last.system, /Assistant: Right\./);
 });
 
 test('memory learns new facts, updates changed ones and never keeps secrets', () => {

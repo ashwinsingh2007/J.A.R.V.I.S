@@ -14,7 +14,7 @@ function log(msg) {
   try { fs.appendFileSync(C.LOG_FILE, line); } catch {}
 }
 
-// PATH as a login shell sees it, so `claude`, `ollama`, `ffmpeg` installed via
+// PATH as a login shell sees it, so `claude`, `ffmpeg` installed via
 // nvm, Homebrew or apt are found when the app is launched from Finder or a
 // desktop entry, where the inherited PATH is a bare system one.
 // Windows hands GUI processes the complete user PATH from the registry, so

@@ -236,11 +236,11 @@
     { x: -36, y: -50, extra: true }, { x: 64, y: -30, extra: true }, { x: -76, y: 30, extra: true }, { x: 40, y: 52, extra: true }];
   // Until main sends the list (main/assistants.js).
   let assistants = [
-    { id: 'jarvis', name: 'JARVIS', tier: 'BALANCED', about: 'Fast and smart. Quick replies, strong background work.', needs: 'Claude Code (or an API key)' },
+    { id: 'jarvis', name: 'JARVIS', tier: 'BALANCED', about: 'Fast and smart. Quick replies, strong background work.', needs: 'Claude Code' },
     { id: 'friday', name: 'FRIDAY', tier: 'MAXIMUM', role: 'coding', about: 'The smartest, for code and hard problems. Thinks hardest, so she answers more slowly.', needs: 'Claude Code' },
     { id: 'karen', name: 'KAREN', tier: 'LIGHT', role: 'communications', about: 'Your communications: email, messages and social media. The fastest and lightest.', needs: 'Claude Code' },
     { id: 'edith', name: 'EDITH', tier: 'MAINTAINER', role: 'maintainer', about: 'Maintains JARVIS: changes its code when you ask, keeps it healthy, tidies memory and looks after the Mac.', needs: 'Claude Code' },
-    { id: 'vision', name: 'VISION', tier: 'NO CLAUDE NEEDED', role: 'research', about: "Research, on Google's Gemini with a free tier. For when you don't have Claude.", needs: 'A Gemini API key' },
+    { id: 'vision', name: 'VISION', tier: 'RESEARCH', role: 'research', about: 'Research: reads widely, weighs the sources and tells you what holds up.', needs: 'Claude Code' },
   ];
   let current = 'jarvis';
   // The nodes around the core. 'main': the built-in agents, FORGE (the custom agents, dim until there is
@@ -407,31 +407,23 @@
   }
   // ---------- the Agents tab ----------
   // A card for each agent on the left; the open one's whole setup on the right. Save stores it for that
-  // agent, whether or not it is the one in use. env: what main says is set up (brains, Ollama's models,
-  // the speech engine every agent shares).
+  // agent, whether or not it is the one in use. env: what main says is set up (Claude Code, the speech
+  // engine every agent shares).
   let editing = '', filled = '';
-  let env = { ready: {}, ollamaModels: [], engine: 'kokoro' };
+  let env = { ready: {}, engine: 'kokoro' };
   let catalog = { roles: {}, tools: {}, guards: {} };   // the roles, tools and safety levels to choose from
   const okColor = (c) => /^#[0-9a-f]{6}$/i.test(c || '');
   const paint = (elx, c) => { if (okColor(c)) elx.style.setProperty('--cyan', c); else elx.style.removeProperty('--cyan'); };
-  const BRAINS = { auto: 'Best available', 'claude-code': 'Claude Code', anthropic: 'Anthropic API', gemini: 'Gemini', ollama: 'Ollama' };
   const ENGINES = { kokoro: 'Kokoro', elevenlabs: 'ElevenLabs', edge: 'Edge neural', native: 'macOS voice' };
   const cap = (x) => { x = String(x || '').replace(/\bclaude\b/g, 'Claude'); return x.charAt(0).toUpperCase() + x.slice(1); };
   const field = (k) => document.querySelector(`#a-edit [data-s="${k}"]`);
-  function brainLine(st) {
-    const p = st.brainProvider;
-    if (p === 'anthropic') return `Anthropic · ${st.anthropicModel}`;
-    if (p === 'gemini') return `Gemini · ${st.geminiModel}`;
-    if (p === 'ollama') return `Ollama · ${st.ollamaModel}`;
-    return `Claude ${cap(st.model)} · ${st.effort} effort`;
-  }
+  const brainLine = (st) => `Claude ${cap(st.model)} · ${st.effort} effort`;
   function voiceLine(st) {
     if (env.engine === 'kokoro') { const o = [...field('kokoroVoice').options].find((x) => x.value === st.kokoroVoice); return o ? o.textContent.split(' (')[0] : st.kokoroVoice; }
     if (env.engine === 'edge') return String(st.edgeVoice || '').replace(/^\w\w-\w\w-|Neural$/g, '');
     if (env.engine === 'native') return st.nativeVoice;
     return 'ElevenLabs';
   }
-  const workerOn = (st) => st.brainProvider === 'auto' || st.brainProvider === 'claude-code' || st.worker !== 'off';
   function el(tag, cls, text) { const x = document.createElement(tag); if (cls) x.className = cls; if (text != null) x.textContent = text; return x; }
 
   function renderAssistantCards() {
@@ -448,7 +440,7 @@
       else if (a.changed) n.append(el('span', 'badge', 'Changed'));
       const skills = a.skills ? a.skills.length : ext.skills.length;
       body.append(n, el('div', 't', cap(String(a.tier).toLowerCase())), el('div', 'm', brainLine(st)),
-        el('div', 'm', [workerOn(st) ? `Worker ${cap(st.agentModel)}` : 'No worker', voiceLine(st), skills ? `${skills} skills` : ''].filter(Boolean).join(' · ')));
+        el('div', 'm', [`Worker ${cap(st.agentModel)}`, voiceLine(st), skills ? `${skills} skills` : ''].filter(Boolean).join(' · ')));
       const face = el('span', 'ag-face', a.name.charAt(0));
       paint(face, a.color);
       body.append(el('div', 'm', [catalog.roles[a.role] && a.role !== 'none' ? (a.role === 'custom' ? 'Own role' : catalog.roles[a.role]) : '', a.guard && a.guard !== 'standard' ? (catalog.guards[a.guard] || {}).label : ''].filter(Boolean).join(' · ')));
@@ -507,23 +499,13 @@
     renderPicks();
   }
 
-  // Rows that only apply to the chosen brain or the speech engine in use, and what still needs setting up.
+  // Rows that only apply to the speech engine in use, and whether Claude Code still needs setting up.
   function syncAgent() {
-    const p = field('brainProvider').value;
-    document.querySelectorAll('#a-edit [data-brain]').forEach((li) => { li.hidden = !li.dataset.brain.split(' ').includes(p); });
-    $('ag-agent-row').hidden = !workerOn({ brainProvider: p, worker: field('worker').value });
     document.querySelectorAll('#a-edit [data-engine]').forEach((li) => { li.hidden = li.dataset.engine !== env.engine; });
-    const r = env.ready || {};
-    const need = {
-      'claude-code': 'Claude Code is not set up on this Mac. See Settings › Brains & keys.',
-      anthropic: 'Add an Anthropic API key in Settings › Brains & keys first.',
-      gemini: 'Add a Gemini API key in Settings › Brains & keys first.',
-      ollama: 'Ollama is not running. Set it up in Settings › Brains & keys.',
-    };
+    const ready = (env.ready || {})['claude-code'] !== false;
     const note = $('ag-brain-note');
-    note.textContent = p === 'auto' ? 'Claude Code when it is ready, otherwise an API key you added, otherwise Ollama.' : r[p] ? '' : need[p];
-    note.classList.toggle('bad', p !== 'auto' && !r[p]);
-    $('ag-ollama-models').replaceChildren(...(env.ollamaModels || []).map((m) => new Option('', m.replace(/:latest$/, ''))));
+    note.textContent = ready ? '' : 'Claude Code is not set up on this Mac. See Settings › Claude Code.';
+    note.classList.toggle('bad', !ready);
     $('ag-voice-note').textContent = `Every agent speaks through ${ENGINES[env.engine] || env.engine}. Change the engine in Settings › Voice.`;
   }
   document.querySelectorAll('#a-edit [data-s]').forEach((f) => f.addEventListener('change', syncAgent));
@@ -832,10 +814,9 @@
     $('spot-name').textContent = h.name;
     $('spot-role').textContent = `${h.role} · ${h.about}`;
     // Say so up front when its brain isn't set up here (main checks again when SWITCH is pressed).
-    const st = ((assistants.find((x) => x.id === id) || {}).settings) || {};
-    const notHere = st.brainProvider && st.brainProvider !== 'auto' && env.ready && env.ready[st.brainProvider] === false;
+    const notHere = !!(env.ready && env.ready['claude-code'] === false);
     const where = machine ? ` ON ${machineName(machine).toUpperCase()}` : ' ON THIS MAC';
-    $('spot-hint').textContent = notHere ? `NEEDS ${String(h.needs).toUpperCase()}, NOT SET UP${where} · SETTINGS › BRAINS & KEYS` : `NEEDS ${String(h.needs).toUpperCase()} · SAME MEMORY AND CONVERSATION`;
+    $('spot-hint').textContent = notHere ? `NEEDS ${String(h.needs).toUpperCase()}, NOT SET UP${where} · SETTINGS › CLAUDE CODE` : `NEEDS ${String(h.needs).toUpperCase()} · SAME MEMORY AND CONVERSATION`;
     $('spot-hint').classList.toggle('bad', !!notHere);
     $('spot-go').textContent = `SWITCH TO ${h.name}`;
     $('spot-go').disabled = false;
@@ -1852,10 +1833,9 @@
   function renderSetCards(e) {
     Object.assign(setVals, e.values || {});
     if ('brain' in e) setVals.brain = e.brain;
-    if ('workerAvailable' in e) setVals.workerAvailable = e.workerAvailable;
     if (e.hands) setVals.hands = e.hands;
     const v = setVals;
-    $('sc-brain').textContent = 'Claude Code, API keys, Ollama';
+    $('sc-brain').textContent = v.brain ? String(v.brain).replace(/^claude code · /, 'Ready · ') : 'Status and sign-in';
     const h = v.hands || {};
     $('sc-access').textContent = h.missing ? 'Mic · speech' : `Mic · speech · apps ${h.ax ? '✓' : '✗'} · screen ${h.screen ? '✓' : '✗'}`;
     $('sc-ears').textContent = v.sttEngine === 'elevenlabs' ? 'ElevenLabs Scribe' : `On-device · ${v.speechLocale || ''}`;

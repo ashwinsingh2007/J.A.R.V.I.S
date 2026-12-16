@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>J.A.R.V.I.S · an open-source voice assistant for your Mac</title>
-<meta name="description" content="J.A.R.V.I.S is a free, open-source AI voice assistant for macOS, inspired by Iron Man's JARVIS. Wake word, local speech, five assistants, memory, reminders, morning briefings, a terminal command and several computers working together, running on Claude Code, the Claude API, Gemini or local Ollama models.">
+<meta name="description" content="J.A.R.V.I.S is a free, open-source AI voice assistant for macOS, inspired by Iron Man's JARVIS. Wake word, local speech, five assistants, memory, reminders, morning briefings, a terminal command and several computers working together, running on Claude Code.">
 <meta name="theme-color" content="#02050c">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="J.A.R.V.I.S">
@@ -22,7 +22,7 @@
 <link rel="apple-touch-icon" href="icon.png">
 <link rel="canonical" href="https://jarvis.dataotto.com/">
 <script type="application/ld+json">
-{"@context":"https://schema.org","@type":"SoftwareApplication","name":"J.A.R.V.I.S","operatingSystem":"macOS","applicationCategory":"UtilitiesApplication","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"license":"https://opensource.org/licenses/MIT","url":"https://jarvis.dataotto.com/","codeRepository":"https://github.com/ashwinsingh2007/J.A.R.V.I.S","description":"An open-source AI voice assistant for macOS with a wake word, local speech, memory, reminders and background jobs, running on Claude Code, the Claude API or Ollama."}
+{"@context":"https://schema.org","@type":"SoftwareApplication","name":"J.A.R.V.I.S","operatingSystem":"macOS","applicationCategory":"UtilitiesApplication","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"license":"https://opensource.org/licenses/MIT","url":"https://jarvis.dataotto.com/","codeRepository":"https://github.com/ashwinsingh2007/J.A.R.V.I.S","description":"An open-source AI voice assistant for macOS with a wake word, local speech, memory, reminders and background jobs, running on Claude Code."}
 </script>
 <style>
   :root {
@@ -134,7 +134,7 @@
       <a class="btn" href="https://github.com/ashwinsingh2007/J.A.R.V.I.S#install">GET IT ON GITHUB</a>
       <a class="btn ghost" href="#demo">WATCH THE DEMO</a>
     </div>
-    <div class="small">Runs on Claude Code, the Claude API, Gemini, or local models with Ollama</div>
+    <div class="small">Runs on Claude Code, with your Claude plan or an Anthropic API key</div>
     <div class="video" id="demo">
       <video src="demo/jarvis-demo.mp4" poster="demo/poster.jpg" controls playsinline preload="metadata" aria-label="A demo of JARVIS in the Stark theme: checking Gmail in the background, a reminder, listing its agents, switching to FRIDAY, the Agents tab, its connected computers, viewing another Mac's HUD, remembering a birthday and switching themes"></video>
     </div>
@@ -155,7 +155,7 @@
       <div class="card"><h3>Speaks up when there's a reason</h3><p>A morning briefing, spoken reminders, routines you set by voice, and the occasional check-in when something is worth mentioning.</p><span class="say">“Every morning at eight, check the AI news.”</span></div>
       <div class="card"><h3>Honest about results</h3><p>Background jobs come back as done, unverified or failed, and it won't call something done that it couldn't check. Text from emails and web pages is never treated as an instruction.</p><span class="say">“I pressed send, but I couldn't confirm it went through.”</span></div>
       <div class="card"><h3>A voice with some character</h3><p>A calm British butler with a dry sense of humour. When it looks something up, it tells you what it found in its own words and skips the list of links.</p><span class="say">“Twenty past nine, sir.”</span></div>
-      <div class="card"><h3>Your choice of brain</h3><p>Claude Code with your Claude subscription, the Anthropic API pay as you go, Gemini with its free tier, or Ollama, which is free and stays on your Mac.</p><span class="say">Claude Code · Claude API · Gemini · Ollama</span></div>
+      <div class="card"><h3>Built on Claude Code</h3><p>Claude Code does the thinking, with your Claude subscription or an Anthropic API key. Every assistant gets its tools, background agents, skills and MCP servers.</p><span class="say">Claude Code · skills · MCP</span></div>
       <div class="card"><h3>Mute it, keep the mic</h3><p>The speaker button next to the mic mutes the voice and shows replies as text, while the mic keeps listening. Hover over it to set the volume.</p><span class="say">Speaker button · volume slider</span></div>
       <div class="card"><h3>Light on your Mac</h3><p>The HUD stops drawing when it is in the background or minimised, and echo cancellation runs only while it talks or music plays. System info shows CPU, RAM, GPU, power draw and heat.</p><span class="say">GPU · POWER · HEAT</span></div>
       <div class="card"><h3>Also on your phone</h3><p>Message it on Telegram, voice notes included. Reminders go there too when JARVIS is asleep.</p><span class="say">Telegram bot, locked to your chat</span></div>
@@ -175,7 +175,7 @@
         <tr><td>FRIDAY</td><td>The smartest, for code and hard problems. She thinks hardest, so she takes longer.</td><td>Claude Code: Opus on high effort</td></tr>
         <tr><td>KAREN</td><td>The fastest. Email, messages and social media: she triages, drafts in your tone and chases follow-ups.</td><td>Claude Code: Haiku, with Sonnet for background jobs</td></tr>
         <tr><td>EDITH</td><td>Maintains JARVIS itself. Changes go through an issue, a branch and a pull request you review and merge.</td><td>Claude Code: Opus on high effort</td></tr>
-        <tr><td>VISION</td><td>Research, for when you don't have Claude.</td><td>Google's Gemini, which has a free tier</td></tr>
+        <tr><td>VISION</td><td>Research. Reads widely, weighs the sources and tells you what holds up.</td><td>Claude Code: Sonnet, with Opus for background jobs</td></tr>
       </table>
     </div>
     <div class="grid" style="margin-top:16px">
@@ -279,7 +279,7 @@ jarvis --on "Home Mac" "pull the repo"</pre>
           <tr><td>Wake word</td><td>Stays on your Mac</td></tr>
           <tr><td>Speech recognition</td><td>On your Mac (Apple). Optional ElevenLabs, streamed only while awake</td></tr>
           <tr><td>Voice</td><td>On your Mac (Kokoro). Optional ElevenLabs or Edge</td></tr>
-          <tr><td>Your requests</td><td>Your chosen brain: Claude, Gemini, or local with Ollama</td></tr>
+          <tr><td>Your requests</td><td>Claude, through Claude Code</td></tr>
           <tr><td>Memory, journal, reminders</td><td><code>~/.jarvis</code> on your Mac, mode 600</td></tr>
           <tr><td>API keys, Telegram token</td><td>Encrypted with the macOS Keychain</td></tr>
           <tr><td>Network</td><td>Nothing listens on a fixed port. The radio proxy is local only</td></tr>
@@ -303,9 +303,9 @@ cd jarvis
 ./build.sh      <span class="c"># makes JARVIS.app</span>
 open JARVIS.app</pre>
       <ul class="ticks">
-        <li>Setup asks for your name and lets you pick the brain, how it listens and the voice.</li>
+        <li>Setup asks for your name, checks Claude Code and lets you pick its models, how it listens and the voice.</li>
         <li>macOS asks for microphone and speech recognition access on first launch.</li>
-        <li>For the full agent, install <a href="https://docs.claude.com/en/docs/claude-code">Claude Code</a>. For a free local setup, install <a href="https://ollama.com">Ollama</a>.</li>
+        <li>Install <a href="https://docs.claude.com/en/docs/claude-code">Claude Code</a> and sign in once, with a Claude plan or an Anthropic Console account.</li>
         <li>Python 3.10+ is needed for the Kokoro voice; without it, the macOS voices still work.</li>
       </ul>
     </div>
@@ -329,8 +329,8 @@ open JARVIS.app</pre>
   <div class="wrap">
     <div class="lab">Questions</div>
     <h2>FAQ</h2>
-    <details><summary>Is it free?</summary><p>Yes. JARVIS is free and open source under the MIT licence. With the Claude Code brain it uses your existing Claude subscription; with the Anthropic API you pay Anthropic for what you use; Gemini has a free tier; with Ollama it costs nothing.</p></details>
-    <details><summary>Does it work offline?</summary><p>Partly. The wake word, speech recognition and the Kokoro voice run on your Mac. The brain needs Claude unless you use a local model through Ollama.</p></details>
+    <details><summary>Is it free?</summary><p>Yes. JARVIS is free and open source under the MIT licence. It thinks with Claude Code, so it uses your existing Claude subscription, or your Anthropic API credit if you sign Claude Code in with an API account.</p></details>
+    <details><summary>Does it work offline?</summary><p>Partly. The wake word, speech recognition and the Kokoro voice run on your Mac. The brain is Claude, which needs the internet.</p></details>
     <details><summary>Does it always listen to me?</summary><p>It listens for the wake word on the device. After "wake up" it treats what you say as commands until you say "sleep". "Standby" turns the microphone off, and "Disable" in the HUD releases it completely.</p></details>
     <details><summary>Can it send emails or messages on its own?</summary><p>Only after you confirm. It reads the message back and waits for a yes before it sends, posts, deletes or pays for anything.</p></details>
     <details><summary>Does it run on Windows or Linux?</summary><p>Not yet. It relies on macOS for speech recognition, Accessibility and the Keychain.</p></details>

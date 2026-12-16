@@ -10,8 +10,7 @@
   <a href="https://github.com/ashwinsingh2007/J.A.R.V.I.S/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/ashwinsingh2007/J.A.R.V.I.S/actions/workflows/ci.yml/badge.svg"></a>
   <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-39c3ff"></a>
   <img alt="Platform: macOS" src="https://img.shields.io/badge/platform-macOS-111">
-  <img alt="Claude Code first" src="https://img.shields.io/badge/Claude%20Code-first-d97757">
-  <img alt="Also runs on: Claude API · Gemini · Ollama" src="https://img.shields.io/badge/also%20runs%20on-Claude%20API%20%C2%B7%20Gemini%20%C2%B7%20Ollama-1b4d73">
+  <img alt="Runs on Claude Code" src="https://img.shields.io/badge/runs%20on-Claude%20Code-d97757">
   <img alt="Status: early" src="https://img.shields.io/badge/status-early%20preview-f4aa1c">
   <a href="https://github.com/ashwinsingh2007/J.A.R.V.I.S/stargazers"><img alt="GitHub stars" src="https://img.shields.io/github/stars/ashwinsingh2007/J.A.R.V.I.S?style=flat&color=f4aa1c"></a>
 </p>
@@ -20,7 +19,7 @@
   <a href="https://jarvis.dataotto.com/"><b>Website</b></a> · <a href="#demo">Watch the demo</a> · <a href="#install"><b>Install</b></a> · <a href="#using-it">What to say</a> · <a href="#from-the-terminal">Terminal</a> · <a href="SECURITY.md">Security</a> · <a href="CONTRIBUTING.md">Contribute</a> · <a href="https://github.com/ashwinsingh2007/J.A.R.V.I.S/discussions">Discussions</a>
 </p>
 
-JARVIS is built Claude Code first. It works best with Claude Code and your Claude plan, and you can also run it on the Anthropic API, Gemini, or a local model through Ollama. It can read your email in your own Chrome, keep an eye on your Claude Code sessions and type into them, research things in the background, use other Mac apps, play radio and YouTube, and take messages from your phone over Telegram. You can also type to it from the terminal, and run it on several computers that work together. The wake word and speech recognition run on your Mac, and the default voice (Kokoro) is a neural voice that also runs locally. It's built with Electron and Swift and is MIT licensed.
+JARVIS is a voice for Claude Code. It thinks with Claude Code, on your Claude plan or an Anthropic API key. It can read your email in your own Chrome, keep an eye on your Claude Code sessions and type into them, research things in the background, use other Mac apps, play radio and YouTube, and take messages from your phone over Telegram. You can also type to it from the terminal, and run it on several computers that work together. The wake word and speech recognition run on your Mac, and the default voice (Kokoro) is a neural voice that also runs locally. It's built with Electron and Swift and is MIT licensed.
 
 <p align="center">
   <img src="docs/screenshots/home.png" alt="The JARVIS HUD: system stats, the reactor, live state and a Claude Code session's activity" width="900">
@@ -40,7 +39,7 @@ It answers quickly even when the job is slow. A fast model replies straight away
 
 It can work on your Mac: your signed-in Chrome for Gmail, YouTube or LinkedIn, your files and shell, your running Claude Code sessions, and other apps through macOS Accessibility. It asks before it takes over the mouse.
 
-Claude Code is the default and gets the full feature set, using your Claude subscription. If you don't have it, the Anthropic API (pay as you go), Gemini (free tier) and Ollama (free and fully local) work too, with a smaller set of tools.
+Claude Code is the brain, using your Claude subscription or an Anthropic API key. That's what gives JARVIS its tools, its background worker, skills and MCP servers.
 
 Speech stays on the Mac by default. Apple's recogniser does the listening and Kokoro does the talking. Echo cancellation, which stops it hearing its own voice, runs only while it talks or music plays, so the rest of the time it hears you from across the room and uses less power. You can keep it on all the time in Settings › Voice. The speaker button next to the mic mutes the voice (replies then show as text and the mic keeps listening), and hovering over it shows a volume slider.
 
@@ -54,18 +53,18 @@ It has a personality, and you pick which one. There are five assistants. Each of
 | FRIDAY | The smartest. She thinks hardest, so she takes longer to answer | Code and hard problems | Claude Code: Opus on high effort |
 | KAREN | The fastest and lightest | Communications: email, messages, WhatsApp, Telegram, LinkedIn and social media | Claude Code: Haiku, with Sonnet for background jobs |
 | EDITH | Careful and precise. She maintains JARVIS itself | Maintaining JARVIS and the Mac | Claude Code: Opus on high effort |
-| VISION | For when you don't have Claude | Research | Google's Gemini, which has a free tier |
+| VISION | Thorough. Reads widely and weighs the sources | Research | Claude Code: Sonnet, with Opus for background jobs |
 
 KAREN triages your inbox, drafts replies in your tone, keeps track of who's waiting on you and chases follow-ups. The drafting itself goes to her background worker, which runs on Sonnet. She asks before she sends, posts or replies to anyone, like every assistant.
 
 EDITH looks after JARVIS. Ask her to change something in JARVIS and she opens an issue, makes the change on its own branch in a separate git worktree, runs the checks and tests, and opens a pull request for you to review. She never merges it herself. Once you've merged it, tell her: she pulls it, builds JARVIS.app and restarts JARVIS as soon as it's idle. She also checks that JARVIS is healthy, keeps the memory tidy and looks after the Mac's RAM, CPU and disk. Only an agent with "May change JARVIS's own code" switched on in its guardrails can do this, and by default that's only EDITH. Even she can't edit the checkout JARVIS runs from, `~/.claude` or your keys. Builds use the signing identity in `~/.jarvis/build.env` (`JARVIS_SIGN_ID=…`), so macOS keeps JARVIS's permissions.
 
-Pick one in Setup, switch by clicking another one on the HUD's home screen, or say "switch to FRIDAY". Each one answers to its own name and has its own voice. Brain, model and voice changes are saved per assistant in the Agents tab. A switch waits until any running background job has finished.
+Pick one in Setup, switch by clicking another one on the HUD's home screen, or say "switch to FRIDAY". Each one answers to its own name and has its own voice. Model and voice changes are saved per assistant in the Agents tab. A switch waits until any running background job has finished.
 
 The Agents tab lists every assistant. Open one to change it without switching to it:
 
 - **Profile:** its role (communications, coding, research, security and privacy, none, or one in your own words), persona prompt, quick commands you can say or type ("standup", "/plan"), and its colour on the home screen.
-- **Brain and voice:** brain, model, effort, background worker, voice and wake words.
+- **Brain and voice:** model, effort, background worker model, voice and wake words.
 - **Training:** things you teach it go into its own memory, which only it reads. Every assistant also reads the shared memory from the Memory tab, unless you switch that off for it. Then it only knows its own memory and keeps what it learns to itself.
 - **Skills and MCP:** which skills and servers it may use.
 - **Guardrails:** a safety level (Standard, Careful, which asks before any change, or Read only), tools it may not use (the web and your browser, your terminals, Mac controls, screen control, editing files, reminders) and folders it may not open. Guardrails only add limits. The safety rules below always apply, whatever an assistant's persona or guardrails say.
@@ -102,7 +101,7 @@ Before it sends, posts, deletes or pays for anything, it reads the task back and
   </tr>
   <tr>
     <td><img src="docs/screenshots/memory.png" alt="MEMORY tab: facts JARVIS remembers, and reminders and routines"></td>
-    <td><img src="docs/screenshots/settings.png" alt="SETTINGS: general options, with sections for brains, skills, devices, listening and voice"></td>
+    <td><img src="docs/screenshots/settings.png" alt="SETTINGS: general options, with sections for Claude Code, skills, devices, listening and voice"></td>
   </tr>
   <tr>
     <td align="center">Memory: what it knows about you, plus your reminders and routines. Click × to remove anything.</td>
@@ -114,24 +113,21 @@ Siri, Alexa and most open-source JARVIS projects answer questions and run a fixe
 
 ## What thinks for it
 
-JARVIS is Claude Code first. That's what it's built and tested against, and it's the only brain that gets every feature. The others are there for people who don't use Claude Code, or who want something free or local. JARVIS picks the best brain it finds, in this order, unless you choose one in Setup:
+Claude Code. It reads files, searches the web, steers your other Claude Code sessions in iTerm, and hands long tasks to background agents (Claude Code subagents). A fast voice model answers right away while a stronger work model does the job. Progress shows on the HUD, and JARVIS only speaks up when the job finishes, fails or needs you.
 
-| Brain | What you get | Cost |
-|---|---|---|
-| Claude Code | The full agent. It reads files, searches the web, steers your other Claude Code sessions in iTerm, and hands long tasks to background agents (Claude Code subagents). A fast voice model answers right away while a stronger work model does the job. Progress shows on the HUD, and JARVIS only speaks up when the job finishes, fails or needs you. | Your Claude subscription |
-| Anthropic API | The same voice and personality with a smaller, sandboxed set of tools: the helper scripts, opening apps and pages, fetching a page, reading a file, memory and reminders. | Pay per use |
-| Gemini | The API brain's voice, personality and tools, running on Google's Gemini models with your own key. | Free tier, then pay per use |
-| Ollama | Local and free. It gets the API brain's tools if the model supports tool calls, and a shorter prompt suited to small models. Setup can install Ollama and download a model for you. | Free |
+It uses your Claude subscription, or an Anthropic API key if you sign Claude Code in with an Anthropic Console account. Setup checks that Claude Code is installed and signed in, and tells you what to do if it isn't.
+
+Earlier versions could also think with the Anthropic API directly, Gemini or Ollama, with a much smaller set of tools. Those brains were removed so every assistant gets the full feature set. If you need one of them, use an earlier release.
 
 ### Browser work
 
-Anything inside a website (Gmail, LinkedIn, YouTube, forms, shopping) runs through Claude Code with the Claude in Chrome extension, in your own signed-in Chrome. The background worker does it. So for browser work you need Claude Code, whichever brain you pick.
+Anything inside a website (Gmail, LinkedIn, YouTube, forms, shopping) runs through Claude Code with the Claude in Chrome extension, in your own signed-in Chrome. The background worker does it.
 
 ### Background work
 
 JARVIS answers simple things himself and hands every real task to his background worker. The worker has every tool: coding, web search and research, files and scripts, websites in your signed-in Chrome, email, chats and social media, and looking after the Mac (what's slowing it down, what's installed, and cleaning caches, logs and the Trash). One worker takes a job from start to finish, so the parts of a job that belong together stay together. Unrelated jobs can run at the same time.
 
-The worker runs on Opus by default and reports back while you keep talking. Ask "what's the status?" any time. Anything that sends, posts, deletes, pays or cleans waits for your yes. With Claude Code as the brain, the worker runs as its background agent. With any other brain it runs as a separate Claude Code process, so Claude Code needs to be installed. You can pick the worker's model, or switch it off, in Setup and in the HUD's Agents tab.
+The worker runs on Opus by default and reports back while you keep talking. Ask "what's the status?" any time. Anything that sends, posts, deletes, pays or cleans waits for your yes. The worker runs as Claude Code's background agent. You can pick its model in Setup and in the HUD's Agents tab.
 
 ### How it keeps the conversation
 
@@ -185,7 +181,8 @@ The end-to-end suite goes through onboarding (including junk input), the HUD con
 - macOS 14 or later. On macOS 26 it can use Apple's newer SpeechAnalyzer; older versions use the classic recogniser.
 - Node.js 20+ and the Xcode command line tools (`xcode-select --install`) for the Swift helpers.
 - Python 3.10+ for the Kokoro and Edge voices (optional).
-- Optional: [Claude Code](https://docs.claude.com/en/docs/claude-code), [Ollama](https://ollama.com), [iTerm2](https://iterm2.com) for session control, and `ffmpeg` for Telegram voice notes.
+- [Claude Code](https://docs.claude.com/en/docs/claude-code), signed in with a Claude plan or an Anthropic Console account.
+- Optional: [iTerm2](https://iterm2.com) for session control, and `ffmpeg` for Telegram voice notes.
 
 ## Install
 
@@ -196,7 +193,7 @@ git clone https://github.com/ashwinsingh2007/J.A.R.V.I.S.git jarvis && cd jarvis
 open JARVIS.app
 ```
 
-The first launch opens Setup, where you give your name and choose the brain, how it listens, the voice and a few extras. macOS then asks for microphone and speech recognition access.
+The first launch opens Setup, where you give your name, check Claude Code and pick its models, how it listens, the voice and a few extras. macOS then asks for microphone and speech recognition access.
 
 Without a signing identity, `./build.sh` signs the app ad hoc, which gives every build a new signature. macOS then asks for microphone access again after every rebuild. It also asks to let JARVIS read its own key from the Keychain ("JARVIS wants to use your confidential information"), and JARVIS can't finish starting until you answer that prompt. To stop this, run `scripts/make-signing-cert.sh` once. It makes a local signing certificate, which needs your login password once, and `./build.sh` uses it from then on. Then click **Always Allow** the next time macOS asks. You can also sign with your own certificate: `JARVIS_SIGN_ID="Apple Development: Your Name (TEAMID)" ./build.sh`.
 
@@ -246,7 +243,7 @@ If JARVIS isn't running, the command starts it in the background with no HUD and
 
 ## Privacy and safety
 
-Settings live in `~/.jarvis/config.json` (mode 600). API keys and the Telegram token are encrypted with your macOS Keychain.
+Settings live in `~/.jarvis/config.json` (mode 600). API keys (ElevenLabs) and the Telegram token are encrypted with your macOS Keychain.
 
 The Claude Code brain and its background agents run without permission prompts, which is what lets them drive your browser. Spoken confirmation takes the place of those prompts. JARVIS reads the task back and asks before anything that sends, posts, deletes, publishes, pays or changes account settings, and before it types into one of your project sessions ("Shall I send it?").
 

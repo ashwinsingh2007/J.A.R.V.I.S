@@ -133,45 +133,10 @@ async function testOnboarding() {
   await w.click('#next');
   check('Next goes to Brain', await w.isVisible('section.on[data-step="brain"]'));
 
-  // Brain: detection shown
+  // Brain: Claude Code is the only one, and the step says whether it is ready
   const cc = await text(w, '#cc-status');
-  check('Claude Code detection shown', /✓|✗|!/.test(cc), cc);
-  check('a ready brain is picked by default', await w.locator('[data-brain].on').count() === 1 && !(await w.isDisabled('#next')));
-
-  // Brain: random Anthropic key must be rejected
-  await w.click('[data-brain="anthropic"]');
-  check('Anthropic card selectable', await w.locator('[data-brain="anthropic"].on').count() === 1);
-  check('Anthropic settings group visible', await w.isVisible('[data-for="anthropic"]'));
-  await w.fill('#anthropicApiKey', 'sk-ant-random-1234567890');
-  await w.click('[data-test="anthropic"]');
-  await w.waitForFunction(() => !/testing/.test(document.getElementById('api-status').textContent), null, { timeout: 15000 }).catch(() => {});
-  const apiStatus = await text(w, '#api-status');
-  check('random Anthropic key is rejected', /✗/.test(apiStatus), apiStatus);
-  check('Next stays disabled with a rejected key', await w.isDisabled('#next'));
-  check('the Brain step says why', /rejected/.test(await text(w, '#brain-msg')), await text(w, '#brain-msg'));
-  await w.fill('#anthropicModel', 'claude-random-999');
-
-  // Brain: Ollama on a dead port
-  await w.click('[data-brain="ollama"]');
-  await w.click('.adv summary');
-  await w.fill('#ollamaUrl', 'http://127.0.0.1:9');
-  await w.click('[data-test="ollama"]');
-  await w.waitForFunction(() => !/testing/.test(document.getElementById('ollama-status').textContent), null, { timeout: 10000 }).catch(() => {});
-  const ol = await text(w, '#ollama-status');
-  check('Ollama on a dead port reports failure', /✗|not running|not installed/.test(ol), ol);
-  check('Ollama offers to start or install itself', /Start Ollama|Install Ollama/.test(await text(w, '#ol-action')), await text(w, '#ol-action'));
-  check('Next stays disabled until Ollama works', await w.isDisabled('#next'));
-  await w.fill('#ollamaUrl', 'http://127.0.0.1:11434');
-  // Brain: Gemini with a made-up key
-  await w.click('[data-brain="gemini"]');
-  check('Gemini settings group visible', await w.isVisible('[data-for="gemini"]'));
-  await w.fill('#geminiApiKey', 'AIza-random-1234567890');
-  await w.click('[data-test="gemini"]');
-  await w.waitForFunction(() => !/testing/.test(document.getElementById('gemini-status').textContent), null, { timeout: 15000 }).catch(() => {});
-  const gm = await text(w, '#gemini-status');
-  check('random Gemini key is rejected', /✗/.test(gm), gm);
-  await w.fill('#geminiApiKey', '');
-  await w.click('[data-brain="claude-code"]');
+  check('Claude Code detection shown', /✓|✗|!|—/.test(cc), cc);
+  check('no other brain is offered', await w.locator('[data-brain]').count() === 0 && await w.locator('#anthropicApiKey, #geminiApiKey, #ollamaUrl').count() === 0);
   check('Claude Code, installed here, lets you on', !(await w.isDisabled('#next')), await text(w, '#brain-msg'));
   await shot(w, 'onb-1-brain');
   await w.click('#next');
@@ -257,14 +222,13 @@ async function testOnboarding() {
   const c = s.config();
   check('name saved', c.userName === 'Tester 42');
   check('honorific saved', c.honorific === 'boss');
-  check('brain saved', c.brainProvider === 'claude-code');
+  check('no brain provider stored', !('brainProvider' in c));
   check('stt saved', c.sttEngine === 'elevenlabs');
   check('silence saved as a number', c.commandSilenceSeconds === 4.5);
   check('requireEndWord saved', c.requireEndWord === true);
   check('locale saved', c.speechLocale === 'en-GB');
   check('chat id saved as a number', c.telegramChatId === 987654);
   check('radio country saved', c.radioCountry === 'GB');
-  check('Anthropic key encrypted at rest', String(c.anthropicApiKey).startsWith('enc:'), String(c.anthropicApiKey).slice(0, 8));
   check('ElevenLabs key encrypted at rest', String(c.elevenLabsApiKey).startsWith('enc:'));
   check('Telegram token encrypted at rest', String(c.telegramToken).startsWith('enc:'));
   check('no plaintext secret in config file', !['sk-ant-random', 'sk_random_99999', 'random-token'].some((x) => JSON.stringify(c).includes(x)));
@@ -275,33 +239,12 @@ async function testOnboarding() {
   check('Start JARVIS opens the HUD', hud);
   check('onboarded flag saved', s.config().onboarded === true);
   if (hud) {
-    const brainLine = await s.waitLog(/brain: provider (\S+)/, 10000);
-    check('brain provider is the chosen one', brainLine && brainLine[1] === 'claude-code', brainLine && brainLine[1]);
+    check('the brain is Claude Code', await s.waitLog(/brain: started claude pid/, 10000));
     const tgStop = await s.waitLog(/telegram: token rejected/, 8000);
     check('bad Telegram token stops polling (no API hammering)', tgStop && (s.log().match(/getUpdates: Unauthorized/g) || []).length <= 1);
     await shot(hud, 'onb-6-hud-after');
   }
   await s.app.close();
-
-  // A key that stops working after setup gives a clear spoken and on-screen error
-  const k = await launch(makeState({ onboarded: true, brainProvider: 'anthropic', anthropicApiKey: 'sk-ant-random-1234567890', ttsEngine: 'native' }));
-  const hud2 = await windowByUrl(k.app, /hud\/index\.html/, 20000);
-  if (hud2) {
-    await hud2.waitForFunction(() => document.body.dataset.state !== 'booting', null, { timeout: 15000 }).catch(() => {});
-    const w0 = k.mark();
-    await k.say('jarvis wake up');
-    await k.waitLog(/conversation mode on/, 8000);
-    await k.waitLog(/synth/, 8000, w0);
-    await k.quiet(hud2);
-    const m = k.mark();
-    await k.say('what is the capital of france over');
-    const err = await k.waitLog(/brain\(anthropic\) error: (.*)/, 20000, m);
-    check('random API key gives a clear error', err && /401|x-api-key|authentication/.test(err[1]), err && err[1]);
-    await sleep(800);
-    const reply = await text(hud2, '#reply');
-    check('error is shown on the HUD', /Anthropic|rejected|key/i.test(reply), reply.slice(0, 100));
-  } else check('HUD for the bad-key run', false);
-  await k.app.close();
 }
 
 
@@ -317,13 +260,8 @@ async function testValidation() {
   await w.fill('#userName', '   ');
   await w.click('#next');
   await w.click('#next');            // Appearance: keep default
-  // Brain: Anthropic with NO key is refused on the spot
-  await w.click('[data-brain="anthropic"]');
-  await w.fill('#anthropicModel', '');
-  check('refuses Anthropic brain without a key', await w.isDisabled('#next') && /Anthropic API key/.test(await text(w, '#brain-msg')), await text(w, '#brain-msg'));
-  check('no HUD started while setup is invalid', !(await windowByUrl(s.app, /hud\/index\.html/, 1500)));
-  await w.click('[data-brain="claude-code"]');
-  await w.click('#next');
+  check('no HUD started while setup is unfinished', !(await windowByUrl(s.app, /hud\/index\.html/, 1500)));
+  await w.click('#next');            // Brain: Claude Code
   // Listening: ElevenLabs with no key, negative silence
   await w.click('[data-stt="elevenlabs"]');
   await w.fill('#commandSilenceSeconds', '-5');
@@ -349,7 +287,6 @@ async function testValidation() {
   check('Kokoro speed 99 clamped', c.kokoroSpeed <= 2, String(c.kokoroSpeed));
   check('letters in chat id become 0', c.telegramChatId === 0, String(c.telegramChatId));
   check('blank name stored empty', c.userName === '', JSON.stringify(c.userName));
-  check('blank Anthropic model falls back to default', c.anthropicModel === undefined || /^claude-/.test(c.anthropicModel), c.anthropicModel);
 
   // Key typed once counts as stored afterwards (the stale "has key" bug)
   await w.click('#steps li[data-step="ears"]');
@@ -388,7 +325,7 @@ async function testValidation() {
 
 async function testThemes() {
   console.log('\nTHEMES (screenshots of every theme, dark and light)');
-  const s = await launch(makeState({ onboarded: true, brainProvider: 'claude-code', ttsEngine: 'native' }));
+  const s = await launch(makeState({ onboarded: true, ttsEngine: 'native' }));
   const hud = await windowByUrl(s.app, /hud\/index\.html/, 20000);
   if (!hud) { check('HUD opens', false); await s.app.close(); return; }
   await hud.waitForFunction(() => document.body.dataset.state === 'idle', null, { timeout: 15000 }).catch(() => {});
@@ -448,7 +385,7 @@ async function testThemes() {
 
 async function testVoice() {
   console.log('\nVOICE PIPELINE (Claude Code brain, fake microphone)');
-  const s = await launch(makeState({ onboarded: true, brainProvider: 'claude-code', ttsEngine: 'native', commandSilenceSeconds: 1.2, pauseGraceSeconds: 2 }));
+  const s = await launch(makeState({ onboarded: true, ttsEngine: 'native', commandSilenceSeconds: 1.2, pauseGraceSeconds: 2 }));
   const hud = await windowByUrl(s.app, /hud\/index\.html/, 20000);
   check('HUD opens', hud);
   if (!hud) { await s.app.close(); return; }
@@ -586,7 +523,7 @@ async function testVoice() {
 
 async function testHud() {
   console.log('\nHUD CONTROLS');
-  const s = await launch(makeState({ onboarded: true, brainProvider: 'claude-code', ttsEngine: 'native' }));
+  const s = await launch(makeState({ onboarded: true, ttsEngine: 'native' }));
   const hud = await windowByUrl(s.app, /hud\/index\.html/, 20000);
   check('HUD opens', hud);
   if (!hud) { await s.app.close(); return; }
@@ -642,22 +579,14 @@ async function testHud() {
   check('settings shows the brain', /claude code/i.test(settings) && /claude code/i.test(brainRow), brainRow);
   await shot(hud, 'hud-2-settings');
   // The sidebar says what's set; each section opens beside it
-  check('the sidebar sums up each section', /Claude Code/.test(await text(hud, '#sc-brain')) && /dark|light|macOS/.test(await text(hud, '#sc-look')), await text(hud, '#sc-look'));
+  check('the sidebar sums up each section', /Ready|sign-in/.test(await text(hud, '#sc-brain')) && /dark|light|macOS/.test(await text(hud, '#sc-look')), await text(hud, '#sc-look'));
   const winsBefore = await s.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().length);
   await hud.click('#setnav [data-section="brain"]');
   await hud.waitForFunction(() => document.querySelector('#bc-claude-code').textContent, null, { timeout: 10000 }).catch(() => {});
-  check('Brains & keys opens beside the sidebar, no new window', await hud.isVisible('#set-page .sp[data-page="brain"]') && await s.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().length) === winsBefore);
-  check('the page has its title and the nav marks it', await text(hud, '#sp-title') === 'Brains & keys' && await hud.evaluate(() => document.querySelector('#setnav .navitem.on').dataset.section === 'brain'));
-  check('Claude Code, the keys and Ollama show their state', /Ready|Not installed|Sign in/.test(await text(hud, '#bc-claude-code')) && /key/i.test(await text(hud, '#bc-gemini')), await text(hud, '#bc-claude-code'));
+  check('Claude Code opens beside the sidebar, no new window', await hud.isVisible('#set-page .sp[data-page="brain"]') && await s.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().length) === winsBefore);
+  check('the page has its title and the nav marks it', await text(hud, '#sp-title') === 'Claude Code' && await hud.evaluate(() => document.querySelector('#setnav .navitem.on').dataset.section === 'brain'));
+  check('Claude Code shows its state, and no other brain is offered', /Ready|Not installed|Sign in/.test(await text(hud, '#bc-claude-code')) && await hud.locator('#b-gemini-key, #b-anthropic-key, #b-ol-url').count() === 0, await text(hud, '#bc-claude-code'));
   check('no model choice is left in Settings', await hud.evaluate(() => !document.querySelector('#v-settings [data-key="model"], #v-settings [data-s], #v-settings #b-model')));
-  await hud.waitForFunction(() => /Ollama|Installed|Running|Free/.test(document.getElementById('b-ol-text').textContent), null, { timeout: 8000 }).catch(() => {});
-  check('Ollama shows how to set it up', /\w/.test(await text(hud, '#b-ol-text')), await text(hud, '#b-ol-text'));
-  await hud.fill('#b-gemini-key', 'AIza-random-1234567890');
-  check('a typed key must pass Test before Save', await hud.isDisabled('#b-save'));
-  await hud.click('[data-btest="gemini"]');
-  await hud.waitForFunction(() => /rejected/.test(document.getElementById('b-msg').textContent), null, { timeout: 15000 }).catch(() => {});
-  check('a made-up Gemini key is rejected', /rejected/.test(await text(hud, '#b-msg')), await text(hud, '#b-msg'));
-  await hud.fill('#b-gemini-key', '');
   await hud.click('#setnav [data-section="access"]');
   await hud.waitForFunction(() => document.querySelector('#hud-perms li[data-perm="mic"] .chip').textContent, null, { timeout: 10000 }).catch(() => {});
   check('Access lists the permissions with their state', /Allowed|Not yet|Not allowed/.test(await text(hud, '#hud-perms li[data-perm="mic"] .chip')), await text(hud, '#hud-perms li[data-perm="mic"] .chip'));
@@ -914,7 +843,7 @@ async function testHud() {
   check('EDITH maintains JARVIS, and only she may change its code', await hud.evaluate(() => document.getElementById('a-maint').checked && document.getElementById('a-role').value === 'maintainer'));
   // Another agent can be changed without switching to it
   await hud.click('#acards .agcard[data-id="vision"]');
-  check('opening VISION shows its Gemini brain', await hud.evaluate(() => document.getElementById('ag-brain').value === 'gemini' && !document.querySelector('#a-edit [data-brain="gemini"]').hidden && document.querySelector('#a-edit [data-brain="auto claude-code"]').hidden));
+  check('opening VISION shows its Claude Code model, and no brain choice', await hud.evaluate(() => document.querySelector('#a-edit [data-s="model"]').value === 'sonnet' && !document.getElementById('ag-brain') && !document.querySelector('#a-edit [data-s="brainProvider"]')));
   await hud.selectOption('#a-edit [data-s="agentModel"]', 'sonnet');
   await hud.click('#a-save');
   await sleep(800);
@@ -1036,7 +965,7 @@ async function testHud() {
 
 async function testProactive() {
   console.log('\nMEMORY AND PROACTIVE (Claude Code brain, fake microphone)');
-  const state = makeState({ onboarded: true, brainProvider: 'claude-code', ttsEngine: 'native', commandSilenceSeconds: 1.2, pauseGraceSeconds: 2, checkIns: 'off' });
+  const state = makeState({ onboarded: true, ttsEngine: 'native', commandSilenceSeconds: 1.2, pauseGraceSeconds: 2, checkIns: 'off' });
   const local = (d) => { const p = (n) => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`; };
   const past = new Date(Date.now() - 60000), later = new Date(Date.now() + 3 * 3600000);
   fs.writeFileSync(path.join(state, 'memory.md'), '- The user likes lo-fi music while working.\n- The user lives in Bengaluru.\n');
@@ -1132,64 +1061,9 @@ async function testProactive() {
   await s.app.close();
 }
 
-// JARVIS on a local Ollama brain with the background worker on Claude Code and Opus, doing the heavy job.
-// Needs Ollama running with llama3.2 and a signed-in Claude Code; skipped otherwise.
-async function testWorker() {
-  console.log('\nOLLAMA BRAIN + WORKER ON OPUS');
-  const tags = await fetch('http://127.0.0.1:11434/api/tags').then((r) => r.json()).catch(() => null);
-  if (!tags || !(tags.models || []).some((m) => m.name.startsWith('llama3.2'))) { console.log('  - skipped: Ollama with llama3.2 is not running'); return; }
-  const state = makeState({ onboarded: true, brainProvider: 'ollama', ollamaModel: 'llama3.2', worker: 'claude-code', agentModel: 'opus', ttsEngine: 'native' });
-  const s = await launch(state);
-  const hud = await windowByUrl(s.app, /hud\/index\.html/, 20000);
-  if (!hud) { check('HUD opens', false); await s.app.close(); return; }
-  check('brain is Ollama', await s.waitLog(/brain: provider ollama/, 10000));
-  check('the worker runs on Claude Code and Opus', await s.waitLog(/brain: worker on Claude Code · opus/, 10000));
-  await hud.waitForFunction(() => document.body.dataset.state !== 'booting', null, { timeout: 15000 }).catch(() => {});
-  let m = s.mark();
-  await s.say('jarvis wake up');
-  await s.waitLog(/conversation mode on/, 8000);
-  await s.waitLog(/synth/, 8000, m);
-  await s.quiet(hud);
-
-  // A small question stays with the local brain
-  m = s.mark();
-  await s.say('what is two plus two over');
-  const small = await s.waitLog(/timing: ollama done ([\d.]+)s/, 60000, m);
-  check('a small question is answered by the local brain', small && !/worker: started/.test(s.log().slice(m)), small && `${small[1]} s`);
-  await s.quiet(hud, 30000);
-
-  // A heavy job goes to the worker
-  m = s.mark();
-  await s.say('please research the current top story on hacker news, read the article, and tell me what it is about over');
-  const started = await s.waitLog(/worker: started '([^']*)'.*model=(\w+)/, 90000, m);
-  check('a heavy job is handed to the worker', started, started && started[1]);
-  check('the worker runs on Opus', started && started[2] === 'opus', started && started[2]);
-  await sleep(4000);
-  check('the HUD shows the job', /1 JOB/.test(await text(hud, '#br-worker')), await text(hud, '#br-worker'));
-  check('the neuron web fires while it works', await hud.evaluate(() => document.getElementById('crew').classList.contains('busy')));
-  await s.quiet(hud, 30000);
-  const sm = s.mark();
-  await s.say("what's the status over");
-  const st = await s.waitLog(/status: '(.*)'/, 8000, sm);
-  check('"what\'s the status?" answers from the job\'s progress', st, st && st[1]);
-  const done = await s.waitLog(/worker: (completed|failed) '([^']*)'/, 300000, m);
-  check('the worker finishes the job', done && done[1] === 'completed', done && done[1]);
-  const told = await s.waitLog(/proactive: \(job\)[\s\S]*timing: ollama done/, 90000, m);
-  await sleep(1000);
-  const reply = await text(hud, '#reply');
-  check('JARVIS tells the user the result in its own words', told && reply.length > 20 && !/RESULT/.test(reply), reply.slice(0, 200));
-  await hud.click('#live-btn');
-  await hud.click('#live-pop button:nth-of-type(2)');
-  await hud.waitForFunction(() => document.querySelector('#livelog li.msg.job'), null, { timeout: 5000 }).catch(() => {});
-  const convo = await hud.evaluate(() => [...document.querySelectorAll('#livelog li.msg')].map((x) => x.className + ': ' + x.textContent));
-  check('the background jobs show the task and its report', convo.some((x) => /jarvis/.test(x) && /hacker news/i.test(x)) && convo.some((x) => /job/.test(x) && /RESULT/.test(x)), convo.slice(-2).map((x) => x.slice(0, 60)).join(' | '));
-  await shot(hud, 'worker-conversation');
-  await s.app.close();
-}
-
 async function testDevices() {
   console.log('\nTWO DEVICES: PAIR, VIEW AND DRIVE THE OTHER');
-  const dir = (name, cfg) => { const d = makeState({ onboarded: true, brainProvider: 'claude-code', ttsEngine: 'native', ...cfg }); fs.writeFileSync(path.join(d, 'devices.json'), JSON.stringify({ name })); return d; };
+  const dir = (name, cfg) => { const d = makeState({ onboarded: true, ttsEngine: 'native', ...cfg }); fs.writeFileSync(path.join(d, 'devices.json'), JSON.stringify({ name })); return d; };
   const a = await launch(dir('Work Mac', {}));
   const b = await launch(dir('Home Mac', { assistant: 'friday', assistantSettings: { karen: { role: 'research' } } }));
   const ha = await windowByUrl(a.app, /hud\/index\.html/, 20000), hb = await windowByUrl(b.app, /hud\/index\.html/, 20000);
@@ -1319,7 +1193,6 @@ try {
   if (which === 'themes' || which === 'all') await testThemes();
   if (which === 'voice' || which === 'all') await testVoice();
   if (which === 'proactive' || which === 'all') await testProactive();
-  if (which === 'worker' || which === 'all') await testWorker();
   if (which === 'devices' || which === 'all') await testDevices();
 } catch (e) {
   check('test run crashed', false, e.message.split('\n').slice(0, 6).join(' | '));

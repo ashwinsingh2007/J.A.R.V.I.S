@@ -232,7 +232,7 @@ class Orchestrator extends EventEmitter {
     brain.on('tool', (t) => {
       hud.send('tool', t);
       if (this.source.out) this.source.out({ t: 'tool', text: t.summary });
-      if (t.name === 'Agent' || t.name === 'Task' || t.name === 'delegate') {
+      if (t.name === 'Agent' || t.name === 'Task') {
         this.agentSource = this.source;
         // Handed off without a word: say what's happening, in plain words.
         if (!this.replyText) this.handOffLine(t.summary.replace(/^agent:\s*/, ''));
@@ -441,7 +441,7 @@ class Orchestrator extends EventEmitter {
     this.hud.send('stats', {
       turns: this.turns, toolCalls: this.toolCalls, memories, sessionsActive: this.sessionsActive,
       assistant: this.cfg.assistant, assistantName: this.name,
-      brainModel: this.brain.label, effort: this.brain.label.startsWith('claude code') ? this.cfg.effort : '',
+      brainModel: this.brain.label, effort: this.cfg.effort,
       brainReady: this.brain.isReady, tts: this.speaker.label, stt: this.ears.engineLabel, telegram: this.telegramStatus,
       agents: [...this.progress.values()].map((e) => e.description),
     });
@@ -956,8 +956,7 @@ class Orchestrator extends EventEmitter {
     this.speaker.shutdown();
     this.ears.stop();
     this.youtube.destroy();
-    if (this.brain.kill) this.brain.kill(); else this.brain.cancel();
-    if (this.brain.worker) this.brain.worker.stopAll();
+    this.brain.kill();
   }
 }
 

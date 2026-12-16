@@ -272,14 +272,8 @@
         <h3>Brain</h3>
         <div class="group">
           <ul class="rows form">
-            <li><b>Thinks with<small>What answers you straight away</small></b><select data-s="brainProvider" id="ag-brain">
-              <option value="auto">Best available</option><option value="claude-code">Claude Code</option>
-              <option value="anthropic">Anthropic API</option><option value="gemini">Gemini</option><option value="ollama">Ollama (on this Mac)</option></select></li>
-            <li data-brain="auto claude-code"><b>Model</b><select data-s="model"><option value="haiku">Haiku (fastest)</option><option value="sonnet">Sonnet (balanced)</option><option value="opus">Opus (smartest)</option></select></li>
-            <li data-brain="auto claude-code"><b>Effort<small>How hard it thinks before answering</small></b><select data-s="effort"><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option></select></li>
-            <li data-brain="anthropic"><b>Model</b><input class="key" data-s="anthropicModel" list="ag-anthropic-models" spellcheck="false"><datalist id="ag-anthropic-models"><option value="claude-opus-5-5"><option value="claude-sonnet-5-5"><option value="claude-haiku-5-5"></datalist></li>
-            <li data-brain="gemini"><b>Model</b><input class="key" data-s="geminiModel" list="ag-gemini-models" spellcheck="false"><datalist id="ag-gemini-models"><option value="gemini-flash-latest"><option value="gemini-pro-latest"></datalist></li>
-            <li data-brain="ollama"><b>Model</b><input class="key" data-s="ollamaModel" list="ag-ollama-models" spellcheck="false"><datalist id="ag-ollama-models"></datalist></li>
+            <li><b>Model<small>What answers you straight away, on Claude Code</small></b><select data-s="model"><option value="haiku">Haiku (fastest)</option><option value="sonnet">Sonnet (balanced)</option><option value="opus">Opus (smartest)</option></select></li>
+            <li><b>Effort<small>How hard it thinks before answering</small></b><select data-s="effort"><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option></select></li>
           </ul>
           <p class="note" id="ag-brain-note"></p>
         </div>
@@ -288,8 +282,7 @@
         <div class="group">
           <p class="note">Long jobs, like your email, research or your browser, go to the worker. It runs them in the background on Claude Code and reports back.</p>
           <ul class="rows form">
-            <li data-brain="anthropic gemini ollama"><b>Worker</b><select data-s="worker"><option value="claude-code">Claude Code</option><option value="off">Off</option></select></li>
-            <li id="ag-agent-row"><b>Worker model</b><select data-s="agentModel"><option value="opus">Opus (most capable)</option><option value="sonnet">Sonnet</option><option value="haiku">Haiku (fastest)</option></select></li>
+            <li><b>Worker model</b><select data-s="agentModel"><option value="opus">Opus (most capable)</option><option value="sonnet">Sonnet</option><option value="haiku">Haiku (fastest)</option></select></li>
           </ul>
         </div>
 
@@ -380,7 +373,7 @@
         <h2>Settings <span class="saved" id="set-saved">Saved</span></h2>
         <button class="navitem" data-section="general">General<small>Greetings, check-ins, updates</small></button>
         <button class="navitem" data-section="look">Appearance<small id="sc-look">—</small></button>
-        <button class="navitem" data-section="brain">Brains &amp; keys<small id="sc-brain">—</small></button>
+        <button class="navitem" data-section="brain">Claude Code<small id="sc-brain">—</small></button>
         <button class="navitem" data-section="skills">Skills<small id="sc-skills">From your Claude Code</small></button>
         <button class="navitem" data-section="extensions">MCP servers<small id="sc-ext">From your Claude Code</small></button>
         <button class="navitem" data-section="devices">Devices<small id="sc-devices">Your other computers</small></button>
@@ -433,26 +426,12 @@
         </div>
 
         <div class="sp" data-page="brain">
-          <p class="lead">The brains your agents can think with, and their keys. Which brain and model each agent uses is set in Agents.</p>
+          <p class="lead">Your agents think with Claude Code, on your Claude plan or an Anthropic API key. Which model each agent uses is set in Agents.</p>
           <div class="group">
             <ul class="rows form">
               <li><b>Claude Code<small id="b-cc-note"></small></b><i class="chip" id="bc-claude-code"></i></li>
-              <li><b>Anthropic API key<small>Get one at console.anthropic.com</small></b><i class="chip" id="bc-anthropic"></i></li>
-              <li class="sub"><input class="key wide" id="b-anthropic-key" type="password" placeholder="sk-ant-…" autocomplete="off"><button class="btn" data-btest="anthropic">Test</button></li>
-              <li><b>Gemini API key<small>Free at aistudio.google.com</small></b><i class="chip" id="bc-gemini"></i></li>
-              <li class="sub"><input class="key wide" id="b-gemini-key" type="password" placeholder="AIza…" autocomplete="off"><button class="btn" data-btest="gemini">Test</button></li>
             </ul>
           </div>
-          <h3>Ollama</h3>
-          <div class="group">
-            <ul class="rows form">
-              <li><b>Ollama<small id="b-ol-text"></small></b><i class="chip" id="bc-ollama"></i><button class="btn" id="b-ol-action" hidden></button></li>
-              <li><b>Server</b><input class="key" id="b-ol-url" spellcheck="false"><button class="btn" id="b-ol-check">Check</button></li>
-            </ul>
-            <div class="hbar" id="b-ol-bar" hidden><div><i></i></div><span id="b-ol-phase"></span></div>
-            <ul class="mlist" id="b-ol-models"></ul>
-          </div>
-          <div class="sp-actions"><button class="btn primary" id="b-save">Save</button><button class="btn" id="b-restart" hidden>Restart now</button><span class="sp-msg" id="b-msg"></span></div>
         </div>
 
         <div class="sp" data-page="skills">

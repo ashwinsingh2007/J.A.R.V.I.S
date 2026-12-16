@@ -1,10 +1,8 @@
-// The background worker for brains other than Claude Code: runs one job as its own
-// `claude -p` process on the work model (Opus by default), with every tool, and
-// reports back. Those brains hand jobs over with the `delegate` tool; the Claude
-// Code brain uses its own background subagent for the same worker.
+// A background job run as its own `claude -p` process on the work model (Opus by default),
+// with every tool, which reports back. Used for tasks handed over by the user's other
+// computers (devices.js); the brain's own jobs run as its background subagent instead.
 //
-// Events, in the same shape as the Claude Code brain's background agents, so the
-// orchestrator treats both alike:
+// Events, in the same shape as the brain's background agents:
 //   'task'     { id, description, status: 'running' | 'completed' | 'failed' | 'killed' } (+ task when running)
 //   'progress' { id, step } or { id, status }   (STATUS: lines the worker writes)
 //   'result'   { id, description, text, ok }
