@@ -15,7 +15,7 @@ const DEFAULTS = {
   onboarded: false,
   userName: '',
   honorific: 'sir',
-  theme: 'jarvis',                // jarvis | terminal | neon | stark | minimal
+  theme: 'jarvis',                // jarvis | terminal | neon | stark | minimal | glass, or one in themes.css
   themeMode: 'dark',              // dark | light | system
   wakeWords: ['jarvis', 'jervis', 'jarvus', 'jar vis'],
   assistant: 'jarvis',            // which assistant is in use: jarvis | friday | karen | edith | vision (assistants.js)
@@ -163,7 +163,7 @@ const ENUMS = {
   agentModel: ['opus', 'sonnet', 'haiku', 'fable', 'inherit'],
   worker: ['claude-code', 'off'],
   checkIns: ['off', 'sometimes', 'often'],
-  theme: ['jarvis', 'terminal', 'neon', 'stark', 'minimal'],
+  theme: ['jarvis', 'terminal', 'neon', 'stark', 'minimal', 'glass', 'volt', 'midnight', 'forest', 'sunset', 'ivory', 'aurora', 'paper', 'cyberpunk', 'brutalist', 'neopop', 'clay', 'neumorphic', 'retro', 'swiss', 'material'],
   themeMode: ['dark', 'light', 'system'],
 };
 const RANGES = {

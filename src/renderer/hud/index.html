@@ -6,6 +6,7 @@
 <title>J.A.R.V.I.S</title>
 <link rel="stylesheet" href="hud.css?v=41">
 <link rel="stylesheet" href="../themes.css">
+<link rel="stylesheet" href="hud-next.css?v=1">
 <script src="../themes.js"></script>
 <script>(function(){var q=new URLSearchParams(location.search);jarvisTheme.apply(q.get('theme')||undefined,q.get('mode')||undefined);})();</script>
 </head>
@@ -13,21 +14,13 @@
 
 <div id="boot"><div class="scan"></div><div id="bootlines"></div></div>
 
-<!-- brand + nav chips: shared by every view -->
+<!-- top bar: who is in use, the computer in view, the time -->
 <header id="brand">
-  <div class="word">J.A.R.V.I.S</div>
-  <div class="word2" id="brand2">HOME · BOOTING</div>
-  <div class="navrow">
-  <nav id="nav">
-    <a data-view="cc" class="active">HOME</a>
-    <a data-view="sessions">SESSIONS <em id="n-sessions">0</em></a>
-    <a data-view="history">HISTORY <em id="n-turns">0</em></a>
-    <a data-view="memory">MEMORY <em id="n-memory">0</em></a>
-    <a data-view="agents">AGENTS <em id="n-agents">0</em></a>
-    <a data-view="settings">SETTINGS</a>
-    <a data-view="music" id="nav-music"><span class="eq"><i></i><i></i><i></i><i></i></span>MUSIC <em id="n-music"></em></a>
-  </nav>
+  <div class="tb-left"><span class="logo" aria-hidden="true"></span><div class="word">JARVIS</div><div class="word2" id="brand2">HOME · BOOTING</div></div>
   <nav id="machines" hidden></nav>
+  <div class="tb-right">
+    <button id="power" class="power" data-action="disable"><i></i><b>DISABLE JARVIS</b></button>
+    <span id="clock">00:00</span><span id="date" hidden>—</span>
   </div>
   <div id="remote-note"></div>
 </header>
@@ -57,22 +50,28 @@
     </div>
     <div id="focus-hint">CLICK AN ASSISTANT TO SWITCH · CLICK ANYWHERE ELSE TO RETURN</div>
 
-    <!-- left column: system readouts + live feed -->
+    <!-- left column: the agent in use, then this Mac -->
     <div id="lc">
-      <div class="h">SYSTEM</div>
-      <ul class="kv">
-        <li><span>CPU</span><i></i><b id="k-cpu">—</b></li>
-        <li><span>RAM</span><i></i><b id="k-ram">—</b></li>
-        <li><span>DISK</span><i></i><b id="k-disk">—</b></li>
-        <li><span>GPU</span><i></i><b id="k-gpu">—</b></li>
-        <li><span>POWER</span><i></i><b id="k-watts">—</b></li>
-        <li><span>HEAT</span><i></i><b id="k-heat">—</b></li>
-        <li><span>BATTERY</span><i></i><b id="k-bat">—</b></li>
-        <li><span>UPTIME</span><i></i><b id="k-up">—</b></li>
-        <li><span>HOST</span><i></i><b id="k-host">—</b></li>
-      </ul>
-      <div class="h">SERVICES</div>
-      <ul class="kv svc">
+      <button class="hcard" id="agent-card" type="button" title="Open Agents">
+        <small>Agent in use</small>
+        <b id="agent-name">JARVIS</b>
+        <span id="agent-line">—</span>
+      </button>
+      <div class="hcard mac">
+        <small>This Mac</small>
+        <ul class="kv">
+          <li><span>CPU</span><i></i><b id="k-cpu">—</b></li>
+          <li><span>Memory</span><i></i><b id="k-ram">—</b></li>
+          <li><span>Battery</span><i></i><b id="k-bat">—</b></li>
+          <li class="more"><span>Disk</span><i></i><b id="k-disk">—</b></li>
+          <li class="more"><span>GPU</span><i></i><b id="k-gpu">—</b></li>
+          <li class="more"><span>Power</span><i></i><b id="k-watts">—</b></li>
+          <li class="more"><span>Heat</span><i></i><b id="k-heat">—</b></li>
+          <li class="more"><span>Uptime</span><i></i><b id="k-up">—</b></li>
+          <li class="more"><span>Host</span><i></i><b id="k-host">—</b></li>
+        </ul>
+      </div>
+      <ul class="kv svc" hidden>
         <li id="s-claude"><span>BRAIN</span><i></i><b>○</b></li>
         <li id="s-model"><span>MODEL</span><i></i><b>○</b></li>
         <li id="s-tts"><span>KOKORO</span><i></i><b>○</b></li>
@@ -81,17 +80,18 @@
       </ul>
     </div>
 
-    <!-- right column: clock, readouts, toggle, waveform, live feed -->
+    <!-- right column: what is running now, then the conversation -->
     <div id="tr">
-      <div id="clock">00:00:00</div>
-      <div id="date">—</div>
-      <ul class="kv r">
+      <section id="running" aria-label="Running now">
+        <button type="button" class="h fold" id="run-fold" aria-expanded="false" aria-controls="run-list"><span>Running now</span><em id="run-count"></em><svg class="chev" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
+        <div id="run-list"></div>
+      </section>
+      <ul class="kv r" hidden>
         <li><span>STATE</span><i></i><b id="r-state">BOOTING</b></li>
         <li><span>MODEL</span><i></i><b id="r-model">—</b></li>
         <li><span>SESSIONS</span><i></i><b id="r-sessions">0 RUNNING</b></li>
       </ul>
-      <button id="power" class="power" data-action="disable"><i></i><b>DISABLE JARVIS</b></button>
-      <div id="wave"></div>
+      <div id="wave" hidden></div>
       <div id="lf">
         <div class="h livehead">
           <div class="picker" id="live-picker">
@@ -99,6 +99,7 @@
             <div id="live-pop" class="pop" hidden></div>
           </div>
           <span class="dot" id="live-dot"></span><span id="live-ago"></span><em id="live-pin"></em>
+          <button type="button" class="fold-btn" id="lf-fold" aria-expanded="false" aria-controls="livelog" title="Show the conversation"><svg class="chev" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
         </div>
         <ol id="livelog" class="livelog"></ol>
       </div>
@@ -130,7 +131,7 @@
   <!-- VIEW: sessions -->
   <section class="view" id="v-sessions">
     <div class="panel">
-      <h3>SESSIONS<span class="tabs" data-tabs><button data-tab="jarvis" class="on">JARVIS <i>0</i></button><button data-tab="claude">CLAUDE CODE <i>0</i></button></span><em data-sesscount>0 running</em></h3>
+      <h3>Sessions<span class="tabs" data-tabs><button data-tab="jarvis" class="on">Jarvis <i>0</i></button><button data-tab="claude">Claude Code <i>0</i></button></span><em data-sesscount>0 running</em></h3>
       <div class="cards big" data-cards data-max="24"></div>
     </div>
   </section>
@@ -138,7 +139,7 @@
   <!-- VIEW: history -->
   <section class="view" id="v-history">
     <div class="panel">
-      <h3>HISTORY<em>THIS SESSION</em></h3>
+      <h3>History<em>This session</em></h3>
       <ul id="chat" class="chat"></ul>
     </div>
   </section>
@@ -147,19 +148,19 @@
   <section class="view" id="v-memory">
     <div class="mem-grid">
       <div class="panel">
-        <h3>WHAT I KNOW ABOUT YOU<em id="mem-count"></em></h3>
+        <h3>What I know about you<em id="mem-count"></em></h3>
         <form id="mem-add" class="mem-add"><input id="mem-input" placeholder="Tell me something to remember…" maxlength="400" autocomplete="off"><button class="mini" type="submit">ADD</button></form>
         <ul id="mem-list" class="mem-list"></ul>
       </div>
       <div class="panel ctx">
-        <h3>THIS CONVERSATION<em id="ctx-state"></em></h3>
+        <h3>This conversation<em id="ctx-state"></em></h3>
         <div class="ctx-meter"><i id="ctx-bar"></i></div>
         <p class="ctx-meta" id="ctx-meta"></p>
         <div class="ctx-summary" id="ctx-summary"></div>
         <div class="ctx-acts"><button class="mini" id="ctx-roll" title="Fold older turns into the summary and start a fresh session">SUMMARISE NOW</button><button class="mini" id="ctx-clear" title="Forget this conversation and its summary">CLEAR</button></div>
       </div>
       <div class="panel">
-        <h3>REMINDERS &amp; ROUTINES<em id="sched-count"></em></h3>
+        <h3>Reminders &amp; routines<em id="sched-count"></em></h3>
         <ul id="sched-list" class="mem-list"></ul>
         <p class="mem-hint">Say “remind me at five to call the bank”, or “every morning at eight, check the AI news and tell me what's new”.</p>
       </div>
@@ -414,10 +415,29 @@
           <h3>Theme</h3>
           <div class="looks" id="look-themes">
             <button data-theme-pick="jarvis"><i style="--sw:#39c3ff"></i>JARVIS</button>
-            <button data-theme-pick="terminal"><i style="--sw:#33ff66"></i>Terminal</button>
-            <button data-theme-pick="neon"><i style="--sw:#ff3dc8"></i>Neon</button>
             <button data-theme-pick="stark"><i style="--sw:#ffb240"></i>Stark</button>
+            <button data-theme-pick="neon"><i style="--sw:#ff3dc8"></i>Neon</button>
+            <button data-theme-pick="terminal"><i style="--sw:#33ff66"></i>Terminal</button>
             <button data-theme-pick="minimal"><i style="--sw:#9a9ca3"></i>Minimal</button>
+            <button data-theme-pick="glass"><i style="--sw:#b9d0ff"></i>Glass</button>
+            <button data-theme-pick="volt"><i style="--sw:#c6f432"></i>Volt</button>
+            <button data-theme-pick="midnight"><i style="--sw:#7c8bff"></i>Midnight</button>
+            <button data-theme-pick="forest"><i style="--sw:#4cc38a"></i>Forest</button>
+            <button data-theme-pick="sunset"><i style="--sw:#ff7a6b"></i>Sunset</button>
+            <button data-theme-pick="ivory"><i style="--sw:#d97757"></i>Ivory</button>
+            <button data-theme-pick="aurora"><i style="--sw:#8b7cff"></i>Aurora</button>
+            <button data-theme-pick="paper"><i style="--sw:#d98a5f"></i>Paper</button>
+            <button data-theme-pick="cyberpunk"><i style="--sw:#fcee0a"></i>Cyberpunk</button>
+          </div>
+          <h3>Design styles <span class="cnt">Also change corners, borders and type</span></h3>
+          <div class="looks" id="look-styles">
+            <button data-theme-pick="brutalist"><i style="--sw:#ffde00"></i>Brutalist</button>
+            <button data-theme-pick="neopop"><i style="--sw:#ff7a45"></i>Neo-pop</button>
+            <button data-theme-pick="clay"><i style="--sw:#a48bff"></i>Clay</button>
+            <button data-theme-pick="neumorphic"><i style="--sw:#ff8a50"></i>Neumorphic</button>
+            <button data-theme-pick="retro"><i style="--sw:#f08a4b"></i>Retro</button>
+            <button data-theme-pick="swiss"><i style="--sw:#ff2a2a"></i>Swiss</button>
+            <button data-theme-pick="material"><i style="--sw:#d0bcff"></i>Material</button>
           </div>
           <h3>Mode</h3>
           <div class="looks modes" id="look-modes">
@@ -427,7 +447,7 @@
           </div>
           <div class="group">
             <ul class="rows form">
-              <li><b>Full mode when idle<small>The HUD fills the screen when you leave it alone</small></b><label class="tog"><input data-key="autoHide" type="checkbox"><span></span></label></li>
+              <li><b>Full mode when idle<small>The panels and the dock hide when you leave the HUD alone</small></b><label class="tog"><input data-key="autoHide" type="checkbox"><span></span></label></li>
             </ul>
           </div>
         </div>
@@ -600,11 +620,33 @@
       </div>
     </div>
   </section>
+  <div id="scrim" aria-hidden="true"></div>
   <div id="notice"></div>
 </main>
 
+<!-- the dock: the views, then Connections and MCP servers; hides with the side panels in full mode -->
+<div id="dockzone">
+  <span class="dz-hint" aria-hidden="true"></span>
+  <div class="dz-bar">
+    <div id="dock">
+      <nav id="nav" aria-label="Views">
+      <a data-view="cc" class="active"><span class="tile"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11l8-7 8 7v9h-5v-6h-6v6H4z"/></svg></span><span class="lbl">Home</span></a>
+      <a data-view="sessions"><span class="tile"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 10l3 2-3 2M12 15h5"/></svg></span><span class="lbl">Sessions <em id="n-sessions">0</em></span></a>
+      <a data-view="history"><span class="tile"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></svg></span><span class="lbl">History <em id="n-turns">0</em></span></a>
+      <a data-view="memory"><span class="tile"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4a3 3 0 0 0-3 3 3 3 0 0 0-2 5 3 3 0 0 0 2 5 3 3 0 0 0 3 3h1V4zM15 4a3 3 0 0 1 3 3 3 3 0 0 1 2 5 3 3 0 0 1-2 5 3 3 0 0 1-3 3h-1V4z"/></svg></span><span class="lbl">Memory <em id="n-memory">0</em></span></a>
+      <a data-view="agents"><span class="tile"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="9" r="3"/><path d="M3 19a6 6 0 0 1 12 0"/><circle cx="17" cy="8" r="2.5"/><path d="M15.5 13.5A5 5 0 0 1 21 18"/></svg></span><span class="lbl">Agents <em id="n-agents">0</em></span></a>
+      <a data-view="settings"><span class="tile"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/></svg></span><span class="lbl">Settings</span></a>
+      <a data-view="music" id="nav-music"><span class="tile"><span class="eq"><i></i><i></i><i></i><i></i></span></span><span class="lbl">Music <em id="n-music"></em></span></a>
+      </nav>
+      <span class="dk-sep" aria-hidden="true"></span>
+      <div id="apps" aria-label="Connected"></div>
+    </div>
+    <div id="stack" hidden></div>
+  </div>
+</div>
+
 <script src="three.min.js"></script>
-<script src="hud.js?v=40"></script>
+<script src="hud.js?v=41"></script>
 <script src="settings.js?v=5"></script>
 </body>
 </html>
