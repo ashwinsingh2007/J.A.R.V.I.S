@@ -166,13 +166,16 @@
     $('x-tg-token').placeholder = c.has_telegramToken ? 'Stored. Leave empty to keep it' : '123456:ABC…';
     $('x-tg-chat').value = c.telegramChatId || '';
     $('x-tg-voice').checked = !!c.telegramVoiceReplies;
+    $('x-im-on').checked = !!c.imessageEnabled;
+    $('x-im-handles').value = (c.imessageHandles || []).join(', ');
     $('x-radio').value = c.radioCountry || 'IN';
     $('x-hooks').textContent = info.installed.hooks ? 'Installed' : 'Not installed';
     $('x-hooks-btn').textContent = info.installed.hooks ? 'Reinstall' : 'Install';
   }
 
   function saveExtras() {
-    const patch = { telegramToken: $('x-tg-token').value.trim(), telegramChatId: Number($('x-tg-chat').value) || 0, telegramVoiceReplies: $('x-tg-voice').checked, radioCountry: $('x-radio').value };
+    const patch = { telegramToken: $('x-tg-token').value.trim(), telegramChatId: Number($('x-tg-chat').value) || 0, telegramVoiceReplies: $('x-tg-voice').checked, radioCountry: $('x-radio').value,
+      imessageEnabled: $('x-im-on').checked, imessageHandles: $('x-im-handles').value.split(',').map((h) => h.trim()).filter(Boolean) };
     msg('x-msg', 'Saving…');
     lastSave = 'x';
     ask('cfg:save', { patch });

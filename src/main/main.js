@@ -19,7 +19,7 @@ if (process.env.JARVIS_TEST_MUTE) app.commandLine.appendSwitch('mute-audio');
 
 if (!app.requestSingleInstanceLock()) { app.quit(); process.exit(0); }
 
-let cfg, hud, orch, audio, tray, telegram, setupWin = null, found = null, testAudio = null;
+let cfg, hud, orch, audio, tray, telegram, imessage, setupWin = null, found = null, testAudio = null;
 const flags = new Set(process.argv.slice(1));
 // Started by the jarvis command: no HUD and no mic until asked for (jarvis hud, jarvis listen).
 const headless = flags.has('--headless');
@@ -98,6 +98,12 @@ function startJarvis(brains) {
     telegram.on('status', (s) => { orch.telegramStatus = s; hud.send('notice', { text: `Telegram: ${s}` }); buildTray(); });
     telegram.start();
   }
+  if (cfg.imessageEnabled && cfg.imessageHandles.length) {
+    const IMessage = require('./imessage');
+    imessage = new IMessage(cfg, orch);
+    imessage.on('status', (s) => { orch.imessageStatus = s; hud.send('notice', { text: `iMessage: ${s}` }); buildTray(); });
+    imessage.start();
+  }
   // Other devices first: the rest of the start (music, radio lists) can take a while on a slow Mac.
   startDevices();
   lap('other devices');
@@ -119,7 +125,7 @@ function liveState() {
     const on = peers.filter((p) => p.via !== 'offline');
     out.push(`This computer: ${q(devices.data.name)}. Paired computers (${peers.length}, ${on.length} connected): ${peers.length ? peers.map((p) => `${q(p.name)} ${p.via === 'offline' ? 'not connected' : `connected (${p.via})`}${p.os ? `, ${p.os}` : ''}`).join('; ') : 'none'}.`);
   }
-  out.push(`Mic: ${!orch.voiceOn ? 'off (started from the terminal)' : orch.disabled ? 'disabled' : orch.muted ? 'standby' : 'on'}. HUD: ${hud && hud.win.isVisible() ? 'open' : 'closed'}. Telegram: ${orch.telegramStatus}. Voice: ${cfg.voiceMuted ? 'muted' : 'on'}.`);
+  out.push(`Mic: ${!orch.voiceOn ? 'off (started from the terminal)' : orch.disabled ? 'disabled' : orch.muted ? 'standby' : 'on'}. HUD: ${hud && hud.win.isVisible() ? 'open' : 'closed'}. Telegram: ${orch.telegramStatus}. iMessage: ${orch.imessageStatus}. Voice: ${cfg.voiceMuted ? 'muted' : 'on'}.`);
   const jobs = [...orch.progress.values()].map((j) => j.description);
   out.push(`Background jobs: ${jobs.length ? jobs.map(q).join('; ') : 'none'}.`);
   return out.join(' ');
@@ -156,6 +162,7 @@ function buildTray() {
     },
     { label: `Brain: ${orch ? orch.brain.label : '—'}`, enabled: false },
     { label: `Telegram: ${cfg.telegramToken ? (telegram ? telegram.status : 'connecting…') : 'not configured'}`, enabled: false },
+    { label: `iMessage: ${imessage ? imessage.status : 'off'}`, enabled: false },
     { type: 'separator' },
     { label: 'Settings…', click: () => openSettings() },
     { label: 'Open Log', click: () => shell.openPath(C.LOG_FILE) },
@@ -178,6 +185,7 @@ app.on('window-all-closed', () => { if (!hud) app.quit(); });
 app.on('before-quit', () => {
   if (orch) orch.shutdown();
   if (telegram) telegram.stop();
+  if (imessage) imessage.stop();
   if (devices) devices.stop();
   if (hud) hud.destroy();
 });
