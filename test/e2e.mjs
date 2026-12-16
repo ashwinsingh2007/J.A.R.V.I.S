@@ -754,6 +754,19 @@ async function testHud() {
   await hud.click('#setnav [data-section="voice"]');
   await hud.click('#test-voice');
   check('test voice speaks', await s.waitLog(/native synth/, 8000, m));
+  // ElevenLabs without a key: still selectable, so its key row can be reached; a saved key applies live
+  check('ElevenLabs can be picked without a key', await hud.evaluate(() => ['ttsEngine', 'sttEngine'].every((k) => { const o = document.querySelector(`[data-key="${k}"] option[value="elevenlabs"]`); return !o.disabled && /needs key/.test(o.textContent); })));
+  m = s.mark();
+  await setField('ttsEngine', 'elevenlabs');
+  check('with no key the voice falls back to macOS', await s.waitLog(/tts: engine native[\s\S]*settings: applied ttsEngine/, 5000, m));
+  check('picking ElevenLabs shows its key row', await hud.isVisible('#v-el-key') && await hud.isVisible('[data-kfield="v-el-key"]'));
+  m = s.mark();
+  await hud.fill('#v-el-key', 'sk_e2e_not_a_real_key');
+  await hud.evaluate(() => document.querySelector('[data-kfield="v-el-key"]').click());
+  check('a saved ElevenLabs key applies without a restart', await s.waitLog(/tts: engine elevenlabs[\s\S]*settings: applied elevenLabsApiKey live/, 5000, m) && !/restart needed for[^\n]*elevenLabsApiKey/.test(s.log().slice(m)));
+  check('the key is stored encrypted', String(s.config().elevenLabsApiKey).startsWith('enc:'));
+  check('the HUD sees the key at once', await hud.waitForFunction(() => document.querySelector('[data-key="ttsEngine"] option[value="elevenlabs"]').textContent === 'ElevenLabs', null, { timeout: 5000 }).then(() => true, () => false));
+  await setField('ttsEngine', 'native');
   // The brain and model are the agent's own, set on the Agents tab
   await hud.click('#nav a[data-view="agents"]');
   await hud.click('#a-tabs [data-at="brain"]');

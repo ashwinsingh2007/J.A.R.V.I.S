@@ -263,6 +263,8 @@ ipcMain.handle('setup:save', (e, patch) => (fromSetup(e) ? setupSave(patch) : fa
 const HUD_KEYS = ['ttsEngine', 'kokoroVoice', 'kokoroSpeed', 'edgeVoice', 'nativeVoice', 'elevenLabsModel',
   'sttEngine', 'appleSpeech', 'speechLocale', 'commandSilenceSeconds', 'requireEndWord', 'echoCancel', 'voiceVolume', 'voiceMuted',
   'model', 'effort', 'agentModel', 'screenControl', 'morningBriefing', 'checkIns', 'honorific', 'announceSessions', 'autoHide', 'worker', 'greetOnStart'];
+// Keys that apply without a restart. Never in HUD_KEYS: those values are sent to the HUD.
+const LIVE_SECRETS = ['elevenLabsApiKey'];
 
 /** The assistants for the HUD: who is in use, and what each one is, with the user's changes. */
 function sendAssistants(extra = {}) {
@@ -1031,14 +1033,22 @@ ipcMain.handle('setup:open', (e, url) => { if (fromSetup(e) && /^(https:\/\/|x-a
 function applySaved() {
   if (!orch) return { restart: false };
   const fresh = C.load();
-  const live = {}, later = [];
+  const live = {}, keys = [], later = [];
   for (const k of Object.keys(fresh)) {
     if (JSON.stringify(fresh[k]) === JSON.stringify(cfg[k])) continue;
     if (HUD_KEYS.includes(k)) live[k] = fresh[k];
+    else if (LIVE_SECRETS.includes(k)) keys.push(k);
     else if (!['theme', 'themeMode', 'onboarded'].includes(k)) later.push(k);
   }
+  // A new ElevenLabs key: into the live config, the voice and ears switch over, the HUD sees it is there.
+  if (keys.length) {
+    for (const k of keys) cfg[k] = fresh[k];
+    orch.applySettings(keys);
+  }
   if (Object.keys(live).length) saveHudSettings(live);
-  log(`settings: applied ${Object.keys(live).join(', ') || 'nothing'} live${later.length ? `; restart needed for ${later.join(', ')}` : ''}`);
+  else if (keys.length) sendHudSettings();
+  const done = [...Object.keys(live), ...keys];
+  log(`settings: applied ${done.join(', ') || 'nothing'} live${later.length ? `; restart needed for ${later.join(', ')}` : ''}`);
   return { restart: later.length > 0, keys: later };
 }
 ipcMain.handle('setup:apply', (e) => (fromSetup(e) ? applySaved() : { restart: false }));

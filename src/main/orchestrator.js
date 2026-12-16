@@ -447,11 +447,13 @@ class Orchestrator extends EventEmitter {
   /** Settings saved from the HUD (cfg already updated): apply them without a restart. */
   applySettings(changed) {
     const has = (...keys) => keys.some((k) => changed.includes(k));
-    if (has('ttsEngine', 'kokoroVoice', 'kokoroSpeed', 'edgeVoice', 'nativeVoice', 'elevenLabsModel')) this.speaker.reconfigure();
+    // A new ElevenLabs key matters only to whichever of voice and ears is set to ElevenLabs.
+    const newKey = has('elevenLabsApiKey');
+    if (has('ttsEngine', 'kokoroVoice', 'kokoroSpeed', 'edgeVoice', 'nativeVoice', 'elevenLabsModel') || (newKey && this.cfg.ttsEngine === 'elevenlabs')) this.speaker.reconfigure();
     if (has('speechLocale', 'appleSpeech')) { this.wake.restart(); this.ears.restart(); }
     if (has('echoCancel')) this.updateEcho();
     if (has('voiceVolume', 'voiceMuted')) this.speaker.applyVolume();
-    if (has('sttEngine') && this.awake) { this.ears.setAwake(false); this.ears.setAwake(true); }
+    if ((has('sttEngine') || (newKey && this.cfg.sttEngine === 'elevenlabs')) && this.awake) { this.ears.setAwake(false); this.ears.setAwake(true); }
     if (has('model', 'effort', 'agentModel', 'honorific', 'screenControl') && this.brain.reconfigure) this.brain.reconfigure();
     log(`settings: applied ${changed.join(', ')}`);
     this.sendStats();

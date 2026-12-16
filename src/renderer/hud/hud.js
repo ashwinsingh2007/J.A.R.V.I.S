@@ -1822,8 +1822,9 @@
       const opt = (key, val) => document.querySelector(`[data-key="${key}"] option[value="${val}"]`);
       opt('ttsEngine', 'kokoro').disabled = !av.kokoro;
       opt('ttsEngine', 'edge').disabled = !av.edge;
-      opt('ttsEngine', 'elevenlabs').disabled = !av.elevenlabs;
-      opt('sttEngine', 'elevenlabs').disabled = !av.elevenlabs;
+      // ElevenLabs stays selectable without a key: picking it shows the row to enter one.
+      opt('ttsEngine', 'elevenlabs').textContent = av.elevenlabs ? 'ElevenLabs' : 'ElevenLabs (needs key)';
+      opt('sttEngine', 'elevenlabs').textContent = av.elevenlabs ? 'ElevenLabs Scribe' : 'ElevenLabs Scribe (needs key)';
     }
     for (const [k, v] of Object.entries(e.values || {})) {
       const el = document.querySelector(`[data-key="${k}"]`);
