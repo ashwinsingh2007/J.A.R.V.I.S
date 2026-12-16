@@ -1,7 +1,7 @@
 // Applies a theme to <html>: data-theme + data-mode. Mode "system" follows
 // macOS appearance and updates live. Shared by the HUD and the Setup window.
 (function () {
-  const THEMES = ['jarvis', 'terminal', 'neon', 'stark', 'minimal'];
+  const THEMES = ['jarvis', 'terminal', 'neon', 'stark', 'minimal', 'glass', 'volt', 'midnight', 'forest', 'sunset', 'ivory', 'aurora', 'paper', 'cyberpunk', 'brutalist', 'neopop', 'clay', 'neumorphic', 'retro', 'swiss', 'material'];
   const dark = window.matchMedia('(prefers-color-scheme: dark)');
   let wanted = { theme: 'jarvis', mode: 'dark' };
   const listeners = [];

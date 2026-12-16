@@ -55,6 +55,7 @@
   const boot = { t: 0, done: false, assembled: false };
   const stats = { turns: 0, toolCalls: 0, memories: null, sessionsActive: 0, brainReady: false, brainModel: '', effort: '', tts: '', stt: '', telegram: 'off', agents: [] };
   const info = { claude: '', model: '', voice: '' };
+  let lastTool = null, homeQueued = false, openStack = '';   // openStack: the dock stack shown ('connections' | 'mcp' | '')   // Home's Running now: the latest tool call; a render is queued
   let host = '';
 
   // ---------- three.js globe ----------
@@ -397,7 +398,8 @@
     HUBS = hubsFor();
     crew.innerHTML = buildCrew();
     crew.classList.toggle('busy', (stats.agents || []).length > 0);
-    document.querySelector('#brand .word').textContent = me.name.split('').join('.');
+    document.querySelector('#brand .word').textContent = me.name;
+    $('agent-name').textContent = me.name;
     coreLabel();
     document.title = me.name.split('').join('.');
     $('ask-input').placeholder = `Type to ${me.name}…`;
@@ -673,6 +675,7 @@
   const busy = (text) => xNote(text);
   function setExt(e) {
     ext = { skills: e.skills || [], mcp: e.mcp || [], markets: e.markets || [] };
+    homeSoon();
     if (e.error) xNote(e.error, true); else if (e.done) xNote(e.done);
     $('sc-ext').textContent = `${ext.mcp.length} servers and connectors`;
     $('sc-skills').textContent = `${ext.skills.length} on this Mac`;
@@ -1162,19 +1165,46 @@
   // ---------- views (top-left chips) ----------
   function showView(v) {
     body.dataset.view = v;
+    body.classList.toggle('sheet-open', v !== 'cc');
     document.querySelectorAll('.view').forEach((s) => s.classList.toggle('on', s.id === 'v-' + v));
     document.querySelectorAll('#nav a').forEach((a) => a.classList.toggle('active', a.dataset.view === v));
     if (v === 'cc') resize();
     if (v === 'history') { const c = $('chat'); c.scrollTop = c.scrollHeight; }
     if ((v === 'agents' && !machine) || v === 'settings') post({ type: 'action', name: 'ext:list' });   // the skills and servers to tick
   }
-  document.querySelectorAll('#nav a').forEach((a) => a.addEventListener('click', () => showView(a.dataset.view)));
+  // The open sheet's icon closes it again, like the dock on a Mac.
+  document.querySelectorAll('#nav a').forEach((a) => a.addEventListener('click', () => showView(a.dataset.view === body.dataset.view ? 'cc' : a.dataset.view)));
+  // Each sheet gets a grab bar and a close button; the dimmed Home behind it closes it too.
+  document.querySelectorAll('#main > .view:not(#v-cc)').forEach((s) => {
+    const top = document.createElement('div'); top.className = 'sheet-top';
+    const grab = document.createElement('span'); grab.className = 'grab';
+    const x = document.createElement('button'); x.type = 'button'; x.className = 'sheet-x'; x.title = 'Close (Esc)'; x.setAttribute('aria-label', 'Close');
+    x.innerHTML = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+    x.addEventListener('click', () => showView('cc'));
+    top.append(grab, x); s.prepend(top);
+  });
+  $('scrim').addEventListener('click', () => showView('cc'));
+  $('agent-card').addEventListener('click', () => showView('agents'));
+  // Home's right column: Running now and the conversation fold away, and stay how they were left.
+  function fold(key, btn, cls, title) {
+    const set = (open) => {
+      body.classList.toggle(cls, !open); btn.setAttribute('aria-expanded', String(open));
+      if (title) btn.title = (open ? 'Hide ' : 'Show ') + title;
+      try { localStorage.setItem(key, open ? '1' : '0'); } catch {}
+    };
+    let open = false; try { open = localStorage.getItem(key) === '1'; } catch {}
+    set(open);
+    btn.addEventListener('click', (ev) => { ev.stopPropagation(); set(btn.getAttribute('aria-expanded') !== 'true'); });
+  }
+  fold('hud.runOpen', $('run-fold'), 'run-folded');
+  fold('hud.chatOpen', $('lf-fold'), 'chat-folded', 'the conversation');
   if (location.hash.length > 1 && document.getElementById('v-' + location.hash.slice(1))) setTimeout(() => showView(location.hash.slice(1)), 4500);
 
   // ---------- state ----------
   const STATE_LABEL = { booting: 'BOOTING', idle: 'IDLE', listening: 'LISTENING', thinking: 'THINKING', speaking: 'SPEAKING', error: 'ERROR', muted: 'STANDBY' };
   function setState(s) {
     if (!STATES[s]) return;
+    homeSoon();
     const moved = s !== state;
     if (moved) flash = 1;
     state = s;
@@ -1212,7 +1242,7 @@
   }
   function tick() {
     const d = new Date(), pad = (n) => String(n).padStart(2, '0');
-    $('clock').textContent = pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds());
+    $('clock').textContent = pad(d.getHours()) + ':' + pad(d.getMinutes());
     $('date').textContent = d.toLocaleDateString(undefined, { weekday: 'long', day: '2-digit', month: 'long', year: 'numeric' }).toUpperCase();
   }
   setInterval(tick, 1000); tick();
@@ -1220,6 +1250,8 @@
   // ---------- tools ----------
   function toolHint(name, summary) {
     const s = summary || '';
+    const mcp = /^mcp__(.+?)__(.+)$/.exec(name || '');
+    if (mcp) return `${mcp[1].replace(/^claude_ai_/i, '').replace(/[_-]+/g, ' ')}: ${mcp[2].replace(/[_-]+/g, ' ')}…`;
     if (name === 'Agent' || name === 'Task') return (s.replace(/^agent:\s*/, '') || 'on it') + '…';
     if (name === 'Bash') {
       if (/sessions\.sh|terminals\.sh/.test(s)) return 'scanning sessions…';
@@ -1238,6 +1270,8 @@
   }
   function addTool(name, summary) {
     stats.toolCalls++;
+    lastTool = { name: String(name || ''), summary: summary || '', at: Date.now(), done: false };
+    homeSoon();
     const r = $('reply');
     if (state === 'thinking' && (!r.textContent || r.classList.contains('hint'))) { r.textContent = toolHint(name, summary); r.className = 'hint'; }
   }
@@ -1259,7 +1293,7 @@
       const max = +cards.dataset.max || 6;
       cards.textContent = '';
       const arr = list.slice(0, max);
-      if (!arr.length) { const e = document.createElement('div'); e.className = 'empty'; e.textContent = tabNow === 'jarvis' ? 'NO JARVIS SESSIONS' : 'NO CLAUDE CODE SESSIONS'; cards.appendChild(e); }
+      if (!arr.length) { const e = document.createElement('div'); e.className = 'empty'; e.textContent = tabNow === 'jarvis' ? 'No Jarvis sessions' : 'No Claude Code sessions'; cards.appendChild(e); }
       arr.forEach((s, idx) => {
         const card = document.createElement('div'); card.className = 'card ' + (s.status || 'idle'); card.dataset.cwd = s.cwd || '';
         const ico = document.createElement('i'); ico.className = 'ico'; ico.textContent = sessKind(s) === 'jarvis' ? '◆' : SESS_ICON[idx % SESS_ICON.length];
@@ -1301,6 +1335,7 @@
     $('r-sessions').textContent = active + ' RUNNING';
     $('br-work').textContent = active + ' SESSION' + (active === 1 ? '' : 'S') + ' WORKING';
     renderSessions();
+    homeSoon();
   }
   document.querySelectorAll('[data-tabs] button').forEach((b) => b.addEventListener('click', () => { sessTab = b.dataset.tab; renderSessions(); }));
   renderSessions();
@@ -1471,7 +1506,195 @@
     crew.classList.toggle('busy', ag.length > 0);
     $('br-worker').textContent = ag.length ? `${ag.length} JOB${ag.length === 1 ? '' : 'S'} · ${String(ag[0]).toUpperCase().slice(0, 28)}` : 'NO JOBS RUNNING';
     renderServices();
+    homeSoon();
   }
+
+  // ---------- Home: Running now, the dock's connected apps, the agent card ----------
+  // Rendered a tick later, so every feed's state exists by then.
+  function homeSoon() { if (homeQueued) return; homeQueued = true; setTimeout(() => { homeQueued = false; renderHome(); }, 0); }
+  setInterval(() => { if (lastTool && Date.now() - lastTool.at > 4000) homeSoon(); }, 2000);
+  const cap1 = (s) => { s = String(s || ''); return s.charAt(0).toUpperCase() + s.slice(1); };
+  const words = (s) => String(s || '').replace(/^claude_ai_/i, '').replace(/[_-]+/g, ' ').trim();
+  const squash = (s) => String(s || '').toLowerCase().replace(/^claude[ ._]?ai[ _]/, '').replace(/[^a-z0-9]/g, '');
+  const GLYPH = {
+    tool: '<path d="M14 6a4 4 0 0 0 5 5l-8 8a2 2 0 0 1-3-3z"/>',
+    link: '<path d="M10 14a4 4 0 0 0 6 0l3-3a4 4 0 0 0-6-6l-1 1"/><path d="M14 10a4 4 0 0 0-6 0l-3 3a4 4 0 0 0 6 6l1-1"/>',
+    mcp: '<path d="M9 3v5M15 3v5M6 8h12v3a6 6 0 0 1-12 0zM12 17v4"/>',
+    web: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>',
+    term: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 10l3 2-3 2M12 15h5"/>',
+    file: '<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/>',
+    job: '<circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/>',
+    music: '<path d="M9 18V6l11-2v12"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/>',
+    brain: '<rect x="7" y="7" width="10" height="10" rx="2"/><path d="M10 3v4M14 3v4M10 17v4M14 17v4M3 10h4M3 14h4M17 10h4M17 14h4"/>',
+    mail: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>',
+    cal: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
+    branch: '<circle cx="6" cy="6" r="2"/><circle cx="6" cy="18" r="2"/><circle cx="18" cy="8" r="2"/><path d="M6 8v8M18 10c0 4-6 3-10 6"/>',
+    hash: '<path d="M9 4L7 20M17 4l-2 16M4 9h16M3 15h16"/>',
+    folder: '<path d="M3 6h6l2 2h10v11H3z"/>',
+    chat: '<path d="M4 5h16v11H9l-5 4z"/>',
+    voice: '<path d="M4 10v4h4l5 4V6L8 10z"/><path d="M17 9a4 4 0 0 1 0 6"/>',
+    send: '<path d="M21 4L3 11l6 2 2 6 3-4 5 4z"/>',
+    devices: '<rect x="3" y="5" width="13" height="9" rx="1"/><path d="M7 18h5M18 9h3v10h-3z"/>',
+  };
+  const svgOf = (k, size = 16) => `<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${GLYPH[k] || GLYPH.tool}</svg>`;
+  /** What a tool call is, in plain words: [title, kind, glyph, mcp server name or ''] */
+  function toolCard(name) {
+    const m = /^mcp__(.+?)__(.+)$/.exec(name);
+    if (m) return /playwright|chrome|browser/i.test(m[1]) ? ['Browser', 'Your browser', 'web', m[1]] : [cap1(words(m[1])), /^claude_ai_/i.test(m[1]) ? 'Connector' : 'MCP server', 'mcp', m[1]];
+    if (/^web ?search$/i.test(name)) return ['Web search', 'Tool', 'web', ''];
+    if (/^webfetch$/i.test(name)) return ['Web page', 'Tool', 'web', ''];
+    if (/^bash$/i.test(name)) return ['Terminal', 'Tool', 'term', ''];
+    if (/^(read|write|edit|multiedit|glob|grep|notebookedit)$/i.test(name)) return ['Files', 'Tool', 'file', ''];
+    if (/^(task|agent)$/i.test(name)) return ['Background agent', 'Tool', 'job', ''];
+    return [cap1(words(name)), 'Tool', 'tool', ''];
+  }
+  function runningItems() {
+    const out = [];
+    if (lastTool) {
+      if (state !== 'thinking' && !lastTool.done) { lastTool.done = true; lastTool.at = Date.now(); }
+      if (!lastTool.done || Date.now() - lastTool.at < 4000) {
+        const [title, kind, glyph] = toolCard(lastTool.name);
+        const m = /^mcp__.+?__(.+)$/.exec(lastTool.name);
+        const detail = m ? cap1(words(m[1])) + (lastTool.summary ? ` · ${lastTool.summary}` : '') : cap1(toolHint(lastTool.name, lastTool.summary));
+        out.push({ key: 'tool', title, kind, glyph, detail, status: lastTool.done ? 'Done' : 'Now', done: lastTool.done });
+      } else lastTool = null;
+    }
+    (Array.isArray(stats.agents) ? stats.agents : []).forEach((d) => out.push({ key: 'job:' + d, title: 'Background job', kind: 'Worker', glyph: 'job', detail: cap1(d), status: 'Running' }));
+    sessData.filter((s) => s.status === 'working').forEach((s) => out.push({
+      key: 's:' + (s.id || s.cwd || s.name), title: s.name || s.cwd || 'Session', kind: sessKind(s) === 'jarvis' ? 'Jarvis session' : 'Claude Code session', glyph: 'term',
+      detail: s.last || 'Working', status: s.ago || '', watch: sessKind(s) === 'jarvis' ? 'jarvis' : (s.cwd ? 'cc:' + s.cwd : ''),
+    }));
+    if (musicOn) out.push({ key: 'music', title: $('mh-name').textContent, kind: 'Music', glyph: 'music', detail: $('mh-title').textContent, status: 'Playing', open: 'music' });
+    return out;
+  }
+  // Cards are kept and updated in place, keyed by what they show: the feeds update several times a
+  // second, and rebuilding would flash every card. Only a new card fades in.
+  const plainText = (s) => unmd(String(s || '')).replace(/mcp__([\w-]+?)__([\w-]+)/g, (_, a, b) => `${a.replace(/^claude_ai_/i, '').replace(/[_-]+/g, ' ')}: ${b.replace(/[_-]+/g, ' ')}`).replace(/\s+/g, ' ').trim();
+  function setText(el, v) { if (el.textContent !== v) el.textContent = v; }
+  function renderRunning() {
+    const items = runningItems(), list = $('run-list');
+    const active = items.filter((x) => !x.done).length;
+    setText($('run-count'), active ? `${active} active` : '');
+    let empty = list.querySelector('.run-empty');
+    if (!items.length) {
+      list.querySelectorAll('.run').forEach((c) => c.remove());
+      if (!empty) { empty = document.createElement('p'); empty.className = 'run-empty'; empty.textContent = 'Nothing running. Ask for something and it shows up here.'; list.appendChild(empty); }
+      return;
+    }
+    if (empty) empty.remove();
+    const keep = new Set();
+    items.forEach((x, i) => {
+      const key = x.key; keep.add(key);
+      let c = [...list.children].find((n) => n.dataset.key === key);
+      if (!c) {
+        c = document.createElement('button'); c.type = 'button'; c.dataset.key = key; c.className = 'run enter';
+        c.addEventListener('animationend', () => c.classList.remove('enter'), { once: true });
+        c.addEventListener('click', () => { const go = c._go; if (go) go(); });
+        c.innerHTML = '<div class="run-top"><span class="run-ic"></span><span class="run-nm"><b></b><small></small></span><em></em></div><div class="run-d"></div>';
+      }
+      c._go = x.open ? () => showView(x.open) : x.watch ? () => post({ type: 'action', name: 'watch', key: x.watch }) : null;
+      c.classList.toggle('done', !!x.done); c.classList.toggle('static', !c._go);
+      const ic = c.querySelector('.run-ic'); if (ic.dataset.g !== x.glyph) { ic.dataset.g = x.glyph; ic.innerHTML = svgOf(x.glyph); }
+      setText(c.querySelector('.run-nm b'), x.title); setText(c.querySelector('.run-nm small'), x.kind);
+      setText(c.querySelector('em'), x.status || ''); setText(c.querySelector('.run-d'), plainText(x.detail));
+      if (list.children[i] !== c) list.insertBefore(c, list.children[i] || null);
+    });
+    [...list.children].forEach((n) => { if (n.classList.contains('run') && !keep.has(n.dataset.key)) n.remove(); });
+  }
+  function openSettings(section) { showView('settings'); if (window.jarvisSettings) window.jarvisSettings.open(section); }
+  // The dock shows two stacks, like folders in the macOS dock: Connections (brain, voice, Telegram,
+  // devices) and MCP servers. Clicking one lists what is inside, with each one's state.
+  function stackItems() {
+    const tool = lastTool && !lastTool.done ? toolCard(lastTool.name) : null;
+    const conn = [], mcp = [];
+    const brain = stats.brainModel || info.model || '';
+    conn.push({ name: 'Brain', sub: brainWords(brain) || 'starting', glyph: 'brain', st: stats.brainReady ? 'ok' : brain ? 'warn' : 'off', live: state === 'thinking', go: () => openSettings('brain') });
+    const tts = stats.tts || info.voice || '';
+    conn.push({ name: 'Voice', sub: tts || 'off', glyph: 'voice', st: tts ? 'ok' : 'off', live: state === 'speaking', go: () => openSettings('voice') });
+    const tg = stats.telegram || 'off';
+    conn.push({ name: 'Telegram', sub: tg !== 'off' ? tg : 'off', glyph: 'send', st: tg !== 'off' ? 'ok' : 'off', go: () => openSettings('extras') });
+    const devs = Array.isArray(devList) ? devList : [];
+    if (devs.length) { const on = devs.filter((d) => d.online).length; conn.push({ name: 'Devices', sub: `${on} of ${devs.length} online`, glyph: 'devices', st: on ? 'ok' : 'off', go: () => openSettings('devices') }); }
+    ((ext && ext.mcp) || []).forEach((m) => {
+      const ok = /connect/i.test(m.status || ''), bad = /fail|error|auth/i.test(m.status || '');
+      const name = String(m.name || '').replace(/^claude\.ai /i, '');
+      const glyph = /gmail|mail|outlook/i.test(name) ? 'mail' : /calendar/i.test(name) ? 'cal' : /playwright|chrome|browser/i.test(name) ? 'web' : /github|gitlab/i.test(name) ? 'branch'
+        : /slack/i.test(name) ? 'hash' : /drive|file|disk/i.test(name) ? 'folder' : /whatsapp|message|telegram|discord/i.test(name) ? 'chat' : '';
+      mcp.push({ name, sub: ok ? 'Connected' : bad ? (/auth/i.test(m.status) ? 'Needs sign-in' : 'Not working') : (m.status || 'Unknown'), glyph, letter: (name.trim()[0] || '?').toUpperCase(),
+        st: ok ? 'ok' : bad ? 'warn' : 'off', live: !!(tool && tool[3] && squash(tool[3]) === squash(m.name)), go: () => openSettings('extensions') });
+    });
+    return {
+      connections: { title: 'Connections', glyph: 'link', items: conn, manage: () => openSettings('extras'), count: (l) => `${l.filter((x) => x.st === 'ok').length} of ${l.length} on` },
+      mcp: { title: 'MCP servers', glyph: 'mcp', items: mcp, manage: () => openSettings('extensions'), count: (l) => `${l.filter((x) => x.st === 'ok').length} of ${l.length} connected` },
+    };
+  }
+  function iconFor(x, size) {
+    const s = document.createElement('span'); s.className = 'tile';
+    if (x.glyph) s.innerHTML = svgOf(x.glyph, size); else { const b = document.createElement('b'); b.textContent = x.letter; s.appendChild(b); }
+    return s;
+  }
+  let appsSig = '';
+  function renderApps() {
+    const stacks = stackItems(), box = $('apps');
+    const sig = openStack + JSON.stringify(Object.values(stacks).map((g) => g.items.map((x) => [x.name, x.sub, x.st, !!x.live])));
+    if (sig === appsSig) return;
+    appsSig = sig;
+    box.textContent = '';
+    Object.entries(stacks).forEach(([id, g]) => {
+      if (!g.items.length) return;
+      const st = g.items.some((x) => x.st === 'warn') ? 'warn' : g.items.some((x) => x.st === 'ok') ? 'ok' : 'off';
+      const live = g.items.some((x) => x.live);
+      const el = document.createElement('a'); el.className = `app ${st}${live ? ' live' : ''}${openStack === id ? ' open' : ''}`; el.dataset.app = id;
+      el.setAttribute('aria-label', `${g.title} · ${g.count(g.items)}`); el.setAttribute('aria-expanded', String(openStack === id));
+      const tile = iconFor({ glyph: g.glyph }, 22);
+      const n = document.createElement('i'); n.className = 'cnt'; n.textContent = g.items.length; tile.appendChild(n);
+      const lbl = document.createElement('span'); lbl.className = 'lbl'; lbl.textContent = `${g.title} · ${g.count(g.items)}`;
+      el.append(tile, lbl);
+      el.addEventListener('click', (ev) => { ev.stopPropagation(); openStack = openStack === id ? '' : id; renderApps(); });
+      box.appendChild(el);
+    });
+    renderStack(stacks);
+  }
+  function renderStack(stacks) {
+    const pop = $('stack'), g = openStack && stacks[openStack];
+    if (!g || !g.items.length) { pop.hidden = true; openStack = ''; return; }
+    pop.textContent = '';
+    const head = document.createElement('div'); head.className = 'st-head';
+    const h = document.createElement('b'); h.textContent = g.title;
+    const c = document.createElement('small'); c.textContent = g.count(g.items);
+    const m = document.createElement('button'); m.type = 'button'; m.className = 'st-manage'; m.textContent = 'Manage';
+    m.addEventListener('click', () => { openStack = ''; g.manage(); renderApps(); });
+    head.append(h, c, m);
+    const list = document.createElement('div'); list.className = 'st-list';
+    g.items.forEach((x) => {
+      const r = document.createElement('button'); r.type = 'button'; r.className = `st-row ${x.st}${x.live ? ' live' : ''}`;
+      const nm = document.createElement('span'); nm.className = 'st-nm'; nm.textContent = x.name;
+      const sb = document.createElement('small'); sb.textContent = x.live ? 'In use now' : x.sub;
+      r.append(iconFor(x, 16), nm, sb);
+      r.addEventListener('click', () => { openStack = ''; x.go(); renderApps(); });
+      list.appendChild(r);
+    });
+    pop.append(head, list);
+    pop.hidden = false;
+    // Sit above its icon, kept inside the window.
+    const icon = document.querySelector(`#apps .app[data-app="${openStack}"]`), bar = pop.parentElement.getBoundingClientRect();
+    if (icon) {
+      const r = icon.getBoundingClientRect(), w = pop.offsetWidth;
+      pop.style.left = Math.max(12, Math.min(bar.width - w - 12, r.left + r.width / 2 - w / 2 - bar.left)) + 'px';
+    }
+  }
+  document.addEventListener('click', (ev) => { if (openStack && !ev.target.closest('#stack, #apps')) { openStack = ''; renderApps(); } });
+  document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape' && openStack) { ev.stopImmediatePropagation(); openStack = ''; renderApps(); } }, true);
+  function brainWords(label) {
+    const s = String(label || '').trim();
+    const cc = /^claude code\s*(.*)$/i.exec(s);
+    return cc ? 'Claude Code' + (cc[1] ? ' · ' + cap1(cc[1]) : '') : s.split(/\s+/).map(cap1).join(' ');
+  }
+  function renderAgentLine() {
+    const brain = brainWords(stats.brainModel || info.model);
+    $('agent-line').textContent = brain ? brain + (stats.effort ? ` · ${stats.effort} effort` : '') : 'Starting…';
+  }
+  function renderHome() { renderRunning(); renderApps(); renderAgentLine(); }
   function renderServices() {
     const ver = (info.claude || '').replace(/\s*\(Claude Code\)/i, '');
     const model = stats.brainModel || info.model || '—';
@@ -1662,6 +1885,7 @@
         // The device in view went away (unpaired, or can't be reached any more): back to this one.
         if (machine && !onlineDevs().some((d) => d.id === machine)) { const gone = machineName(machine); showMachine(''); notice(`${gone} disconnected`); }
         renderMachines();
+        homeSoon();
         if (!machine && !spotted) { HUBS = hubsFor(); crew.innerHTML = buildCrew(); }
         pairNews(e);
       }
@@ -1739,6 +1963,7 @@
     const mt = $('mh-title'); const newTitle = musicOn ? (title || (m.note || '')) : 'Pick a station or a YouTube stream below';
     if (mt.textContent !== newTitle) { mt.classList.remove('swap'); void mt.offsetWidth; mt.classList.add('swap'); mt.textContent = newTitle; }
     $('mh-play').textContent = musicOn ? '■' : '▶';
+    homeSoon();
     if (typeof m.volume === 'number') {
       if (document.activeElement !== $('mh-vol')) { $('mh-vol').value = m.volume; $('mh-volv').textContent = m.volume + '%'; }
     }
@@ -1879,8 +2104,8 @@
     const w = jarvisTheme.wanted();
     document.querySelectorAll('[data-theme-pick]').forEach((b) => b.classList.toggle('on', b.dataset.themePick === w.theme));
     document.querySelectorAll('[data-mode-pick]').forEach((b) => b.classList.toggle('on', b.dataset.modePick === w.mode));
-    const names = { jarvis: 'JARVIS', terminal: 'Terminal', neon: 'Neon', stark: 'Stark', minimal: 'Minimal' };
-    $('sc-look').textContent = `${names[w.theme] || w.theme} · ${w.mode === 'system' ? 'matches macOS' : w.mode}`;
+    const pick = document.querySelector(`[data-theme-pick="${w.theme}"]`);   // its button says its name
+    $('sc-look').textContent = `${pick ? pick.textContent.trim() : w.theme} · ${w.mode === 'system' ? 'matches macOS' : w.mode}`;
   }
   document.querySelectorAll('[data-theme-pick]').forEach((b) => b.addEventListener('click', () => {
     jarvisTheme.apply(b.dataset.themePick); markLook(); post({ type: 'action', name: 'theme', theme: b.dataset.themePick });
@@ -1953,7 +2178,7 @@
     }
   });
 
-  document.addEventListener('keydown', (ev) => { if (ev.key !== 'Escape') return; if (!livePop.hidden) { livePop.hidden = true; return; } if (spotted) { unspot(); return; } post({ type: 'action', name: 'stop' }); });
+  document.addEventListener('keydown', (ev) => { if (ev.key !== 'Escape') return; if (!livePop.hidden) { livePop.hidden = true; return; } if (spotted) { unspot(); return; } if (body.dataset.view !== 'cc' && !document.activeElement?.matches('input, select, textarea')) { showView('cc'); return; } post({ type: 'action', name: 'stop' }); });
 
   // ---------- theme: reactor colours follow the CSS theme ----------
   function applyThemeToScene(t) {

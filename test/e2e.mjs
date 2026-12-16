@@ -633,7 +633,7 @@ async function testHud() {
   // System panel gets real numbers
   await sleep(3500);
   const sys = await hud.evaluate(() => document.getElementById('v-cc').innerText);
-  check('system panel shows CPU and RAM numbers', /CPU[\s\S]*\d+%/.test(sys) && /RAM[\s\S]*GB/.test(sys));
+  check('system panel shows CPU and memory numbers', /CPU[\s\S]*\d+%/.test(sys) && /Memory[\s\S]*GB/.test(sys));
 
   // Settings shows brain + voice
   await hud.click('#nav a[data-view="settings"]');
@@ -901,7 +901,7 @@ async function testHud() {
   check('SWITCH hands over to KAREN', await s.waitLog(/assistant: KAREN took over/, 20000, sw));
   await sleep(1000);
   check('KAREN is the core and JARVIS is one of the others', await text(hud, '.corelabel .jv') === 'KAREN' && await hud.evaluate(() => !!document.getElementById('crew-jarvis') && !document.getElementById('crew-karen') && !document.body.classList.contains('spot')));
-  check('the brand reads K.A.R.E.N', await text(hud, '#brand .word') === 'K.A.R.E.N');
+  check('the brand reads KAREN', await text(hud, '#brand .word') === 'KAREN');
   check('her preset is in use', s.config().assistant === 'karen' && /claude code · haiku/.test(s.log().slice(sw)), s.config().assistant);
   await shot(hud, 'hud-karen');
   // Back to JARVIS from the Agents tab
