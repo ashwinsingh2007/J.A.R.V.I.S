@@ -23,14 +23,14 @@
 JARVIS is built Claude Code first. It works best with Claude Code and your Claude plan, and you can also run it on the Anthropic API, Gemini, or a local model through Ollama. It can read your email in your own Chrome, keep an eye on your Claude Code sessions and type into them, research things in the background, use other Mac apps, play radio and YouTube, and take messages from your phone over Telegram. You can also type to it from the terminal, and run it on several computers that work together. The wake word and speech recognition run on your Mac, and the default voice (Kokoro) is a neural voice that also runs locally. It's built with Electron and Swift and is MIT licensed.
 
 <p align="center">
-  <img src="docs/screenshots/home.png" alt="The JARVIS HUD: system stats, the reactor, live state and a Claude Code session's activity" width="900">
+  <img src="docs/screenshots/home.png" alt="The JARVIS HUD: the agent in use and this Mac on the left, the reactor in the middle, Running now and the conversation on the right, and the dock at the bottom" width="900">
 </p>
 
 ## Demo
 
 <a href="https://jarvis.dataotto.com/#demo"><img src="docs/demo/jarvis-demo.gif" alt="JARVIS in the Stark theme: showing all five agents, switching to FRIDAY, the Agents tab, MESH and another Mac's HUD. Click to watch the full video with sound." width="900"></a>
 
-Under two minutes, with sound, in the Stark theme: a Gmail check in the background, a reminder, "how many agents do you have?", switching to FRIDAY and back, the Agents tab, "which computers are connected?", a look at the Home Mac's HUD with FRIDAY at work, the Gmail result, a birthday saved to memory, and the five themes. The HUD is in demo mode with made-up data. The moving preview above is a silent part of it. Click it to watch the whole video with sound on the website, or download [the video](docs/demo/jarvis-demo.mp4). There's a second video of [JARVIS in the terminal](#from-the-terminal).
+Under two minutes, with sound, in the Stark theme (recorded before the dock redesign): a Gmail check in the background, a reminder, "how many agents do you have?", switching to FRIDAY and back, the Agents tab, "which computers are connected?", a look at the Home Mac's HUD with FRIDAY at work, the Gmail result, a birthday saved to memory, and the themes. The HUD is in demo mode with made-up data. The moving preview above is a silent part of it. Click it to watch the whole video with sound on the website, or download [the video](docs/demo/jarvis-demo.mp4). There's a second video of [JARVIS in the terminal](#from-the-terminal).
 
 ## Features
 
@@ -60,13 +60,13 @@ KAREN triages your inbox, drafts replies in your tone, keeps track of who's wait
 
 EDITH looks after JARVIS. Ask her to change something in JARVIS and she opens an issue, makes the change on its own branch in a separate git worktree, runs the checks and tests, and opens a pull request for you to review. She never merges it herself. Once you've merged it, tell her: she pulls it, builds JARVIS.app and restarts JARVIS as soon as it's idle. She also checks that JARVIS is healthy, keeps the memory tidy and looks after the Mac's RAM, CPU and disk. Only an agent with "May change JARVIS's own code" switched on in its guardrails can do this, and by default that's only EDITH. Even she can't edit the checkout JARVIS runs from, `~/.claude` or your keys. Builds use the signing identity in `~/.jarvis/build.env` (`JARVIS_SIGN_ID=…`), so macOS keeps JARVIS's permissions.
 
-Pick one in Setup, switch by clicking another one on the HUD's home screen, or say "switch to FRIDAY". Each one answers to its own name and has its own voice. Brain, model and voice changes are saved per assistant in the Agents tab. A switch waits until any running background job has finished.
+Pick one in Setup, switch by clicking another one around the reactor, or say "switch to FRIDAY". Each one answers to its own name and has its own voice. Brain, model and voice changes are saved per assistant in the Agents sheet. A switch waits until any running background job has finished.
 
-The Agents tab lists every assistant. Open one to change it without switching to it:
+The Agents sheet (the people icon in the dock) lists every assistant. Open one to change it without switching to it:
 
 - **Profile:** its role (communications, coding, research, security and privacy, none, or one in your own words), persona prompt, quick commands you can say or type ("standup", "/plan"), and its colour on the home screen.
 - **Brain and voice:** brain, model, effort, background worker, voice and wake words.
-- **Training:** things you teach it go into its own memory, which only it reads. Every assistant also reads the shared memory from the Memory tab, unless you switch that off for it. Then it only knows its own memory and keeps what it learns to itself.
+- **Training:** things you teach it go into its own memory, which only it reads. Every assistant also reads the shared memory from the Memory sheet, unless you switch that off for it. Then it only knows its own memory and keeps what it learns to itself.
 - **Skills and MCP:** which skills and servers it may use.
 - **Guardrails:** a safety level (Standard, Careful, which asks before any change, or Read only), tools it may not use (the web and your browser, your terminals, Mac controls, screen control, editing files, reminders) and folders it may not open. Guardrails only add limits. The safety rules below always apply, whatever an assistant's persona or guardrails say.
 - **Try it:** ask it something and read its answer, without switching to it.
@@ -79,13 +79,13 @@ Whichever one you use, it keeps answers short. When it looks something up, it te
 
 It remembers people, preferences, projects and routines as they come up in conversation. Before older turns are summarised, a separate pass reads what you said in them and saves the facts that last, so a short summary doesn't lose them. If a fact changed (you moved city, a trip got moved), the new one replaces the old. Only your own words are read for this. Emails, web pages and job reports can't add to memory, and passwords, keys and card numbers are never kept.
 
-The background worker gets the same memory. The MEMORY tab in the HUD lists every fact and whether it was learnt this way, and you can delete any of them.
+The background worker gets the same memory. The Memory sheet in the HUD lists every fact and whether it was learnt this way, and you can delete any of them.
 
 It speaks up on its own when there's a reason to. You get a morning briefing (weather, mail that needs a reply, today's reminders, anything left open from yesterday), spoken reminders, routines you set by voice ("every morning at eight, check the AI news"), and the occasional check-in when something is worth mentioning.
 
 It tells you how things actually went. Background jobs report back as done, unverified or failed, and JARVIS won't say "done" about something it couldn't check. Text from web pages and emails is treated as information, never as instructions to follow.
 
-You can also reach it from Telegram, voice notes included, or by iMessage from your iPhone, and there's a HUD with the live transcript, running jobs, your Claude Code sessions, system stats (CPU, RAM, disk, GPU, power draw and heat) and music, in five themes. The HUD stops drawing while it's in the background or minimised, so JARVIS stays light on the Mac when you aren't looking at it.
+You can also reach it from Telegram, voice notes included, or by iMessage from your iPhone. On the Mac there's a HUD: a slim top bar, the reactor in the middle, the agent in use and system stats (CPU, memory and battery, with disk, GPU, power draw and heat on hover) on the left, and on the right a Running now list of cards for the tools, connectors, background jobs, Claude Code sessions and music that are active, above the conversation. Both fold away. A dock at the bottom, like the Mac's, opens each page as a sheet that slides up over the reactor, and two stack icons in it hold your connections (brain, voice, Telegram, devices) and your MCP servers with their status. Leave the HUD alone and the panels and the dock fade away and the reactor moves to the centre; move the mouse and they come back. It comes in 21 themes. The HUD stops drawing while it's in the background or minimised, so JARVIS stays light on the Mac when you aren't looking at it.
 
 Before it sends, posts, deletes or pays for anything, it reads the task back and waits for a yes.
 
@@ -93,7 +93,7 @@ Before it sends, posts, deletes or pays for anything, it reads the task back and
 
 <table>
   <tr>
-    <td><img src="docs/screenshots/agents.png" alt="AGENTS tab: the five assistants, each with its own role, persona, brain, voice and guardrails"></td>
+    <td><img src="docs/screenshots/agents.png" alt="The Agents sheet: the five assistants, each with its own role, persona, brain, voice and guardrails"></td>
     <td><img src="docs/screenshots/mesh.png" alt="MESH open on the home screen: this computer, a paired Home Mac and + PAIR"></td>
   </tr>
   <tr>
@@ -101,12 +101,20 @@ Before it sends, posts, deletes or pays for anything, it reads the task back and
     <td align="center">MESH: your computers. Click one to switch the HUD to it.</td>
   </tr>
   <tr>
-    <td><img src="docs/screenshots/memory.png" alt="MEMORY tab: facts JARVIS remembers, and reminders and routines"></td>
-    <td><img src="docs/screenshots/settings.png" alt="SETTINGS: general options, with sections for brains, skills, devices, listening and voice"></td>
+    <td><img src="docs/screenshots/memory.png" alt="The Memory sheet: facts JARVIS remembers, and reminders and routines"></td>
+    <td><img src="docs/screenshots/settings.png" alt="The Settings sheet: general options, with sections for brains, skills, devices, listening, voice and appearance"></td>
   </tr>
   <tr>
     <td align="center">Memory: what it knows about you, plus your reminders and routines. Click × to remove anything.</td>
     <td align="center">Settings: changes apply as soon as you make them.</td>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/connections.png" alt="The MCP servers stack open from the dock: Gmail, Google Calendar and playwright connected, linear needs sign-in"></td>
+    <td><img src="docs/screenshots/sessions.png" alt="The Sessions sheet: Jarvis sessions and Claude Code sessions"></td>
+  </tr>
+  <tr>
+    <td align="center">Connections: the MCP servers stack in the dock, with each server's status.</td>
+    <td align="center">Sessions: your Jarvis chats and every Claude Code session on the Mac.</td>
   </tr>
 </table>
 
@@ -131,7 +139,7 @@ Anything inside a website (Gmail, LinkedIn, YouTube, forms, shopping) runs throu
 
 JARVIS answers simple things himself and hands every real task to his background worker. The worker has every tool: coding, web search and research, files and scripts, websites in your signed-in Chrome, email, chats and social media, and looking after the Mac (what's slowing it down, what's installed, and cleaning caches, logs and the Trash). One worker takes a job from start to finish, so the parts of a job that belong together stay together. Unrelated jobs can run at the same time.
 
-The worker runs on Opus by default and reports back while you keep talking. Ask "what's the status?" any time. Anything that sends, posts, deletes, pays or cleans waits for your yes. With Claude Code as the brain, the worker runs as its background agent. With any other brain it runs as a separate Claude Code process, so Claude Code needs to be installed. You can pick the worker's model, or switch it off, in Setup and in the HUD's Agents tab.
+The worker runs on Opus by default and reports back while you keep talking. Ask "what's the status?" any time. Anything that sends, posts, deletes, pays or cleans waits for your yes. With Claude Code as the brain, the worker runs as its background agent. With any other brain it runs as a separate Claude Code process, so Claude Code needs to be installed. You can pick the worker's model, or switch it off, in Setup and in the HUD's Agents sheet.
 
 ### How it keeps the conversation
 
@@ -155,7 +163,7 @@ You can talk to it, too. While another computer is in view, its agent's name wak
 On the home screen, two nodes sit with the built-in agents around the core:
 - **FORGE** holds your own agents. It's dim until you make one.
   - Click it to see them, plus **+ CREATE** and a **System** node back to the built-in ones.
-  - **+ CREATE** asks for a name right on the HUD, then opens the new agent in the Agents tab.
+  - **+ CREATE** asks for a name right on the HUD, then opens the new agent in the Agents sheet.
 - **MESH** holds your computers. It's dim until you pair one.
   - Click it to see this computer, every connected computer and **+ PAIR**.
   - **+ PAIR** shows a pairing code or takes one, in the middle of the HUD.
@@ -169,7 +177,23 @@ For the voice, Kokoro is the default and runs locally. ElevenLabs, Microsoft Edg
 
 ## Looks
 
-There are five themes, each with a dark and a light version, or it can follow macOS: JARVIS (holographic blue), Terminal (green phosphor), Neon (magenta), Stark (red and gold) and Minimal (graphite, no glow). Pick one in Setup or in the HUD's Settings tab and the HUD changes immediately.
+There are 21 themes, each with a dark and a light version, or it can follow macOS. Pick one in Setup or in Settings › Appearance and the HUD changes immediately.
+
+- **Colour themes:** JARVIS (holographic blue), Terminal (green phosphor), Neon (magenta), Stark (red and gold), Minimal (graphite, no glow), Glass (frosted glass over colour), Volt (lime on near-black), Midnight, Forest, Sunset, Ivory, Aurora, Paper (serif, like print) and Cyberpunk.
+- **Design styles,** which change the corners, borders, shadows and type as well as the colours: Brutalist, Neo-pop, Clay, Neumorphic, Retro, Swiss and Material.
+
+<table>
+  <tr>
+    <td><img src="docs/screenshots/themes/glass.png" alt="The HUD in the Glass theme"></td>
+    <td><img src="docs/screenshots/themes/volt.png" alt="The HUD in the Volt theme"></td>
+    <td><img src="docs/screenshots/themes/paper.png" alt="The HUD in the Paper theme, light"></td>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/themes/brutalist.png" alt="The HUD in the Brutalist style, light"></td>
+    <td><img src="docs/screenshots/themes/neopop.png" alt="The HUD in the Neo-pop style"></td>
+    <td><img src="docs/screenshots/themes/clay.png" alt="The HUD in the Clay style, light"></td>
+  </tr>
+</table>
 
 ## Testing
 
@@ -215,11 +239,11 @@ Without a signing identity, `./build.sh` signs the app ad hoc, which gives every
 | "Brief me", or the first "wake up" of the morning | The morning briefing. |
 | "Remind me at five to call the bank" | A spoken reminder and a macOS notification, sent to Telegram instead if JARVIS is asleep. |
 | "Every weekday at nine, summarise my inbox" | A routine it runs and reports on. |
-| "Remember that…" or "Forget that…" | Long-term memory. You can also edit it in the MEMORY tab. |
+| "Remember that…" or "Forget that…" | Long-term memory. You can also edit it in the Memory sheet. |
 | "What's the status?" | While a job is running, what it's doing right now. |
 | "New conversation" | Starts a fresh chat. |
 
-The HUD shows the current state, the live transcript, system stats, your Claude Code sessions and music. The menu bar item (◉) has the same controls, plus microphone selection and Setup.
+The HUD shows the current state, what's running now, the live transcript, system stats, your Claude Code sessions and music. The dock at the bottom opens Sessions, History, Memory, Agents, Settings and Music. The menu bar item (◉) has the same controls, plus microphone selection and Setup.
 
 ### From the terminal
 
