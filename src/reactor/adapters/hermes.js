@@ -1,7 +1,7 @@
 // Hermes Agent (Nous Research), two ways:
 //   attach  a Hermes gateway that is already running, through its OpenAI-compatible API server
-//           (default http://127.0.0.1:8642; enable with API_SERVER_ENABLED=true and API_SERVER_KEY in
-//           ~/.hermes/.env). Hermes's own model, tools, skills, memory and chat channels are used as they are.
+//           (default http://127.0.0.1:8642; enable with API_SERVER_ENABLED=true and an API_SERVER_KEY of at
+//           least 16 characters in ~/.hermes/.env; it also needs the aiohttp package). Hermes's own model, tools, skills, memory and chat channels are used as they are.
 //   spawn   `hermes acp`, through the generic ACP adapter.
 // Checked against hermes-agent 0.19.0's gateway/platforms/api_server.py (M0): /health, /v1/chat/completions
 // with X-Hermes-Session-Id for continuity, and `event: hermes.tool.progress` SSE events for tool steps.
@@ -37,7 +37,7 @@ class HermesAttachSession extends BaseSession {
       res = await fetch(`${this.url}/v1/chat/completions`, { method: 'POST', headers, body: JSON.stringify({ model: this.options.model || 'hermes-agent', stream: true, messages }), signal: this.abort.signal });
     } catch (e) {
       if (this.cancelled) return;
-      throw new AdapterError(`Hermes isn't answering at ${this.url}. Start it with "hermes gateway run" (API server enabled). ${e.cause?.code || e.message}`, { code: 'unreachable', retryable: true });
+      throw new AdapterError(`Hermes isn't answering at ${this.url}. Start it with "hermes gateway run" with API_SERVER_ENABLED=true and an API_SERVER_KEY of 16+ characters (Hermes refuses shorter keys). ${e.cause?.code || e.message}`, { code: 'unreachable', retryable: true });
     }
     if (res.status === 401 || res.status === 403) throw new AdapterError('Hermes refused the API key. Set the same key as API_SERVER_KEY in ~/.hermes/.env.', { code: 'auth' });
     if (!res.ok) throw new AdapterError(`Hermes answered ${res.status}: ${(await res.text()).slice(0, 200)}`, { retryable: res.status >= 500 });

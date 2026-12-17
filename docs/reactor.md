@@ -10,7 +10,7 @@ move to its own repo later.
 | Codex CLI | `codex app-server` (JSON-RPC), or Zed's ACP wrapper | your ChatGPT plan or an API key |
 | Gemini CLI | ACP (`gemini --experimental-acp`) | Google sign-in or an API key |
 | OpenCode | ACP (`opencode acp`) | any provider key, or its free models |
-| Hermes Agent | a running gateway's OpenAI-compatible API, or `hermes acp` | Hermes's own setup |
+| Hermes Agent | a running gateway's OpenAI-compatible API (`API_SERVER_ENABLED=true`, a key of 16+ characters), or `hermes acp` | Hermes's own setup |
 | OpenClaw | a running gateway's WebSocket protocol | OpenClaw's own setup |
 | Amp | `amp -x --stream-json` | your Amp account |
 | Built-in loop | Reactor's own small tool loop | an API key, or a local model |
@@ -118,7 +118,7 @@ Every adapter speaks the same events (`src/reactor/core/events.js`): `session.st
 | Claude Code 2.1.349 | the real CLI, signed in | conformance 5/5, hybrid mode, `delegate` through Reactor's MCP server |
 | Claude Code via claude-agent-acp 0.23.1 | the real wrapper | a full prompt over ACP |
 | OpenCode 1.19.6 | the real CLI, free model, no key | conformance 5/5 |
-| Hermes Agent 0.19.0 | the real `hermes acp`, pointed at a fake model server | a full prompt; attach mode against a fake gateway from its source |
+| Hermes Agent 0.19.0 | the real `hermes acp`, and a real `hermes gateway run` API server, both pointed at a fake model | a full prompt over ACP; attach mode conformance 5/5 |
 | Gemini CLI 0.28.2 | the real CLI | ACP handshake; then "needs sign-in" (not signed in here) |
 | Codex CLI 0.178.0 | the real app-server; its generated JSON schema | handshake and a thread; turns against a fake built from the schema |
 | codex-acp 0.16.0 | the real wrapper | ACP handshake; then "needs sign-in" |
