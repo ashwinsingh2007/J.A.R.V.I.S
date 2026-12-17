@@ -867,6 +867,7 @@ class Orchestrator extends EventEmitter {
    * "yes" or "no" answers it. a: { job, id, title, detail, agent, harness, answer(allow) }.
    */
   raiseHarnessApproval(a) {
+    log(`approval: ${a.agent || '?'} asks '${String(a.title).slice(0, 80)}' (${a.id})`);
     if (this.pendingHarnessApproval) this.answerHarnessApproval(false);   // one question at a time: the older one is refused
     this.pendingHarnessApproval = a;
     const { answer, ...shown } = a;
@@ -881,6 +882,7 @@ class Orchestrator extends EventEmitter {
   answerHarnessApproval(allow, id) {
     const a = this.pendingHarnessApproval;
     if (!a || (id && id !== a.id)) return false;
+    log(`approval: ${allow ? 'allowed' : 'refused'} '${String(a.title).slice(0, 80)}' (${a.id})`);
     this.pendingHarnessApproval = null;
     const { answer, ...shown } = a;
     this.hud.send('approval', { ...shown, open: false, allow });
