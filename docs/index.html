@@ -4,25 +4,25 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>J.A.R.V.I.S · an open-source voice assistant for your Mac</title>
-<meta name="description" content="J.A.R.V.I.S is a free, open-source AI voice assistant for macOS, inspired by Iron Man's JARVIS. Wake word, local speech, five assistants, memory, reminders, morning briefings, a terminal command and several computers working together, running on Claude Code, the Claude API, Gemini or local Ollama models.">
+<meta name="description" content="J.A.R.V.I.S is a free, open-source AI voice assistant for macOS, inspired by Iron Man's JARVIS. Wake word, local speech, five assistants, memory, reminders, morning briefings, a terminal command and several computers working together, running on the agents you already use: Claude Code, Codex, Gemini CLI, OpenCode, Hermes, OpenClaw or local Ollama models.">
 <meta name="theme-color" content="#02050c">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="J.A.R.V.I.S">
 <meta property="og:title" content="J.A.R.V.I.S: an open-source voice assistant for your Mac">
-<meta property="og:description" content="Say “Jarvis, wake up” and talk. It answers out loud, remembers what matters to you and works in the background.">
+<meta property="og:description" content="Say “Jarvis, wake up” and talk. A voice and a screen for the AI agents you already use: Claude Code, Codex, Gemini CLI, OpenCode, Hermes, OpenClaw.">
 <meta property="og:url" content="https://jarvis.dataotto.com/">
 <meta property="og:image" content="https://jarvis.dataotto.com/social-preview.png">
 <meta property="og:image:width" content="1280">
 <meta property="og:image:height" content="640">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="J.A.R.V.I.S: an open-source voice assistant for your Mac">
-<meta name="twitter:description" content="Say “Jarvis, wake up” and talk. It answers out loud, remembers what matters to you and works in the background.">
+<meta name="twitter:description" content="Say “Jarvis, wake up” and talk. A voice and a screen for the AI agents you already use: Claude Code, Codex, Gemini CLI, OpenCode, Hermes, OpenClaw.">
 <meta name="twitter:image" content="https://jarvis.dataotto.com/social-preview.png">
 <link rel="icon" type="image/png" href="icon.png">
 <link rel="apple-touch-icon" href="icon.png">
 <link rel="canonical" href="https://jarvis.dataotto.com/">
 <script type="application/ld+json">
-{"@context":"https://schema.org","@type":"SoftwareApplication","name":"J.A.R.V.I.S","operatingSystem":"macOS","applicationCategory":"UtilitiesApplication","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"license":"https://opensource.org/licenses/MIT","url":"https://jarvis.dataotto.com/","codeRepository":"https://github.com/ashwinsingh2007/J.A.R.V.I.S","description":"An open-source AI voice assistant for macOS with a wake word, local speech, memory, reminders and background jobs, running on Claude Code, the Claude API or Ollama."}
+{"@context":"https://schema.org","@type":"SoftwareApplication","name":"J.A.R.V.I.S","operatingSystem":"macOS","applicationCategory":"UtilitiesApplication","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"license":"https://opensource.org/licenses/MIT","url":"https://jarvis.dataotto.com/","codeRepository":"https://github.com/ashwinsingh2007/J.A.R.V.I.S","description":"An open-source AI voice assistant for macOS with a wake word, local speech, memory, reminders and background jobs, running on Claude Code, Codex, Gemini CLI, OpenCode, Hermes, OpenClaw or Ollama."}
 </script>
 <style>
   /* Matches the app: the JARVIS theme's colours, the HUD's cards, top bar and dock. */
@@ -83,6 +83,8 @@
   p.lead { color: var(--muted); max-width: 740px; margin: 0 0 34px; font-size: 18px; }
 
   .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; }
+  .grid.cols2 { grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); }
+  @media (max-width: 520px) { .grid.cols2 { grid-template-columns: 1fr; } }
   .card { border: 1px solid var(--line); background: var(--card); border-radius: 16px; padding: 22px 22px 20px; transition: border-color .2s, transform .2s; }
   .card:hover { border-color: rgba(var(--rgb), 0.3); transform: translateY(-2px); }
   .card .ic { width: 38px; height: 38px; border-radius: 11px; display: grid; place-items: center; margin-bottom: 14px; background: rgba(var(--rgb), 0.12); color: var(--accent); }
@@ -175,12 +177,12 @@
   <div class="wrap">
     <div class="lab">Open source · macOS · MIT</div>
     <h1>JARVIS</h1>
-    <p class="sub">A voice assistant for your Mac, inspired by Iron Man's JARVIS. Say “Jarvis, wake up” and talk to it. It answers out loud, remembers things about you and takes on longer jobs while you carry on.</p>
+    <p class="sub">A voice assistant for your Mac, powered by the AI agents you already use. Say “Jarvis, wake up”, and it answers out loud and hands the work to Claude Code, Codex or Gemini CLI.</p>
     <div class="cta">
       <a class="btn" href="https://github.com/ashwinsingh2007/J.A.R.V.I.S#install">Get it on GitHub</a>
       <a class="btn ghost" href="#demo">Watch the demo</a>
     </div>
-    <div class="small">Runs on Claude Code, the Claude API, Gemini, or local models with Ollama</div>
+    <div class="small">Claude Code · Codex · Gemini CLI · OpenCode · Hermes · OpenClaw · Amp · local models</div>
     <div class="frame"><img src="screenshots/home.png" alt="The JARVIS HUD: the agent in use and this Mac on the left, the reactor in the middle, Running now and the conversation on the right, and the dock at the bottom"></div>
   </div>
 </header>
@@ -197,9 +199,54 @@
       <div class="card"><div class="ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 5a4 4 0 0 0-4 4 3 3 0 0 0-2 5 3 3 0 0 0 3 4h3V5zM12 5a4 4 0 0 1 4 4 3 3 0 0 1 2 5 3 3 0 0 1-3 4h-3"/></svg></div><h3>Remembers you</h3><p>People, preferences, projects and routines get saved as they come up. The Memory sheet lists every fact, and you can delete any of them.</p><span class="say">“My sister Priya's birthday is on the fourteenth.”</span></div>
       <div class="card"><div class="ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 8 3 8H3s3-1 3-8M10 20a2 2 0 0 0 4 0"/></svg></div><h3>Speaks up when there's a reason</h3><p>A morning briefing, spoken reminders, routines you set by voice, and the occasional check-in when something is worth mentioning.</p><span class="say">“Every morning at eight, check the AI news.”</span></div>
       <div class="card"><div class="ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M20 6 9 17l-5-5"/></svg></div><h3>Honest about results</h3><p>Background jobs come back as done, unverified or failed, and it won't call something done that it couldn't check. Text from emails and web pages is never treated as an instruction.</p><span class="say">“I pressed send, but I couldn't confirm it went through.”</span></div>
-      <div class="card"><div class="ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="5" y="5" width="14" height="14" rx="2"/><path d="M9 1v4M15 1v4M9 19v4M15 19v4M1 9h4M1 15h4M19 9h4M19 15h4"/></svg></div><h3>Your choice of brain</h3><p>Claude Code with your Claude subscription, the Anthropic API pay as you go, Gemini with its free tier, or Ollama, which is free and stays on your Mac.</p><span class="say">Claude Code · Claude API · Gemini · Ollama</span></div>
+      <div class="card"><div class="ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="5" y="5" width="14" height="14" rx="2"/><path d="M9 1v4M15 1v4M9 19v4M15 19v4M1 9h4M1 15h4M19 9h4M19 15h4"/></svg></div><h3>Runs on your agents</h3><p>Each assistant thinks with the harness you choose, and several can work at once: Claude Code, Codex, Gemini CLI, OpenCode, Hermes, OpenClaw, Amp, or a built-in loop for an API key or a local model.</p><span class="say"><a href="#harnesses">See the harnesses →</a></span></div>
       <div class="card"><div class="ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M11 5 6 9H2v6h4l5 4zM15.5 8.5a5 5 0 0 1 0 7"/></svg></div><h3>Mute it, keep the mic</h3><p>The speaker button next to the mic mutes the voice and shows replies as text, while the mic keeps listening. Hover over it to set the volume.</p><span class="say">Speaker button · volume slider</span></div>
       <div class="card"><div class="ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="6" y="2" width="12" height="20" rx="3"/><path d="M11 18h2"/></svg></div><h3>Also on your phone</h3><p>Message it on Telegram, voice notes included, or by iMessage from your iPhone. Reminders go there too when JARVIS is asleep.</p><span class="say">Telegram · iMessage</span></div>
+    </div>
+  </div>
+</section>
+
+<section id="harnesses">
+  <div class="wrap">
+    <div class="lab">Harnesses</div>
+    <h2>A voice and a screen for the agents you already use</h2>
+    <p class="lead">A harness is the agent program that does the thinking. JARVIS gives it a voice, a screen, your phone, approvals and your connectors, and runs several at once. Put FRIDAY on Codex for code and VISION on Gemini CLI for research, and say what you need.</p>
+    <div class="shots" style="margin-bottom:14px">
+      <figure><img src="screenshots/harnesses.png" alt="The dock's Harnesses stack: each harness with its status" loading="lazy"><figcaption><b>In the dock.</b> Which harnesses are ready, signed out or running.</figcaption></figure>
+      <figure><img src="screenshots/harness-settings.png" alt="Settings › Harnesses: each harness with a Test button, and the agents, routes and connectors" loading="lazy"><figcaption><b>Settings › Harnesses.</b> Test any harness; see agents, routes and connectors.</figcaption></figure>
+    </div>
+    <div class="tablewrap">
+      <table>
+        <tr><th>Harness</th><th>How JARVIS connects</th><th>Uses</th></tr>
+        <tr><td>Claude Code</td><td>Streamed JSON, or the Agent Client Protocol (ACP)</td><td>Your Claude plan or an API key</td></tr>
+        <tr><td>Codex CLI</td><td>Its app-server</td><td>Your ChatGPT plan or an API key</td></tr>
+        <tr><td>Gemini CLI</td><td>ACP</td><td>Google sign-in or an API key</td></tr>
+        <tr><td>OpenCode</td><td>ACP</td><td>Any provider's key, or its free models</td></tr>
+        <tr><td>Hermes Agent</td><td>A running gateway, or ACP</td><td>Hermes's own setup</td></tr>
+        <tr><td>OpenClaw</td><td>A running gateway</td><td>OpenClaw's own setup</td></tr>
+        <tr><td>Amp</td><td>Streamed JSON</td><td>Your Amp account</td></tr>
+        <tr><td>Built-in loop</td><td>JARVIS's own small loop</td><td>An API key, or a local model</td></tr>
+        <tr><td>Your own</td><td>Any ACP agent by its start command, or a plugin</td><td>Its own</td></tr>
+      </table>
+    </div>
+    <div class="grid cols2" style="margin-top:14px">
+      <div class="card"><h3>Agents and routes</h3><p>Send work by name (“Friday, fix the build”) or by kind: coding to one agent, research to another, with fallbacks if one can't start.</p><span class="say">coding → FRIDAY on Codex</span></div>
+      <div class="card"><h3>One set of connectors</h3><p>Add an MCP server once and every harness gets it, in its own format. Plans stay in their own apps: a Claude, ChatGPT or Google plan is only used through that company's CLI.</p><span class="say">Gmail · Notion · your files</span></div>
+      <div class="card"><h3>You approve the actions</h3><p>When a harness asks before acting, a card appears and JARVIS asks out loud. Only a clear yes or no from you counts; no answer means no.</p><span class="say">“Friday wants to run npm test.”</span></div>
+      <div class="card"><h3>Both ways</h3><p>JARVIS's own MCP server lets any agent hand a task to another, ask you a yes/no question out loud, or save a fact to your memory.</p><span class="say">delegate · ask_person · remember</span></div>
+    </div>
+    <div class="two" style="margin-top:28px">
+      <pre><span class="c"># see what's installed, signed in or running</span>
+jarvis harness list
+jarvis profile create codex --harness codex --access cli
+jarvis agent friday --profile codex
+jarvis route coding friday --fallback jarvis
+jarvis --agent friday "fix the failing test"</pre>
+      <ul class="ticks">
+        <li>Then pick it for an assistant: Agents › Brain &amp; voice › Thinks with › Harness agent.</li>
+        <li>Make your own with profiles, hooks that can block a step, and plugins: <code>jarvis harness new</code>, <code>add</code> and <code>test</code>.</li>
+        <li>The full guide: <a href="https://github.com/ashwinsingh2007/J.A.R.V.I.S/blob/main/docs/reactor.md">docs/reactor.md</a>, with Hermes and OpenClaw setup in <a href="https://github.com/ashwinsingh2007/J.A.R.V.I.S/tree/main/integrations">integrations/</a>.</li>
+      </ul>
     </div>
   </div>
 </section>
@@ -344,7 +391,7 @@ jarvis --on "Home Mac" "pull the repo"</pre>
           <tr><td>Wake word</td><td>Stays on your Mac</td></tr>
           <tr><td>Speech recognition</td><td>On your Mac (Apple). Optional ElevenLabs, streamed only while awake</td></tr>
           <tr><td>Voice</td><td>On your Mac (Kokoro). Optional ElevenLabs or Edge</td></tr>
-          <tr><td>Your requests</td><td>Your chosen brain: Claude, Gemini, or local with Ollama</td></tr>
+          <tr><td>Your requests</td><td>The harness you chose: Claude Code, Codex, Gemini CLI, OpenCode, Hermes, OpenClaw, or a local model</td></tr>
           <tr><td>Memory, reminders</td><td><code>~/.jarvis</code> on your Mac, mode 600</td></tr>
           <tr><td>API keys, tokens</td><td>Encrypted with the macOS Keychain</td></tr>
           <tr><td>Network</td><td>Nothing listens on a fixed port. The radio proxy is local only</td></tr>
@@ -370,7 +417,7 @@ open JARVIS.app</pre>
       <ul class="ticks">
         <li>Setup asks for your name and lets you pick the brain, how it listens, the voice and the theme.</li>
         <li>macOS asks for microphone and speech recognition access on first launch.</li>
-        <li>For the full agent, install <a href="https://docs.claude.com/en/docs/claude-code">Claude Code</a>. For a free local setup, install <a href="https://ollama.com">Ollama</a>.</li>
+        <li>Install at least one harness: <a href="https://docs.claude.com/en/docs/claude-code">Claude Code</a> gets every feature; Codex, Gemini CLI, OpenCode, Hermes and <a href="https://ollama.com">Ollama</a> (free and local) work too.</li>
         <li>Python 3.10+ is needed for the Kokoro voice; without it, the macOS voices still work.</li>
       </ul>
     </div>
@@ -395,8 +442,9 @@ open JARVIS.app</pre>
     <div class="lab">Questions</div>
     <h2>FAQ</h2>
     <div class="faq">
-      <details><summary>Is it free?</summary><p>Yes. JARVIS is free and open source under the MIT licence. With the Claude Code brain it uses your existing Claude subscription; with the Anthropic API you pay Anthropic for what you use; Gemini has a free tier; with Ollama it costs nothing.</p></details>
-      <details><summary>Does it work offline?</summary><p>Partly. The wake word, speech recognition and the Kokoro voice run on your Mac. The brain needs Claude unless you use a local model through Ollama.</p></details>
+      <details><summary>Is it free?</summary><p>Yes. JARVIS is free and open source under the MIT licence. It runs on what you already have: your Claude, ChatGPT or Google plan through their own CLIs, an API key you pay for as you go, OpenCode's free models, or a local model through Ollama, which costs nothing.</p></details>
+      <details><summary>Which AI does it use?</summary><p>The one you choose, per assistant: Claude Code, Codex, Gemini CLI, OpenCode, Hermes, OpenClaw, Amp, or its own small loop with an API key or a local model. Claude Code gets every feature. Several can run at once, each on its own job.</p></details>
+      <details><summary>Does it work offline?</summary><p>Partly. The wake word, speech recognition and the Kokoro voice run on your Mac. The thinking needs one of the harnesses online, unless you use a local model through Ollama.</p></details>
       <details><summary>Does it always listen to me?</summary><p>It listens for the wake word on the device. After “wake up” it treats what you say as commands until you say “sleep”. “Standby” turns the microphone off, and Disable in the top bar releases it completely.</p></details>
       <details><summary>Can it send emails or messages on its own?</summary><p>Only after you confirm. It reads the message back and waits for a yes before it sends, posts, deletes or pays for anything.</p></details>
       <details><summary>Does it run on Windows or Linux?</summary><p>Not yet. It relies on macOS for speech recognition, Accessibility and the Keychain.</p></details>
@@ -418,6 +466,7 @@ open JARVIS.app</pre>
   <a href="#" data-s="top"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11 12 4l9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg><b>Home</b></a>
   <a href="#features" data-s="features"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 3l2.5 5.5L20 9.5l-4 4 1 5.5-5-2.8L7 19l1-5.5-4-4 5.5-1z"/></svg><b>Features</b></a>
   <a href="#hud" data-s="hud"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18"/></svg><b>The HUD</b></a>
+  <a href="#harnesses" data-s="harnesses"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 2 8l10 5 10-5z"/><path d="m2 13 10 5 10-5"/><path d="m2 18 10 5 10-5" opacity=".5"/></svg><b>Harnesses</b></a>
   <a href="#themes" data-s="themes"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg><b>Themes</b></a>
   <a href="#agents" data-s="agents"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M18 14.5a6.5 6.5 0 0 1 3.5 5.5"/></svg><b>Agents</b></a>
   <a href="#demo" data-s="demo"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M10 8.5v7l6-3.5z"/></svg><b>Demo</b></a>
