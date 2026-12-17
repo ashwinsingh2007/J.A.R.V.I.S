@@ -39,6 +39,21 @@ const BY_TEXT = new Set(['telegram', 'imessage']);
  * A short, whole answer to a waiting question: true (yes), false (no), or null when it's anything else.
  * "Yes", "no, don't", "go ahead please" count; "okay, what's the weather?" is a new request, not a yes.
  */
+/**
+ * With two questions waiting, an answer that says which: "yes to the session", "no, terminal",
+ * "yes to Friday". Returns { yes, to: 'terminal' | 'harness' } or null.
+ */
+function targetedAnswer(command, session, agent) {
+  const said = String(command || '').toLowerCase().replace(/[.!?,]+/g, ' ').replace(/\s+/g, ' ').trim();
+  const m = /^(yes|yeah|yep|allow|no|nope|deny|don't)\b(?: to)?(?: the)? (.+)$/.exec(said);
+  if (!m) return null;
+  const yes = /^(yes|yeah|yep|allow)$/.test(m[1]);
+  const what = m[2].replace(/ (one|session|please)$/g, '').trim();
+  if (/^(session|terminal|claude|claude code)$/.test(what) || (session && what === String(session).toLowerCase())) return { yes, to: 'terminal' };
+  if (agent && what === String(agent).toLowerCase()) return { yes, to: 'harness' };
+  return null;
+}
+
 function approvalAnswer(command) {
   const said = String(command || '').toLowerCase().replace(/[.!?,]+/g, ' ').replace(/\b(please|sir|ma'?am|thank you|thanks|jarvis)\b/g, ' ').replace(/\s+/g, ' ').trim();
   if (/^(yes|yeah|yep|allow|allow it|approve|approved|go ahead|do it|yes do it|yes go ahead|yes allow it)$/.test(said)) return true;
@@ -582,6 +597,9 @@ class Orchestrator extends EventEmitter {
     if (!ev.cwd || this.brainSessionIds().has(ev.sessionId)) return;
     const name = this.target(ev.cwd);
     const spoken = `The ${name} session`;
+    // Anything else from that session means its permission prompt was answered at the keyboard (or is gone).
+    const isPrompt = ev.name === 'Notification' && (ev.notificationType === 'permission_prompt' || String(ev.message || '').toLowerCase().includes('permission'));
+    if (!isPrompt && this.pendingApproval && this.pendingApproval.target === name) this.pendingApproval = null;
     if (ev.name === 'Notification') {
       if (ev.notificationType !== 'permission_prompt' && !ev.message.toLowerCase().includes('permission')) return;
       const msg = clean(ev.message).replace('Claude needs your permission to ', 'wants to ');
@@ -589,8 +607,6 @@ class Orchestrator extends EventEmitter {
       this.hud.send('notice', { text: `${name}: ${ev.message}` });
       this.speakNow(`${spoken} ${msg}. Shall I allow it, ${this.cfg.honorific}?`);
     } else if (ev.name === 'Stop') {
-      // The session finished, so its permission prompt was answered at the keyboard (or is gone).
-      if (this.pendingApproval && this.pendingApproval.target === name) this.pendingApproval = null;
       if (!this.isWatched(ev.cwd)) return;
       const last = this.announcedAt.get(ev.cwd);
       if (last && Date.now() - last < 20000) return;
@@ -667,7 +683,22 @@ class Orchestrator extends EventEmitter {
     // Only from the person here: by voice or the HUD's input bar, never by text message, another computer or
     // a script. When a Claude Code session in a terminal is also waiting, the newer question gets the answer.
     const ask = this.pendingHarnessApproval;
-    if (ask && this.harnessIsAsked() && (source.kind === 'voice' || source.kind === 'typed')) {
+    // Both a Claude Code terminal prompt and a harness question are waiting: never guess which one a yes is for.
+    if (this.bothWaiting() && (source.kind === 'voice' || source.kind === 'typed')) {
+      const t = targetedAnswer(command, this.pendingApproval.target, ask.agent);
+      if (t) {
+        if (source.out) source.out({ t: 'done', text: t.yes ? 'Allowed.' : 'Refused.' });
+        if (t.to === 'terminal') { this.answerApproval(t.yes); return; }
+        this.answerHarnessApproval(t.yes, ask.id, ask.job); return;
+      }
+      if (approvalAnswer(command) !== null) {
+        const who = ask.agent ? ask.agent.charAt(0).toUpperCase() + ask.agent.slice(1) : 'the agent';
+        this.speakNow(`Two things are waiting, ${this.cfg.honorific}: the ${this.pendingApproval.target} session wants to ${this.pendingApproval.message.replace(/^wants to /, '')}, and ${who} wants to ${String(ask.title).toLowerCase()}. Say yes or no to the session, or to ${who}.`);
+        this.finishedTurn();
+        return;
+      }
+    }
+    if (ask && this.harnessIsAsked() && !this.bothWaiting() && (source.kind === 'voice' || source.kind === 'typed')) {
       const answer = approvalAnswer(command);
       const yes = answer === true, no = answer === false;
       if (yes || no) { this.answerHarnessApproval(yes, ask.id, ask.job); if (source.out) source.out({ t: 'done', text: yes ? 'Allowed.' : 'Refused.' }); return; }
@@ -907,6 +938,12 @@ class Orchestrator extends EventEmitter {
    * True when a harness question is the one waiting for a yes or no: there's one, and no Claude Code terminal
    * prompt was asked after it (a terminal prompt counts for two minutes, as before).
    */
+  /** A live Claude Code terminal prompt and a harness question are both waiting. */
+  bothWaiting() {
+    const p = this.pendingApproval;
+    return !!(this.pendingHarnessApproval && p && Date.now() - p.at < 120000);
+  }
+
   harnessIsAsked() {
     const ask = this.pendingHarnessApproval, p = this.pendingApproval;
     if (!ask) return false;
@@ -983,7 +1020,7 @@ class Orchestrator extends EventEmitter {
     if (to) return () => { this.requestSwitch(to); done(); };
     const p = this.pendingApproval;
     // A harness approval asked more recently takes the answer, and only a strict yes/no (handled earlier).
-    if (p && Date.now() - p.at < 120000 && !this.harnessIsAsked()) {
+    if (p && Date.now() - p.at < 120000 && !this.harnessIsAsked() && !this.bothWaiting()) {
       if (['yes', 'yeah', 'yep', 'allow', 'approve', 'go ahead', 'do it', 'okay', 'ok', 'sure', 'proceed'].some((w) => startsWord(t, w))) return () => this.answerApproval(true);
       if (['no', 'nope', 'deny', "don't", 'do not', 'cancel', 'stop', 'reject'].some((w) => startsWord(t, w))) return () => this.answerApproval(false);
     }
@@ -1050,4 +1087,4 @@ class Orchestrator extends EventEmitter {
   }
 }
 
-module.exports = { Orchestrator, radioQuery, approvalAnswer };
+module.exports = { Orchestrator, radioQuery, approvalAnswer, targetedAnswer };

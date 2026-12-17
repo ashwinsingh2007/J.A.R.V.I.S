@@ -54,13 +54,22 @@ function start(cmd, args = [], { env, cwd } = {}) {
     child,
     stderrTail: () => tail.trim(),
     exited: new Promise((resolve) => child.on('exit', (code, signal) => resolve({ code, signal }))),
-    // The whole process group, even when the harness itself has already exited: what it started may not have.
+    // The harness and everything it started (its process group). Only while it runs: once it has exited, the
+    // group was already cleaned up at exit (below), and its pid may since belong to someone else.
     kill() {
+      if (child.exitCode !== null || child.signalCode) return;
       if (process.platform === 'win32') { try { child.kill(); } catch {} return; }
       try { process.kill(-child.pid, 'SIGTERM'); } catch {}
-      setTimeout(() => { try { process.kill(-child.pid, 'SIGKILL'); } catch {} }, 2000).unref();
+      setTimeout(() => { if (child.exitCode === null && !child.signalCode) { try { process.kill(-child.pid, 'SIGKILL'); } catch {} } }, 2000).unref();
     },
   };
+  // When the harness exits (a crash included), whatever it started goes with it, at once: the group id can't
+  // have been reused yet while those processes are alive.
+  if (process.platform !== 'win32') child.on('exit', () => {
+    try { process.kill(-child.pid, 'SIGTERM'); } catch { return; }   // no group left: nothing to clean up
+    // Still there 2 s later (so the group, and its id, still exist): force it.
+    setTimeout(() => { try { process.kill(-child.pid, 'SIGKILL'); } catch {} }, 2000).unref();
+  });
   child.on('error', (e) => { tail = (tail + `\n${e.message}`).slice(-4096); });
   return handle;
 }

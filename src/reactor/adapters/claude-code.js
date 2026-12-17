@@ -149,7 +149,9 @@ class StreamJsonSession extends BaseSession {
     if (!p) return;
     try { p.child.stdin.write(JSON.stringify({ type: 'control_request', request_id: `int-${Date.now()}`, request: { subtype: 'interrupt' } }) + '\n'); } catch {}
     // If the interrupt is ignored, end the process; the next turn starts it again on the same session.
-    setTimeout(() => { if (this.proc === p && this.out && !this.out.closed) p.kill(); }, 5000).unref();
+    // Checks the cancelled turn's own stream, so a next turn that started meanwhile is left alone.
+    const out = this.out;
+    setTimeout(() => { if (this.proc === p && out && !out.closed) p.kill(); }, 5000).unref();
   }
 
   async onClose() { this.proc?.kill(); this.dir?.cleanup(); }

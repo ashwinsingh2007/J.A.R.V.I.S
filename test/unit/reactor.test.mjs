@@ -479,3 +479,30 @@ describe('fixes from the second review', () => {
     assert.equal(asked(null, { at: now }), false);
   });
 });
+
+describe('fixes from the third review', () => {
+  const orch = () => require(path.resolve(import.meta.dirname, '../../src/main/orchestrator.js'));
+
+  test('with two questions waiting, only an answer that names one counts', () => {
+    const { targetedAnswer } = orch();
+    assert.deepEqual(targetedAnswer('yes to the session', 'web-app', 'friday'), { yes: true, to: 'terminal' });
+    assert.deepEqual(targetedAnswer('No, terminal.', 'web-app', 'friday'), { yes: false, to: 'terminal' });
+    assert.deepEqual(targetedAnswer('yes to web-app', 'web-app', 'friday'), { yes: true, to: 'terminal' });
+    assert.deepEqual(targetedAnswer('Yes to Friday', 'web-app', 'friday'), { yes: true, to: 'harness' });
+    assert.equal(targetedAnswer('yes', 'web-app', 'friday'), null);
+    assert.equal(targetedAnswer('yes to the weather', 'web-app', 'friday'), null);
+  });
+
+  test('both count as waiting only while the terminal prompt is fresh', () => {
+    const { Orchestrator } = orch();
+    const both = (h, p) => Orchestrator.prototype.bothWaiting.call({ get pendingHarnessApproval() { return h; }, pendingApproval: p });
+    assert.equal(both({ at: 1 }, { at: Date.now() }), true);
+    assert.equal(both({ at: 1 }, { at: Date.now() - 200000 }), false);
+    assert.equal(both(null, { at: Date.now() }), false);
+  });
+
+  test('"Try it" refuses a harness that acts without asking', async () => {
+    const r = new Reactor({ config: { profiles: { p: { harness: 'openclaw', access: 'attach' } }, agents: { a: { profile: 'p' } } }, cwd: '/tmp' });
+    try { await assert.rejects(r.oneShot('a', 'hi'), /can't be tried safely/); } finally { await r.close(); }
+  });
+});

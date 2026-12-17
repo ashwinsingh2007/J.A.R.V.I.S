@@ -135,9 +135,20 @@ class Reactor extends EventEmitter {
    * shared session or conversation.
    */
   async oneShot(agentName, text) {
-    // Claude Code can run with no tools at all; other harnesses refuse whatever they ask about below.
+    // A test run must not act. Claude Code runs with no tools and no connectors; harnesses that ask first get
+    // every request refused below; harnesses that act without asking (Hermes, OpenClaw, Amp) aren't tried.
     const a = this.cfg.agents[agentName], p = a && this.cfg.profiles[a.profile];
-    const s = await this.startSession(agentName, undefined, p && p.harness === 'claude-code' ? { mode: 'hybrid', tools: [] } : {});
+    const r = config.resolveAgent(this.cfg, agentName);
+    const adapter = p && this.registry.get(p.harness, this.cfg);
+    if (!r || !adapter) throw new Error(`no agent "${agentName}"`);
+    let overrides = {};
+    if (p.harness === 'claude-code') {
+      const { allowedTools, permissionMode, ...settings } = this.sessionOptions(r).settings;
+      overrides = { mode: 'hybrid', tools: [], connectors: [], settings };
+    } else if (!adapter.capabilities().approvals) {
+      throw new Error(`${adapter.label} acts without asking first, so it can't be tried safely here. Try it in a real conversation instead.`);
+    }
+    const s = await this.startSession(agentName, undefined, overrides);
     try {
       let reply = '', err = '';
       for await (const e of s.send(text)) {
