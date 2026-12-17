@@ -60,9 +60,13 @@ Reactor's persona. Claude Code supports hybrid today.
 - **Agents › Brain & voice › Thinks with › Harness agent** puts an assistant on a Reactor agent.
 - **Settings › Harnesses** shows every harness (installed, signed in, running), the agents, routes and
   connectors, and a **Test** button that runs the conformance checks.
-- When a harness asks before an action, a card appears above Running now and JARVIS asks out loud. "Yes" or
-  "no" (spoken, typed or clicked) answers it. **Nothing is approved without an answer**: a timeout or a cancel
-  is a no.
+- When a harness asks before an action, a card appears above Running now and JARVIS asks out loud. A short
+  "yes" or "no", spoken or typed in the HUD, or a click, answers it. "Okay, what's the weather?" is a new
+  request, not a yes, and answers from Telegram, iMessage, another computer or a script never count.
+  Questions from several jobs wait in line. **Nothing is approved without an answer**: a timeout or a cancel
+  is a no, and a profile's `beforeTool` hook runs before the person is asked.
+- The persona (JARVIS's way of talking and its rules) reaches every harness: as a system prompt where the
+  harness takes one, otherwise ahead of the first message of the session.
 
 ## From the terminal
 
@@ -126,4 +130,10 @@ Every adapter speaks the same events (`src/reactor/core/events.js`): `session.st
 | Amp | its CLI help | written, not yet run against a signed-in Amp |
 
 Every adapter also passes the conformance checks against a fake (`src/reactor/testing/fakes/`), in
-`test/unit/reactor.test.mjs`.
+`test/unit/reactor.test.mjs`. `npm run test:reactor-app` drives the app itself with an assistant on a
+harness agent (throwaway state, fake microphone, muted).
+
+## Hermes and OpenClaw
+
+`integrations/hermes` and `integrations/openclaw` explain both directions (JARVIS using them, and them using
+JARVIS through its MCP server), and include a `jarvis` skill for Hermes.
