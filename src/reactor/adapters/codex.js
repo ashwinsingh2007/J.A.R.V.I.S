@@ -20,6 +20,7 @@ class CodexSession extends BaseSession {
     this.proc = proc.start(bin, this.adapter.args, { cwd: this.options.cwd, env: proc.childEnv(this.options.env || {}) });
     this.peer = new JsonRpcPeer(this.proc.child.stdout, this.proc.child.stdin, { field: false, label: 'Codex', timeoutMs: 120000 });
     this.peer.on('notification', (m, p) => this.onNote(m, p));
+    this.peer.on('close', () => { this.closed = true; });
     const approval = (kind) => async (p) => this.approve(kind, p);
     this.peer.onRequest('item/commandExecution/requestApproval', approval('command'));
     this.peer.onRequest('item/fileChange/requestApproval', approval('files'));

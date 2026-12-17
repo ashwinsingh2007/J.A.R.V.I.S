@@ -21,7 +21,8 @@ const path = require('path');
 const STATE = process.env.JARVIS_STATE_DIR || path.join(os.homedir(), '.jarvis');
 const SOCK = path.join(STATE, 'jarvis.sock');
 const PROTOCOL = '2025-06-18';
-const FROM = process.env.JARVIS_AGENT || process.env.REACTOR_FROM || '';
+// Set by Reactor on every session it starts, and inherited by the harness's MCP servers: who is asking.
+const FROM = process.env.REACTOR_AGENT || '';
 
 const TOOLS = [
   { name: 'delegate', description: 'Hand a task to another of the user\'s agents and wait for its result. Name the agent (such as friday or vision), or the kind of work (coding, research, email, writing) and the right agent is chosen. Give one complete, self-contained instruction.',
@@ -33,17 +34,21 @@ const TOOLS = [
   { name: 'remember', description: 'Save a lasting fact about the user to JARVIS\'s shared memory, which every agent reads.', inputSchema: { type: 'object', properties: { fact: { type: 'string' } }, required: ['fact'] } },
 ];
 
-/** One request to the running JARVIS; resolves its answer, or null when JARVIS isn't running. */
+/**
+ * One request to the running JARVIS. Resolves its answer, or null only when JARVIS wasn't reachable at all.
+ * Once the request was sent, a dropped connection is an error, never null, so a task is never run twice.
+ */
 function jarvis(req, timeoutMs) {
   return new Promise((resolve) => {
     const c = net.createConnection(SOCK);
-    let buf = '', done = false;
+    let buf = '', done = false, sent = false;
     const finish = (v) => { if (!done) { done = true; clearTimeout(t); c.destroy(); resolve(v); } };
+    const lost = () => finish(sent ? { ok: false, text: 'JARVIS stopped before it answered; the task may still have run there.' } : null);
     const t = setTimeout(() => finish({ ok: false, text: 'JARVIS took too long to answer.' }), timeoutMs);
-    c.on('connect', () => c.write(JSON.stringify(req) + '\n'));
+    c.on('connect', () => { sent = true; c.write(JSON.stringify(req) + '\n'); });
     c.on('data', (d) => { buf += d; const i = buf.indexOf('\n'); if (i >= 0) { try { finish(JSON.parse(buf.slice(0, i))); } catch { finish({ ok: false, text: 'JARVIS sent an answer I could not read.' }); } } });
-    c.on('error', () => finish(null));
-    c.on('end', () => finish(buf.trim() ? (() => { try { return JSON.parse(buf); } catch { return null; } })() : null));
+    c.on('error', lost);
+    c.on('end', () => { if (buf.trim()) { try { return finish(JSON.parse(buf)); } catch {} } lost(); });
   });
 }
 
@@ -61,7 +66,8 @@ async function call(name, args = {}) {
   switch (name) {
     case 'delegate': {
       if (!args.task) return fail('delegate needs a task');
-      const q = { op: 'rx-run', text: String(args.task), agent: args.agent, work: args.work, title: String(args.task).slice(0, 60) };
+      const q = { op: 'rx-run', text: String(args.task), agent: args.agent, work: args.work, title: String(args.task).slice(0, 60), from: FROM };
+      if (FROM && args.agent && args.agent === FROM) return fail(`that would hand the task to ${FROM} itself; do it yourself, or name another agent`);
       const r = (await jarvis(q, 31 * 60000)) || (await runLocally(args));
       return r.ok ? ok(`${r.agent ? `${r.agent} (${r.harness}): ` : ''}${r.text}`) : fail(r.text || 'the other agent did not finish');
     }

@@ -33,15 +33,19 @@ async function handle(m) {
   const fail = (code, message) => send({ id: m.id, error: { code, message } });
   switch (m.method) {
     case 'initialize':
-      return reply({ protocolVersion: 1, agentInfo: { name: 'fake-acp', version: '1.0.0' }, authMethods: [{ id: 'fake-login', name: 'fake login' }], agentCapabilities: { loadSession: false, mcpCapabilities: { http: !!process.env.FAKE_ACP_HTTP, sse: false }, promptCapabilities: {} } });
+      return reply({ protocolVersion: 1, agentInfo: { name: 'fake-acp', version: '1.0.0' }, authMethods: [{ id: 'fake-login', name: 'fake login' }], agentCapabilities: { loadSession: false, mcpCapabilities: { http: !!process.env.FAKE_ACP_HTTP, sse: false }, promptCapabilities: {}, sessionCapabilities: process.env.FAKE_ACP_NO_SYSTEM ? {} : { systemPrompt: {} } } });
     case 'session/new':
       if (process.env.FAKE_ACP_AUTH) return fail(-32000, 'Authentication required');
-      session = { id: `fake-${Date.now()}`, mcp: m.params.mcpServers || [], systemPrompt: m.params.systemPrompt || '', cwd: m.params.cwd };
+      if (m.params.systemPrompt && process.env.FAKE_ACP_NO_SYSTEM) return fail(-32602, 'systemPrompt is not supported');
+      session = { id: `fake-${Date.now()}`, mcp: m.params.mcpServers || [], systemPrompt: m.params.systemPrompt ? m.params.systemPrompt.content.map((b) => b.text).join('') : '', cwd: m.params.cwd };
       return reply({ sessionId: session.id });
     case 'session/cancel': cancelled = true; return;
     case 'session/prompt': {
       cancelled = false;
-      const text = (m.params.prompt || []).map((b) => b.text || '').join('');
+      let text = (m.params.prompt || []).map((b) => b.text || '').join('');
+      // A persona sent ahead of the first message (agents without system prompts): kept, and the rest is the ask.
+      const cut = text.lastIndexOf('\n\n---\n\n');
+      if (cut >= 0) { session.systemPrompt = text.slice(0, cut); text = text.slice(cut + 7); }
       if (/crash/.test(text)) { chunk('about to'); setTimeout(() => process.exit(3), 30); return; }
       if (/^ping/.test(text)) { chunk('po'); await sleep(10); chunk('ng'); return reply({ stopReason: 'end_turn', usage: { inputTokens: 3, outputTokens: 2 } }); }
       if (/^mcp/.test(text)) { chunk(`mcp:${session.mcp.map((s) => s.name).join(',')};system:${session.systemPrompt}`); return reply({ stopReason: 'end_turn' }); }

@@ -36,7 +36,7 @@ class GatewayClient {
       };
       ws.addEventListener('open', () => setTimeout(sendConnect, 300));   // after a challenge, or anyway
       ws.addEventListener('error', () => { clearTimeout(timer); fail(`OpenClaw isn't answering at ${this.url}. Start it with "openclaw gateway".`); });
-      ws.addEventListener('close', () => { for (const p of this.pending.values()) p.reject(new Error('OpenClaw closed the connection')); this.pending.clear(); for (const fn of this.listeners) fn({ event: '__closed' }); });
+      ws.addEventListener('close', () => { this.closed = true; for (const p of this.pending.values()) p.reject(new Error('OpenClaw closed the connection')); this.pending.clear(); for (const fn of this.listeners) fn({ event: '__closed' }); });
       ws.addEventListener('message', (m) => {
         let f; try { f = JSON.parse(typeof m.data === 'string' ? m.data : Buffer.from(m.data).toString()); } catch { return; }
         if (f.type === 'event' && f.event === 'connect.challenge') return sendConnect();
@@ -49,9 +49,15 @@ class GatewayClient {
     });
   }
 
-  request(method, params) {
+  /** A request with a deadline: a gateway that went away fails the request instead of hanging it. */
+  request(method, params, timeoutMs = this.timeoutMs) {
+    if (this.closed || !this.ws || this.ws.readyState > 1) return Promise.reject(new Error('OpenClaw closed the connection'));
     const id = crypto.randomUUID();
-    return new Promise((resolve, reject) => { this.pending.set(id, { resolve, reject }); this.ws.send(JSON.stringify({ type: 'req', id, method, params })); });
+    return new Promise((resolve, reject) => {
+      const timer = setTimeout(() => { this.pending.delete(id); reject(new Error(`OpenClaw didn't answer ${method} within ${timeoutMs / 1000} s`)); }, timeoutMs);
+      this.pending.set(id, { resolve: (v) => { clearTimeout(timer); resolve(v); }, reject: (e) => { clearTimeout(timer); reject(e); } });
+      this.ws.send(JSON.stringify({ type: 'req', id, method, params }));
+    });
   }
   on(fn) { this.listeners.add(fn); return () => this.listeners.delete(fn); }
   close() { try { this.ws.close(); } catch {} }
@@ -61,6 +67,7 @@ class OpenClawSession extends BaseSession {
   constructor(options, client) {
     super('openclaw', options);
     this.client = client;
+    client.on((f) => { if (f.event === '__closed') this.closed = true; });
     this.sessionKey = (options.settings && options.settings.sessionKey) || `jarvis:${crypto.randomUUID()}`;
   }
 

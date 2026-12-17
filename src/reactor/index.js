@@ -75,7 +75,8 @@ class Reactor extends EventEmitter {
       mode: p.mode || (p.harness === 'builtin' ? 'reactor' : 'native'),
       tools: p.tools,
       access: p.access,
-      env: p.env || {},
+      // REACTOR_AGENT reaches the harness's MCP servers too, so JARVIS's own server knows who is asking.
+      env: { ...(p.env || {}), REACTOR_AGENT: r.name },
       settings: { ...(r.harness || {}), ...(p.settings || {}), ...(p.keyRef && this.opts.secret ? { apiKey: this.opts.secret(p.keyRef) } : {}) },
       approvalTimeoutMs: this.opts.approvalTimeoutMs,
       extraTools: this.opts.extraTools ? this.opts.extraTools(r.name) : [],
@@ -83,29 +84,68 @@ class Reactor extends EventEmitter {
     };
   }
 
-  /** The session for an agent on a profile, started once and reused. A failed start is not cached. */
-  session(agentName, profileName) {
+  /** Starts a session for an agent on a profile (not cached). */
+  startSession(agentName, profileName) {
     const r = config.resolveAgent(this.cfg, agentName, profileName);
     if (!r) return Promise.reject(new Error(`no agent "${agentName}"${profileName ? ` with profile "${profileName}"` : ''}`));
-    const key = `${agentName}|${r.profileName}`;
-    if (!this.sessions.has(key)) {
-      const adapter = this.registry.get(r.profile.harness, this.cfg);
-      if (!adapter) return Promise.reject(new Error(this.registry.errors.get(r.profile.harness) || `unknown harness "${r.profile.harness}"`));
-      const p = adapter.start(this.sessionOptions(r)).then((s) => Object.assign(s, { resolved: r, adapter }));
-      this.sessions.set(key, p);
-      p.catch(() => this.sessions.delete(key));
-    }
-    return this.sessions.get(key);
+    const adapter = this.registry.get(r.profile.harness, this.cfg);
+    if (!adapter) return Promise.reject(new Error(this.registry.errors.get(r.profile.harness) || `unknown harness "${r.profile.harness}"`));
+    return adapter.start(this.sessionOptions(r)).then((s) => Object.assign(s, { resolved: r, adapter }));
   }
 
-  dropSessions() {
-    for (const p of this.sessions.values()) p.then((s) => s.close(), () => {});
-    this.sessions.clear();
+  /**
+   * The session for an agent on a profile, started once and reused. A failed start isn't kept, and neither
+   * is a session whose harness has since stopped: the next job starts a fresh one.
+   */
+  async session(agentName, profileName) {
+    const r = config.resolveAgent(this.cfg, agentName, profileName);
+    if (!r) throw new Error(`no agent "${agentName}"${profileName ? ` with profile "${profileName}"` : ''}`);
+    const key = `${agentName}|${r.profileName}`;
+    const cached = this.sessions.get(key);
+    if (cached) {
+      const s = await cached.catch(() => null);
+      if (s && !s.closed) return s;
+      if (this.sessions.get(key) === cached) this.sessions.delete(key);
+    }
+    const p = this.startSession(agentName, profileName);
+    this.sessions.set(key, p);
+    p.catch(() => { if (this.sessions.get(key) === p) this.sessions.delete(key); });
+    return p;
+  }
+
+  /** Closes an agent's sessions; one in the middle of a turn closes once the turn ends. */
+  dropAgent(agentName) {
+    for (const [key, p] of [...this.sessions]) {
+      if (!key.startsWith(`${agentName}|`)) continue;
+      this.sessions.delete(key);
+      p.then((s) => { if (s.busy && s.out) s.out.tap((e) => { if (e.type === 'turn.done') s.close(); }); else s.close(); }, () => {});
+    }
+  }
+
+  dropSessions() { for (const a of new Set([...this.sessions.keys()].map((k) => k.split('|')[0]))) this.dropAgent(a); }
+
+  /**
+   * One request on its own short-lived session (the Agents tab's "Try it"): nothing touches the agent's
+   * shared session or conversation.
+   */
+  async oneShot(agentName, text) {
+    const s = await this.startSession(agentName);
+    try {
+      let reply = '', err = '';
+      for await (const e of s.send(text)) {
+        if (e.type === 'text.delta') reply += e.text;
+        if (e.type === 'error' && e.fatal) err = e.message;
+        if (e.type === 'approval.requested') s.answer(e.id, false);   // a test run is never allowed to act
+        if (e.type === 'turn.done' && e.text) reply = e.text;
+      }
+      if (err && !reply) throw new Error(err);
+      return reply;
+    } finally { await s.close(); }
   }
 
   // ---------- jobs ----------
   /**
-   * Routes and queues a request. Returns the job at once; job.done resolves when it ends.
+   * Routes and queues a request. Returns the job at once; job.done resolves when it ends (it always does).
    * @param {{ agent?, work?, text, title? }} req
    */
   run(req) {
@@ -116,9 +156,16 @@ class Reactor extends EventEmitter {
       id, title: req.title || (req.text || '').slice(0, 80), text: r ? r.text : req.text, work: r ? r.work : null,
       agent: r ? r.agent : null, reason: r ? r.reason : '', fallbackAgents: r ? r.fallback : [],
       profile: null, harness: null, status: 'queued', reply: '', events: [], startedAt: 0, endedAt: 0,
+      cancelRequested: false, reserved: [],
       done: new Promise((res) => { resolveDone = res; }),
     };
-    job.finish = (result) => { job.status = result.ok ? 'done' : job.status === 'cancelled' ? 'cancelled' : 'failed'; job.endedAt = Date.now(); this.emit('job', job); resolveDone(result); };
+    job.finish = (result) => {
+      if (job.endedAt) return;
+      job.status = result.ok ? 'done' : job.cancelRequested || result.stopReason === 'cancelled' ? 'cancelled' : 'failed';
+      job.endedAt = Date.now();
+      try { this.emit('job', job); } catch {}
+      resolveDone(result);
+    };
     this.jobs.set(id, job);
     if (!r) { setImmediate(() => job.finish({ ok: false, text: '', stopReason: 'error', error: 'no agent to run this: add one in the Reactor config' })); return job; }
     this.queue.push(job);
@@ -133,12 +180,21 @@ class Reactor extends EventEmitter {
       const job = this.queue[i];
       if (this.busyAgents.has(job.agent)) { i++; continue; }
       this.queue.splice(i, 1);
-      this.running++; this.busyAgents.add(job.agent);
-      this.execute(job).finally(() => { this.running--; this.busyAgents.delete(job.agent); this.pump(); });
+      this.running++;
+      this.reserve(job, job.agent);
+      this.execute(job)
+        .catch((e) => { this.record(job, ev('error', { message: `the job failed inside Reactor: ${e.message}`, fatal: true })); job.finish({ ok: false, text: '', stopReason: 'error', error: e.message }); })
+        .finally(() => { this.running--; for (const a of job.reserved) this.busyAgents.delete(a); job.reserved = []; this.pump(); });
     }
   }
 
-  record(job, e) { job.events.push(e); this.emit('event', job, e); }
+  /** An agent works on one job at a time; a job holds every agent it uses until it ends. */
+  reserve(job, agent) { this.busyAgents.add(agent); if (!job.reserved.includes(agent)) job.reserved.push(agent); }
+
+  record(job, e) {
+    job.events.push(e);
+    try { this.emit('event', job, e); } catch (err) { job.events.push(ev('error', { message: `a listener failed: ${err.message}`, fatal: false })); }
+  }
 
   /** The agent and profile pairs to try, in order: the agent's profile and fallbacks, then fallback agents. */
   candidates(job) {
@@ -153,25 +209,34 @@ class Reactor extends EventEmitter {
   }
 
   async execute(job) {
+    const asked = job.agent;
     job.status = 'starting'; job.startedAt = Date.now(); this.emit('job', job);
     let session = null, used = null;
     for (const c of this.candidates(job)) {
+      if (job.cancelRequested) break;
+      // A fallback agent that is busy with its own job is skipped rather than shared.
+      if (c.agent !== asked && this.busyAgents.has(c.agent) && !job.reserved.includes(c.agent)) continue;
       try { session = await this.session(c.agent, c.profile); used = c; break; }
       catch (e) {
-        this.record(job, ev('error', { message: `${c.agent} couldn't start on ${this.cfg.profiles[c.profile].harness}: ${e.message}`, retryable: true, fatal: false, code: e.code || '' }));
+        const p = this.cfg.profiles[c.profile];
+        this.record(job, ev('error', { message: `${c.agent} couldn't start on ${p ? p.harness : '?'}: ${e.message}`, retryable: true, fatal: false, code: e.code || '' }));
       }
     }
+    if (job.cancelRequested) return job.finish({ ok: false, text: '', stopReason: 'cancelled' });
     if (!session) return job.finish({ ok: false, text: '', stopReason: 'error', error: 'no harness for this job could start' });
-    if (used.agent !== job.agent || used.profile !== this.cfg.agents[job.agent].profile) this.record(job, ev('error', { message: `using ${used.agent} on ${this.cfg.profiles[used.profile].harness} instead`, fatal: false, code: 'fallback' }));
+    this.reserve(job, used.agent);
+    const first = this.cfg.agents[asked];
+    if (used.agent !== asked || (first && used.profile !== first.profile)) this.record(job, ev('error', { message: `using ${used.agent} on ${session.adapter.id} instead`, fatal: false, code: 'fallback' }));
     job.agent = used.agent; job.profile = used.profile; job.harness = session.adapter.id; job.status = 'running'; job.session = session;
     this.emit('job', job);
 
     const hooks = hooksFor(session.resolved.profile, { agent: used.agent, profile: used.profile });
     const pre = await hooks.beforeTurn(job.text);
     if (pre.block) { this.record(job, ev('error', { message: pre.reason, fatal: true })); return job.finish({ ok: false, text: '', stopReason: 'blocked', error: pre.reason }); }
+    if (job.cancelRequested) return job.finish({ ok: false, text: '', stopReason: 'cancelled' });
 
-    if (this.cancelledBeforeStart?.has(job.id)) { job.status = 'cancelled'; return job.finish({ ok: false, text: '', stopReason: 'cancelled' }); }
     const stream = session.send(pre.text);
+    job.sending = true;
     let text = '', stopReason = '', fatal = '';
     for await (const e of stream) {
       this.record(job, e);
@@ -182,13 +247,15 @@ class Reactor extends EventEmitter {
       if (e.type === 'turn.done') { stopReason = e.stopReason; if (e.text) text = e.text; }
     }
     job.reply = text;
-    if (stopReason === 'cancelled') job.status = 'cancelled';
     const ok = !fatal && stopReason !== 'error' && stopReason !== 'cancelled';
     hooks.afterTurn({ ok, text, stopReason });
     job.finish({ ok, text, stopReason, error: fatal || undefined });
   }
 
-  /** A harness asks for approval: profile hooks first (they can refuse), then the person. */
+  /**
+   * A harness asks for approval: profile hooks first (they can refuse), then the person through the
+   * 'approval' event, which only ever fires after the hooks have allowed it.
+   */
   async onApproval(job, session, hooks, e) {
     if (hooks.has('beforeTool')) {
       const v = await hooks.beforeTool({ name: e.tool, title: e.title, input: e.detail });
@@ -206,11 +273,11 @@ class Reactor extends EventEmitter {
   cancel(jobId) {
     const job = this.jobs.get(jobId);
     if (!job || job.endedAt) return false;
+    job.cancelRequested = true;
     const queued = this.queue.indexOf(job);
-    if (queued >= 0) { this.queue.splice(queued, 1); job.status = 'cancelled'; job.finish({ ok: false, text: '', stopReason: 'cancelled' }); return true; }
-    if (job.session) { job.status = 'cancelled'; job.session.cancel(); return true; }
-    (this.cancelledBeforeStart ||= new Set()).add(job.id);
-    return true;
+    if (queued >= 0) { this.queue.splice(queued, 1); job.finish({ ok: false, text: '', stopReason: 'cancelled' }); return true; }
+    if (job.sending && job.session) job.session.cancel();
+    return true;   // a job still starting checks cancelRequested before it sends
   }
 
   list() { return [...this.jobs.values()].map(({ id, title, agent, profile, harness, work, status, reason, startedAt, endedAt }) => ({ id, title, agent, profile, harness, work, status, reason, startedAt, endedAt })); }

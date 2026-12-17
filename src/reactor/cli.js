@@ -56,6 +56,7 @@ class Cli {
   }
 
   save() {
+    if (this.cfg.loadError) { this.err(`✗ ${this.cfg.loadError}`); this.err('Not saved: fix the file first, so nothing in it is lost.'); return 1; }
     const v = config.validate(this.cfg, (id, c) => this.registry.info(id, c));
     if (!v.ok) { for (const e of v.errors) this.err(`✗ ${e.path}: ${e.message}`); this.err('Not saved.'); return 1; }
     config.save(this.cfg, this.file);

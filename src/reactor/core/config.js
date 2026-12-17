@@ -33,7 +33,9 @@ function starter() {
 
 function normalize(raw) {
   const c = raw && typeof raw === 'object' ? raw : {};
+  const { loadError, ...rest } = c;
   return {
+    ...rest,            // keys this version doesn't know are kept, so saving never loses them
     version: 1,
     harnesses: obj(c.harnesses),
     profiles: obj(c.profiles),
@@ -51,6 +53,8 @@ function load(file = DEFAULT_PATH) {
 }
 
 function save(cfg, file = DEFAULT_PATH) {
+  // A config that couldn't be read is never written back: that would replace the person's file with an empty one.
+  if (cfg && cfg.loadError) throw new Error(`not saving: ${cfg.loadError}. Fix the file first.`);
   fs.mkdirSync(path.dirname(file), { recursive: true });
   const clean = normalize(cfg);
   const tmp = `${file}.${process.pid}.tmp`;
@@ -88,6 +92,9 @@ function validate(cfg, harnessInfo) {
     if (p.hooks !== undefined) {
       if (typeof p.hooks !== 'object' || Array.isArray(p.hooks)) err(`${at}.hooks`, 'must be an object of hook name to command');
       else for (const k of Object.keys(p.hooks)) if (!['beforeTurn', 'afterTurn', 'beforeTool', 'onEvent'].includes(k)) err(`${at}.hooks.${k}`, 'unknown hook: use beforeTurn, afterTurn, beforeTool or onEvent');
+      // A guard that can never run is worse than none: it looks like protection.
+      if (p.hooks && p.hooks.beforeTool && info.approvals === false)
+        err(`${at}.hooks.beforeTool`, `${p.harness} runs its tools without asking first, so a beforeTool hook would never be called. Use a harness that asks (ACP harnesses, Codex, the built-in loop), or limit its tools instead.`);
     }
   }
 
@@ -115,6 +122,8 @@ function validate(cfg, harnessInfo) {
   });
 
   if (c.maxParallelJobs < 1 || c.maxParallelJobs > 16) err('maxParallelJobs', 'must be between 1 and 16');
+  if (c.defaultAgent !== undefined && !c.agents[c.defaultAgent]) err('defaultAgent', `no agent named "${c.defaultAgent}"`);
+  if (cfg && cfg.loadError) err('file', cfg.loadError);
   if (!Object.keys(c.agents).length) warn('agents', 'no agents yet: add one that points at a profile');
   return { ok: !errors.length, errors, warnings };
 }

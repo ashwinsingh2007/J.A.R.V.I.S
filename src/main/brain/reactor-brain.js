@@ -1,7 +1,7 @@
 // A JARVIS brain that runs on a Reactor agent, so an assistant can think with Codex, Gemini CLI, OpenCode,
 // Hermes, OpenClaw, Amp or the built-in loop, not only Claude Code. Reactor's events become the brain events
-// the orchestrator already handles: sentences to speak, tool steps, background jobs, done. Approvals a harness
-// asks for are raised as 'approval' for the HUD card and the spoken yes/no.
+// the orchestrator already handles: sentences to speak, tool steps, background jobs, done. Approvals go
+// through Reactor's 'approval' event (after hooks), which main.js turns into the HUD card and spoken question.
 
 const EventEmitter = require('events');
 const { log } = require('../util');
@@ -57,14 +57,11 @@ class ReactorBrain extends EventEmitter {
       case 'job.started': this.emit('task', { id: e.id, description: e.title, status: 'running' }); break;
       case 'job.progress': this.emit('progress', { id: e.id, step: e.text, tools: 0 }); break;
       case 'job.finished': this.emit('task', { id: e.id, description: '', status: e.ok ? 'completed' : 'failed' }); break;
-      case 'approval.requested': this.emit('approval', { job: job.id, id: e.id, title: e.title, detail: e.detail, agent: job.agent, harness: job.harness }); break;
+      // Approvals aren't raised from here: Reactor raises them after the profile's hooks (main.js shows them).
       case 'error': if (!e.fatal) log(`brain: reactor ${this.agent}: ${e.message}`); break;
       default: break;
     }
   }
-
-  /** Yes or no to an approval this brain raised. */
-  answer(jobId, id, allow) { return host.get().answer(jobId, id, allow); }
 
   cancel() {
     if (!this.job) return;

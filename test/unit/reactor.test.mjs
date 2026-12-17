@@ -306,3 +306,108 @@ describe('Reactor as an MCP server', () => {
     } finally { c.close(); }
   });
 });
+
+describe('fixes from the review', () => {
+  const base = () => ({
+    harnesses: { fake: { acp: ACP }, broken: { acp: ['/nonexistent/agent'] } },
+    profiles: { quick: { harness: 'fake', access: 'cli' }, bad: { harness: 'broken', access: 'cli' } },
+    agents: { jarvis: { profile: 'quick' }, friday: { profile: 'bad' }, vision: { profile: 'quick' } },
+    routes: [{ work: 'coding', agent: 'friday', fallback: ['vision'] }],
+  });
+
+  test('a fallback to another agent frees both agents afterwards', async () => {
+    const r = new Reactor({ config: base(), cwd: '/tmp' });
+    try {
+      const j = r.run({ text: 'ping', work: 'coding' });
+      assert.equal((await j.done).text, 'pong'); assert.equal(j.agent, 'vision');
+      await new Promise((x) => setImmediate(x));   // agents are released right after done resolves
+      assert.equal(r.busyAgents.size, 0);
+      const again = await Promise.race([r.run({ agent: 'friday', text: 'ping' }).done, new Promise((x) => setTimeout(() => x('stuck'), 3000))]);
+      assert.notEqual(again, 'stuck');
+    } finally { await r.close(); }
+  });
+
+  test('cancel while a beforeTurn hook runs stops the job', async () => {
+    const cfg = base(); cfg.profiles.quick.hooks = { beforeTurn: 'cat >/dev/null; sleep 0.4; echo "{}"' };
+    const r = new Reactor({ config: cfg, cwd: '/tmp' });
+    try {
+      const j = r.run({ agent: 'jarvis', text: 'ping' });
+      setTimeout(() => r.cancel(j.id), 150);
+      assert.equal((await j.done).stopReason, 'cancelled'); assert.equal(j.status, 'cancelled');
+    } finally { await r.close(); }
+  });
+
+  test('a listener that throws doesn\'t stop the job from finishing', async () => {
+    const r = new Reactor({ config: base(), cwd: '/tmp' });
+    r.on('event', () => { throw new Error('boom'); });
+    try { assert.equal((await r.run({ agent: 'jarvis', text: 'ping' }).done).text, 'pong'); }
+    finally { await r.close(); }
+  });
+
+  test('after a harness crashes, the next job starts a fresh session', async () => {
+    const r = new Reactor({ config: base(), cwd: '/tmp' });
+    try {
+      assert.equal((await r.run({ agent: 'jarvis', text: 'crash' }).done).ok, false);
+      await new Promise((x) => setTimeout(x, 100));
+      assert.equal((await r.run({ agent: 'jarvis', text: 'ping' }).done).text, 'pong');
+    } finally { await r.close(); }
+  });
+
+  test('a "Try it" run uses its own session and refuses any action', async () => {
+    const r = new Reactor({ config: base(), cwd: '/tmp' });
+    try {
+      assert.equal(await r.oneShot('jarvis', 'tool'), 'denied');
+      assert.equal(r.sessions.size, 0);
+    } finally { await r.close(); }
+  });
+
+  test('the persona reaches agents without system prompts, ahead of the first message only', async () => {
+    const a = new Registry().get('fake', { harnesses: { fake: { acp: ACP } } });
+    const s = await a.start({ cwd: '/tmp', systemPrompt: 'be FRIDAY', env: { FAKE_ACP_NO_SYSTEM: '1' } });
+    try {
+      assert.match((await collect(s.send('mcp'))).text, /system:be FRIDAY/);
+      assert.equal((await collect(s.send('ping'))).text, 'pong');
+    } finally { await s.close(); }
+  });
+
+  test('a before-hook that prints something other than JSON blocks', async () => {
+    assert.equal((await hooksFor({ hooks: { beforeTool: 'cat >/dev/null; echo deny' } }).beforeTool({ name: 'x' })).allow, false);
+    assert.equal((await hooksFor({ hooks: { beforeTurn: 'cat >/dev/null; echo nope' } }).beforeTurn('x')).block, true);
+  });
+
+  test('a beforeTool hook on a harness that never asks is refused', () => {
+    const reg = new Registry();
+    const v = config.validate({ profiles: { p: { harness: 'claude-code', access: 'cli', hooks: { beforeTool: 'x' } } }, agents: { a: { profile: 'p' } } }, (id, c) => reg.info(id, c));
+    assert.match(v.errors.map((e) => e.message).join(' '), /never be called/);
+  });
+
+  test('a file that can\'t be read is never overwritten, and unknown keys survive a save', () => {
+    const dir = tmp(); const f = path.join(dir, 'reactor.json');
+    fs.writeFileSync(f, '{ "agents": { oops');
+    const bad = config.load(f);
+    assert.ok(bad.loadError);
+    assert.throws(() => config.save(bad, f), /not saving/);
+    assert.equal(fs.readFileSync(f, 'utf8'), '{ "agents": { oops');
+    fs.writeFileSync(f, JSON.stringify({ defaultAgent: 'jarvis', agents: { jarvis: { profile: 'p' } }, profiles: { p: { harness: 'builtin', provider: 'ollama' } }, futureThing: 1 }));
+    config.save(config.load(f), f);
+    const back = JSON.parse(fs.readFileSync(f, 'utf8'));
+    assert.equal(back.defaultAgent, 'jarvis'); assert.equal(back.futureThing, 1);
+  });
+
+  test('a cancel in the middle of tool calls leaves the history valid', async () => {
+    const { runTurn } = require(`${R}/kit/loop.js`);
+    const ctl = new AbortController(); const messages = [{ role: 'user', content: 'go' }];
+    const chat = async () => ({ text: '', toolCalls: [{ id: 'a', name: 't', args: {} }, { id: 'b', name: 't', args: {} }] });
+    const tools = [{ name: 't', autoApprove: true, run: async () => { ctl.abort(); return { ok: true, text: 'did a' }; } }];
+    await runTurn({ chat, messages, tools, emit: () => {}, approve: async () => true, signal: ctl.signal });
+    const results = messages.filter((m) => m.role === 'tool').map((m) => m.tool_call_id);
+    assert.deepEqual(results, ['a', 'b']);
+  });
+
+  test('only a short, whole answer counts as yes or no', () => {
+    const { approvalAnswer } = require(path.resolve(import.meta.dirname, '../../src/main/orchestrator.js'));
+    for (const y of ['yes', 'Yes.', 'yes please', 'go ahead, Jarvis', 'allow it']) assert.equal(approvalAnswer(y), true, y);
+    for (const n of ['no', "No, don't.", 'not now', 'no thank you']) assert.equal(approvalAnswer(n), false, n);
+    for (const x of ["okay, what's the weather?", 'sure', 'ok', 'yes and also delete the logs', 'stop the music']) assert.equal(approvalAnswer(x), null, x);
+  });
+});

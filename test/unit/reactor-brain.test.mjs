@@ -52,13 +52,16 @@ test('a reply is spoken sentence by sentence and ends with done', async () => {
   } finally { b.dispose(); }
 });
 
-test('an approval is raised, answered through the brain, and the tool shows on the HUD', async () => {
+test('an approval comes through Reactor (after hooks), is answered there, and the tool shows on the HUD', async () => {
   const b = new ReactorBrain(cfg());
+  const reactor = host.get();
+  const onApproval = (job, e) => { assert.equal(job.agent, 'friday'); assert.match(e.title, /notes\.txt/); reactor.answer(job.id, e.id, true); };
+  reactor.on('approval', onApproval);
   try {
-    const r = await turn(b, 'tool', (a) => { assert.equal(a.agent, 'friday'); assert.match(a.title, /notes\.txt/); b.answer(a.job, a.id, true); });
+    const r = await turn(b, 'tool');
     assert.equal(r.text, 'allowed');
     assert.ok(r.tools.some((t) => /notes\.txt/.test(t.summary)));
-  } finally { b.dispose(); }
+  } finally { reactor.off('approval', onApproval); b.dispose(); }
 });
 
 test('cancel ends the turn as cancelled', async () => {

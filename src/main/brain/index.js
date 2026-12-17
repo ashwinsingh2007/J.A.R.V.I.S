@@ -88,13 +88,9 @@ async function tryAgent(cfg, found, text) {
   const system = systemPrompt(cfg, 'This is a test from the Agents tab: the user is trying you out. Answer as you normally would, but you have no tools here, so say what you would do instead of doing it.');
   if (kind === 'claude-code') return ClaudeCodeBrain.prototype.complete.call({ claudePath: found.claude.path, cfg }, system, text);
   if (kind === 'reactor') {
-    // Its own Reactor agent, through a one-off session: nothing is shared with the conversation in use.
-    const host = require('../reactor-host');
-    const r = host.get();
-    const job = r.run({ agent: cfg.reactorAgent, text: `${system}\n\n---\n\n${text}` });
-    const res = await job.done;
-    if (!res.ok) throw new Error(res.error || 'no answer');
-    return res.text;
+    // Its own Reactor agent, on a short-lived session of its own: nothing reaches the conversation in use,
+    // and any action it asks to take is refused.
+    return require('../reactor-host').get().oneShot(cfg.reactorAgent, `${system}\n\n---\n\n${text}`);
   }
   return ApiBrain.prototype.complete.call({ kind, cfg }, system, text);
 }

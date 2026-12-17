@@ -30,6 +30,8 @@ class AcpSession extends BaseSession {
     this.peer = new JsonRpcPeer(this.proc.child.stdout, this.proc.child.stdin, { label: this.adapter.label, timeoutMs: this.options.requestTimeoutMs || 120000 });
     this.peer.on('notification', (method, params) => { if (method === 'session/update') this.onUpdate(params); });
     this.peer.onRequest('session/request_permission', (p) => this.onPermission(p));
+    // The harness stopped: this session is finished, so Reactor starts a fresh one for the next job.
+    this.peer.on('close', () => { this.closed = true; });
 
     const init = await this.call('initialize', {
       protocolVersion: PROTOCOL_VERSION,
@@ -42,7 +44,12 @@ class AcpSession extends BaseSession {
     const { mcpServers, skipped } = toAcp(this.options.connectors, this.agentCaps);
     this.skippedConnectors = skipped;
     const params = { cwd: this.options.cwd, mcpServers };
-    if (this.options.systemPrompt) params.systemPrompt = this.options.systemPrompt;
+    // The persona: as a system prompt where the agent says it takes one (ACP sessionCapabilities.systemPrompt),
+    // otherwise ahead of the first message, so it reaches every agent either way.
+    if (this.options.systemPrompt) {
+      if (this.agentCaps.sessionCapabilities && this.agentCaps.sessionCapabilities.systemPrompt) params.systemPrompt = { mode: 'append', content: [{ type: 'text', text: this.options.systemPrompt }] };
+      else this.personaPending = this.options.systemPrompt;
+    }
     const s = await this.call('session/new', params, { timeoutMs: this.options.startTimeoutMs || 60000 });
     this.sessionId = s.sessionId;
     this.models = s.models || null;
@@ -70,7 +77,9 @@ class AcpSession extends BaseSession {
     this.tools.clear();
     out.push(ev('session.started', { harness: this.adapter.id, model: this.options.model || '', sessionId: this.sessionId, agent: this.agentInfo.name || '' }));
     if (this.skippedConnectors?.length && !this.warnedSkipped) this.warnedSkipped = true, out.push(ev('error', { message: `${this.adapter.label} can't use remote connectors, so these were left out: ${this.skippedConnectors.join(', ')}`, retryable: false, fatal: false }));
-    const prompt = [{ type: 'text', text: turn.text || '' }];
+    let text = turn.text || '';
+    if (this.personaPending) { text = `${this.personaPending}\n\n---\n\n${text}`; this.personaPending = ''; }
+    const prompt = [{ type: 'text', text }];
     const r = await this.call('session/prompt', { sessionId: this.sessionId, prompt }, { timeoutMs: this.options.turnTimeoutMs || 0 });
     for (const [id, t] of this.tools) if (!t.done) out.push(ev('tool.finished', { id, ok: r.stopReason === 'end_turn', output: '' }));
     if (r.usage) out.push(ev('usage', { inputTokens: r.usage.inputTokens || 0, outputTokens: r.usage.outputTokens || 0, cost: null }));

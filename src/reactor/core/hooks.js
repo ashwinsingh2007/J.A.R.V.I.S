@@ -51,19 +51,22 @@ async function runHook(spec, context) {
   if (r.code !== 0) return { error: `exit ${r.code}: ${(r.err || '').trim().slice(0, 300)}` };
   const text = r.out.trim();
   if (!text) return {};
-  try { return JSON.parse(text); } catch { return {}; }
+  // Output that isn't JSON is a hook that meant something we can't read ("deny", a typo): a before-hook blocks.
+  try { return JSON.parse(text); } catch { return { unreadable: text.slice(0, 120) }; }
 }
 
 /** The hooks of one profile, bound to an agent's context. */
 function hooksFor(profile, base = {}) {
   const h = (profile && profile.hooks) || {};
   const has = (n) => !!h[n];
+  let queue = Promise.resolve();
   return {
     has,
     async beforeTurn(text) {
       if (!has('beforeTurn')) return { text };
       const r = await runHook(h.beforeTurn, { hook: 'beforeTurn', ...base, text });
       if (r.error) return { block: true, reason: `the beforeTurn hook failed (${r.error})` };
+      if (r.unreadable) return { block: true, reason: `the beforeTurn hook printed something that isn't JSON ("${r.unreadable}")` };
       if (r.block) return { block: true, reason: r.reason || 'blocked by the beforeTurn hook' };
       return { text: typeof r.text === 'string' ? r.text : text };
     },
@@ -71,11 +74,16 @@ function hooksFor(profile, base = {}) {
       if (!has('beforeTool')) return { allow: true };
       const r = await runHook(h.beforeTool, { hook: 'beforeTool', ...base, tool: call.name, title: call.title || '', input: call.args ?? call.input ?? null });
       if (r.error) return { allow: false, reason: `the beforeTool hook failed (${r.error})` };
+      if (r.unreadable) return { allow: false, reason: `the beforeTool hook printed something that isn't JSON ("${r.unreadable}")` };
       if (r.allow === false || r.block) return { allow: false, reason: r.reason || 'blocked by the beforeTool hook' };
       return { allow: true };
     },
     afterTurn(result) { if (has('afterTurn')) runHook(h.afterTurn, { hook: 'afterTurn', ...base, ...result }).catch(() => {}); },
-    onEvent(event) { if (has('onEvent')) runHook(h.onEvent, { hook: 'onEvent', ...base, event }).catch(() => {}); },
+    // One at a time, and not for every streamed word: text and thought pieces are left out (afterTurn has the text).
+    onEvent(event) {
+      if (!has('onEvent') || event.type === 'text.delta' || event.type === 'thought.delta') return;
+      queue = queue.then(() => runHook(h.onEvent, { hook: 'onEvent', ...base, event })).catch(() => {});
+    },
   };
 }
 

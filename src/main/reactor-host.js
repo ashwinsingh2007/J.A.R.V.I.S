@@ -28,8 +28,7 @@ function get() {
 function setPersona(agent, text) {
   if (personas.get(agent) === text) return;
   personas.set(agent, text);
-  const r = get();
-  for (const [key, p] of r.sessions) if (key.startsWith(`${agent}|`)) { r.sessions.delete(key); p.then((s) => s.close(), () => {}); }
+  get().dropAgent(agent);   // a session in the middle of a turn finishes it first
 }
 
 /** Everything Settings › Harnesses shows. */

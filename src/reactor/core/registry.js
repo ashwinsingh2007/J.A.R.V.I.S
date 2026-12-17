@@ -70,7 +70,7 @@ class Registry {
   }
 
   /** { access, modes } for config validation, or null when the harness is unknown. */
-  info(id, cfg) { const a = this.get(id, cfg); return a ? { access: a.access, modes: a.modes } : null; }
+  info(id, cfg) { const a = this.get(id, cfg); return a ? { access: a.access, modes: a.modes, approvals: !!a.capabilities().approvals } : null; }
 
   /** Every harness this config can use: built-ins first, then config-added and plugin ones. */
   list(cfg = {}) {

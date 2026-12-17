@@ -33,7 +33,9 @@ class McpClient {
   /** Calls a tool; resolves { ok, text }. Tool errors come back as ok:false rather than throwing. */
   async call(tool, args, { signal } = {}) {
     const p = this.peer.request('tools/call', { name: tool, arguments: args || {} }, { timeoutMs: 300000 });
-    const r = await (signal ? Promise.race([p, new Promise((_, rej) => signal.addEventListener('abort', () => rej(new Error('cancelled')), { once: true }))]) : p);
+    let onAbort;
+    const r = await (signal ? Promise.race([p, new Promise((_, rej) => { onAbort = () => rej(new Error('cancelled')); signal.addEventListener('abort', onAbort, { once: true }); })]) : p)
+      .finally(() => { if (onAbort) signal.removeEventListener('abort', onAbort); });
     const text = (r.content || []).map((c) => (c.type === 'text' ? c.text : c.type === 'resource' ? c.resource?.text || '' : `[${c.type}]`)).join('\n');
     return { ok: !r.isError, text };
   }

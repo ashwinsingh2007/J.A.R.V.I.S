@@ -400,10 +400,14 @@ async function extensionsAction(name, msg = {}) {
 /** Reactor agents an assistant can run on (Settings › Harnesses, ~/.jarvis/reactor.json). */
 /** Approvals from jobs other agents started (not the brain's own turn): the same card and spoken question. */
 function watchReactorApprovals() {
-  require('./reactor-host').get().on('approval', (job, e) => {
-    if (orch.brain.job && orch.brain.job.id === job.id) return;
-    orch.raiseHarnessApproval({ job: job.id, id: e.id, title: e.title, detail: e.detail, agent: job.agent, harness: job.harness, answer: (allow) => require('./reactor-host').get().answer(job.id, e.id, allow) });
+  const reactor = require('./reactor-host').get();
+  // Every job's approvals, the brain's own included. Reactor only raises one after the profile's hooks have
+  // let it through, so the person is never asked about something a rule already refused.
+  reactor.on('approval', (job, e) => {
+    orch.raiseHarnessApproval({ job: job.id, id: e.id, title: e.title, detail: e.detail, agent: job.agent, harness: job.harness, answer: (allow) => reactor.answer(job.id, e.id, allow) });
   });
+  // Settled some other way (timed out, cancelled, its turn ended): off the card.
+  reactor.on('event', (job, e) => { if (e.type === 'approval.answered' && e.by !== 'person') orch.dropHarnessApproval(e.id); });
 }
 
 function reactorAgents() { try { return require('./reactor-host').agentNames(); } catch (e) { log(`reactor: ${e.message}`); return []; } }
@@ -627,9 +631,14 @@ const RX_OPS = {
   'rx-run': async (q) => {
     const text = String(q.text || '').slice(0, 8000);
     if (!text) return { ok: false, text: 'No task given.' };
-    const job = require('./reactor-host').get().run({ agent: q.agent || undefined, work: q.work || undefined, text, title: String(q.title || '').slice(0, 80) });
+    const reactor = require('./reactor-host').get();
+    // An agent handing work to itself would wait behind its own running job for good.
+    const target = require('../reactor/core/router').route(reactor.cfg, { agent: q.agent || undefined, work: q.work || undefined, text });
+    if (target && q.from && target.agent === q.from) return { ok: false, text: `That would hand the task to ${q.from} itself, which is busy with this job. Do it yourself, or name another agent.` };
+    const job = reactor.run({ agent: q.agent || undefined, work: q.work || undefined, text, title: String(q.title || '').slice(0, 80) });
     hud && hud.send('tool', { name: 'delegate', summary: `delegate: ${job.agent || '?'} · ${text.slice(0, 80)}` });
-    const r = await Promise.race([job.done, new Promise((res) => setTimeout(() => { require('./reactor-host').get().cancel(job.id); res({ ok: false, error: 'it took longer than 30 minutes and was stopped' }); }, 30 * 60000))]);
+    let timer;
+    const r = await Promise.race([job.done, new Promise((res) => { timer = setTimeout(() => { reactor.cancel(job.id); res({ ok: false, error: 'it took longer than 30 minutes and was stopped' }); }, 30 * 60000); })]).finally(() => clearTimeout(timer));
     return { ok: !!r.ok, text: r.ok ? r.text : r.error || 'It did not finish.', agent: job.agent, harness: job.harness, job: job.id };
   },
   'rx-jobs': async () => ({ ok: true, jobs: require('./reactor-host').get().list().slice(-20) }),

@@ -28,7 +28,10 @@ async function runTurn(o) {
     if (r.text) { text += (text ? '\n' : '') + r.text; o.emit(ev('text.delta', { text: r.text })); }
     if (!r.toolCalls || !r.toolCalls.length) { o.messages.push({ role: 'assistant', content: r.text || '' }); return { text, steps: step, stoppedEarly: false }; }
     o.messages.push({ role: 'assistant', content: r.text || null, tool_calls: r.toolCalls.map((c) => ({ id: c.id, type: 'function', function: { name: c.name, arguments: JSON.stringify(c.args || {}) } })) });
-    for (const call of r.toolCalls) {
+    for (let k = 0; k < r.toolCalls.length; k++) {
+      const call = r.toolCalls[k];
+      // Cancelled part-way: every call still gets a result, so the history stays valid for the next turn.
+      if (o.signal && o.signal.aborted) { for (const c of r.toolCalls.slice(k)) o.messages.push({ role: 'tool', tool_call_id: c.id, content: 'Cancelled before it ran.' }); return { text, steps: step, stoppedEarly: true }; }
       const tool = byName.get(call.name);
       o.emit(ev('tool.started', { id: call.id, name: call.name, title: tool ? tool.title || call.name : call.name, kind: 'other', input: call.args }));
       let result;
@@ -44,8 +47,8 @@ async function runTurn(o) {
       }
       o.emit(ev('tool.finished', { id: call.id, ok: !!result.ok, output: String(result.text || '').slice(0, 2000) }));
       o.messages.push({ role: 'tool', tool_call_id: call.id, content: String(result.text ?? '') });
-      if (o.signal && o.signal.aborted) return { text, steps: step, stoppedEarly: true };
     }
+    if (o.signal && o.signal.aborted) return { text, steps: step, stoppedEarly: true };
   }
   const note = `I stopped after ${maxSteps} steps without finishing.`;
   o.emit(ev('text.delta', { text: (text ? '\n' : '') + note }));
