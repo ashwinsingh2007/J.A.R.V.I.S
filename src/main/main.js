@@ -407,7 +407,7 @@ function watchReactorApprovals() {
     orch.raiseHarnessApproval({ job: job.id, id: e.id, title: e.title, detail: e.detail, agent: job.agent, harness: job.harness, answer: (allow) => reactor.answer(job.id, e.id, allow) });
   });
   // Settled some other way (timed out, cancelled, its turn ended): off the card.
-  reactor.on('event', (job, e) => { if (e.type === 'approval.answered' && e.by !== 'person') orch.dropHarnessApproval(e.id); });
+  reactor.on('event', (job, e) => { if (e.type === 'approval.answered' && e.by !== 'person') orch.dropHarnessApproval(e.id, job.id); });
 }
 
 function reactorAgents() { try { return require('./reactor-host').agentNames(); } catch (e) { log(`reactor: ${e.message}`); return []; } }
@@ -659,7 +659,7 @@ const RX_OPS = {
     const question = String(q.text || '').slice(0, 300);
     if (!question) return resolve({ ok: false, text: 'No question given.' });
     const id = `ask-${Date.now()}`;
-    const timer = setTimeout(() => { orch.answerHarnessApproval(false, id); }, 5 * 60000);
+    const timer = setTimeout(() => { orch.answerHarnessApproval(false, id, null); }, 5 * 60000);
     orch.raiseHarnessApproval({ job: null, id, title: question, question: true, agent: String(q.from || 'an agent').slice(0, 30), answer: (yes) => { clearTimeout(timer); resolve({ ok: true, answer: yes ? 'yes' : 'no', text: yes ? 'The user said yes.' : 'The user said no (or did not answer).' }); return true; } });
   }),
 };

@@ -39,7 +39,7 @@ async function handle(m) {
       if (m.params.systemPrompt && process.env.FAKE_ACP_NO_SYSTEM) return fail(-32602, 'systemPrompt is not supported');
       session = { id: `fake-${Date.now()}`, mcp: m.params.mcpServers || [], systemPrompt: m.params.systemPrompt ? m.params.systemPrompt.content.map((b) => b.text).join('') : '', cwd: m.params.cwd };
       return reply({ sessionId: session.id });
-    case 'session/cancel': cancelled = true; return;
+    case 'session/cancel': if (!process.env.FAKE_ACP_IGNORE_CANCEL) cancelled = true; return;
     case 'session/prompt': {
       cancelled = false;
       let text = (m.params.prompt || []).map((b) => b.text || '').join('');

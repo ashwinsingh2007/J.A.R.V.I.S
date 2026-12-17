@@ -59,7 +59,7 @@ class BaseSession {
   send(turn) {
     const t = typeof turn === 'string' ? { text: turn } : turn || {};
     const out = new EventStream();
-    if (this.closed) { out.push(ev('error', { message: 'this session is closed', fatal: true })); out.push(ev('turn.done', { stopReason: 'error' })); return out; }
+    if (this.closed || this.dead) { out.push(ev('error', { message: this.dead ? 'the harness behind this session stopped' : 'this session is closed', fatal: true })); out.push(ev('turn.done', { stopReason: 'error' })); return out; }
     if (this.busy) { out.push(ev('error', { message: 'a turn is already running in this session', fatal: true })); out.push(ev('turn.done', { stopReason: 'error' })); return out; }
     this.busy = true; this.cancelled = false; this.out = out;
     // The turn is over the moment turn.done is pushed, so a caller that sends again right away isn't refused.
@@ -111,6 +111,11 @@ class BaseSession {
     this.cancelled = true;
     for (const id of [...this.approvals.keys()]) this.settleApproval(id, false, 'cancelled');
     try { this.onCancel?.(); } catch {}
+    // A harness that ignores the cancel can't hold the job (and its agent) forever: after a grace period the
+    // turn ends as cancelled and the session is retired, so the next job starts a fresh one.
+    const out = this.out;
+    const grace = this.options.cancelGraceMs ?? 8000;
+    if (out) setTimeout(() => { if (!out.closed) { this.dead = true; out.push(ev('turn.done', { stopReason: 'cancelled' })); try { this.onClose?.(); } catch {} } }, grace).unref?.();
   }
 
   async close() {

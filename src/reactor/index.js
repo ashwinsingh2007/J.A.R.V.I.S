@@ -71,7 +71,8 @@ class Reactor extends EventEmitter {
       provider: p.provider,
       keyEnv: p.keyEnv,
       systemPrompt: persona,
-      connectors: r.connectors,
+      // Each local connector learns which agent it serves too (some harnesses don't pass their environment on).
+      connectors: r.connectors.map((c) => (c.command ? { ...c, env: { ...(c.env || {}), REACTOR_AGENT: r.name } } : c)),
       mode: p.mode || (p.harness === 'builtin' ? 'reactor' : 'native'),
       tools: p.tools,
       access: p.access,
@@ -79,18 +80,22 @@ class Reactor extends EventEmitter {
       env: { ...(p.env || {}), REACTOR_AGENT: r.name },
       settings: { ...(r.harness || {}), ...(p.settings || {}), ...(p.keyRef && this.opts.secret ? { apiKey: this.opts.secret(p.keyRef) } : {}) },
       approvalTimeoutMs: this.opts.approvalTimeoutMs,
+      cancelGraceMs: p.cancelGraceMs ?? this.opts.cancelGraceMs,
       extraTools: this.opts.extraTools ? this.opts.extraTools(r.name) : [],
       guard: hooks.has('beforeTool') ? (call) => hooks.beforeTool(call) : undefined,
     };
   }
 
   /** Starts a session for an agent on a profile (not cached). */
-  startSession(agentName, profileName) {
+  startSession(agentName, profileName, overrides = {}) {
     const r = config.resolveAgent(this.cfg, agentName, profileName);
     if (!r) return Promise.reject(new Error(`no agent "${agentName}"${profileName ? ` with profile "${profileName}"` : ''}`));
     const adapter = this.registry.get(r.profile.harness, this.cfg);
     if (!adapter) return Promise.reject(new Error(this.registry.errors.get(r.profile.harness) || `unknown harness "${r.profile.harness}"`));
-    return adapter.start(this.sessionOptions(r)).then((s) => Object.assign(s, { resolved: r, adapter }));
+    // A guard that could never run is refused here too, not only in validate(): it would look like protection.
+    if (r.profile.hooks && r.profile.hooks.beforeTool && !adapter.capabilities().approvals) return Promise.reject(new Error(`${adapter.label} runs its tools without asking, so profile "${r.profileName}"'s beforeTool hook could never run. Remove it or use a harness that asks.`));
+    const opts = { ...this.sessionOptions(r), ...overrides };
+    return adapter.start(opts).then((s) => Object.assign(s, { resolved: r, adapter }));
   }
 
   /**
@@ -104,8 +109,9 @@ class Reactor extends EventEmitter {
     const cached = this.sessions.get(key);
     if (cached) {
       const s = await cached.catch(() => null);
-      if (s && !s.closed) return s;
+      if (s && !s.closed && !s.dead) return s;
       if (this.sessions.get(key) === cached) this.sessions.delete(key);
+      if (s && s.dead) s.close();   // its harness stopped: make sure nothing it started is left running
     }
     const p = this.startSession(agentName, profileName);
     this.sessions.set(key, p);
@@ -129,7 +135,9 @@ class Reactor extends EventEmitter {
    * shared session or conversation.
    */
   async oneShot(agentName, text) {
-    const s = await this.startSession(agentName);
+    // Claude Code can run with no tools at all; other harnesses refuse whatever they ask about below.
+    const a = this.cfg.agents[agentName], p = a && this.cfg.profiles[a.profile];
+    const s = await this.startSession(agentName, undefined, p && p.harness === 'claude-code' ? { mode: 'hybrid', tools: [] } : {});
     try {
       let reply = '', err = '';
       for await (const e of s.send(text)) {
@@ -216,8 +224,11 @@ class Reactor extends EventEmitter {
       if (job.cancelRequested) break;
       // A fallback agent that is busy with its own job is skipped rather than shared.
       if (c.agent !== asked && this.busyAgents.has(c.agent) && !job.reserved.includes(c.agent)) continue;
+      const borrowed = !job.reserved.includes(c.agent);
+      this.reserve(job, c.agent);   // held while its session starts, so no other job can share it meanwhile
       try { session = await this.session(c.agent, c.profile); used = c; break; }
       catch (e) {
+        if (borrowed) { this.busyAgents.delete(c.agent); job.reserved = job.reserved.filter((x) => x !== c.agent); }
         const p = this.cfg.profiles[c.profile];
         this.record(job, ev('error', { message: `${c.agent} couldn't start on ${p ? p.harness : '?'}: ${e.message}`, retryable: true, fatal: false, code: e.code || '' }));
       }
@@ -261,6 +272,8 @@ class Reactor extends EventEmitter {
       const v = await hooks.beforeTool({ name: e.tool, title: e.title, input: e.detail });
       if (!v.allow) { session.answer(e.id, false); this.record(job, ev('error', { message: `refused by a rule: ${v.reason}`, fatal: false, code: 'hook' })); return; }
     }
+    // The hook took a while: the request may have ended (timed out, cancelled, its turn over) meanwhile.
+    if (job.endedAt || !session.approvals || !session.approvals.has(e.id)) return;
     if (this.listenerCount('approval')) this.emit('approval', job, e);
     // With nobody listening, the request waits until it times out and is refused; nothing is approved by default.
   }

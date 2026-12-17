@@ -411,3 +411,71 @@ describe('fixes from the review', () => {
     for (const x of ["okay, what's the weather?", 'sure', 'ok', 'yes and also delete the logs', 'stop the music']) assert.equal(approvalAnswer(x), null, x);
   });
 });
+
+describe('fixes from the second review', () => {
+  const base = () => ({
+    harnesses: { fake: { acp: ACP } },
+    profiles: { quick: { harness: 'fake', access: 'cli' } },
+    agents: { jarvis: { profile: 'quick' } },
+    connectors: [{ name: 'tools', command: '/bin/echo' }, { name: 'web', url: 'https://w' }],
+  });
+
+  test('a harness that ignores cancel can\'t hold the job: it ends, and the next job gets a fresh session', async () => {
+    const cfg = base(); cfg.profiles.quick.env = { FAKE_ACP_IGNORE_CANCEL: '1' };
+    const r = new Reactor({ config: cfg, cwd: '/tmp', cancelGraceMs: 400 });
+    try {
+      const j = r.run({ agent: 'jarvis', text: 'slow' });
+      setTimeout(() => r.cancel(j.id), 200);
+      const t0 = Date.now();
+      assert.equal((await j.done).stopReason, 'cancelled');
+      assert.ok(Date.now() - t0 < 2000, 'ended by the grace period, not by the 5 s stream');
+      assert.equal((await r.run({ agent: 'jarvis', text: 'ping' }).done).text, 'pong');
+    } finally { await r.close(); }
+  });
+
+  test('an approval that ended while a slow hook ran is never shown', async () => {
+    const cfg = base(); cfg.profiles.quick.hooks = { beforeTool: 'cat >/dev/null; sleep 0.6; echo "{}"' };
+    const r = new Reactor({ config: cfg, cwd: '/tmp', approvalTimeoutMs: 200 });
+    let shown = 0; r.on('approval', () => shown++);
+    try {
+      assert.equal((await r.run({ agent: 'jarvis', text: 'tool' }).done).text, 'denied');
+      await new Promise((x) => setTimeout(x, 700));
+      assert.equal(shown, 0);
+    } finally { await r.close(); }
+  });
+
+  test('each local connector is told which agent it serves', () => {
+    const r = new Reactor({ config: base(), cwd: '/tmp' });
+    const o = r.sessionOptions(config.resolveAgent(r.cfg, 'jarvis'));
+    assert.equal(o.connectors[0].env.REACTOR_AGENT, 'jarvis');
+    assert.equal(o.connectors[1].env, undefined);
+    assert.equal(o.env.REACTOR_AGENT, 'jarvis');
+  });
+
+  test('a profile with a guard that could never run is refused when it starts', async () => {
+    const r = new Reactor({ config: { profiles: { p: { harness: 'openclaw', access: 'attach', hooks: { beforeTool: 'x' } } }, agents: { a: { profile: 'p' } } }, cwd: '/tmp' });
+    try { await assert.rejects(r.startSession('a'), /could never run/); } finally { await r.close(); }
+  });
+
+  test('a file that holds JSON but not a settings object is never overwritten', () => {
+    const dir = tmp(); const f = path.join(dir, 'reactor.json');
+    for (const body of ['null', '[]', '"x"']) {
+      fs.writeFileSync(f, body);
+      const c = config.load(f);
+      assert.ok(c.loadError, body);
+      assert.throws(() => config.save(c, f));
+      assert.equal(fs.readFileSync(f, 'utf8'), body);
+    }
+  });
+
+  test('a yes goes to the question asked last: a newer terminal prompt wins for two minutes, then the harness again', () => {
+    const { Orchestrator } = require(path.resolve(import.meta.dirname, '../../src/main/orchestrator.js'));
+    const asked = (h, p) => Orchestrator.prototype.harnessIsAsked.call({ get pendingHarnessApproval() { return h; }, pendingApproval: p });
+    const now = Date.now();
+    assert.equal(asked({ at: now - 1000 }, null), true);
+    assert.equal(asked({ at: now - 1000 }, { at: now - 500 }), false);
+    assert.equal(asked({ at: now - 500 }, { at: now - 1000 }), true);
+    assert.equal(asked({ at: now - 300000 }, { at: now - 200000 }), true);
+    assert.equal(asked(null, { at: now }), false);
+  });
+});

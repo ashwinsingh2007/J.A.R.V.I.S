@@ -67,7 +67,7 @@ class OpenClawSession extends BaseSession {
   constructor(options, client) {
     super('openclaw', options);
     this.client = client;
-    client.on((f) => { if (f.event === '__closed') this.closed = true; });
+    client.on((f) => { if (f.event === '__closed') this.dead = true; });
     this.sessionKey = (options.settings && options.settings.sessionKey) || `jarvis:${crypto.randomUUID()}`;
   }
 

@@ -726,14 +726,14 @@
   let approvalNow = null;
   function setApproval(e) {
     const card = $('approval');
-    if (!e.open) { if (!approvalNow || approvalNow.id === e.id) { approvalNow = null; card.hidden = true; } return; }
+    if (!e.open) { if (!approvalNow || (approvalNow.id === e.id && approvalNow.job === e.job)) { approvalNow = null; card.hidden = true; } return; }
     approvalNow = e;
     $('appr-who').textContent = `${cap(e.agent || 'An agent')} asks${e.harness ? ` · ${e.harness}` : ''}`;
     $('appr-title').textContent = e.title || 'Allow this?';
     $('appr-detail').textContent = e.detail || '';
     card.hidden = false;
   }
-  const answerApproval = (allow) => { if (approvalNow) post({ type: 'action', name: 'reactor-approve', id: approvalNow.id, allow }); };
+  const answerApproval = (allow) => { if (approvalNow) post({ type: 'action', name: 'reactor-approve', id: approvalNow.id, job: approvalNow.job, allow }); };
   $('appr-yes').addEventListener('click', () => answerApproval(true));
   $('appr-no').addEventListener('click', () => answerApproval(false));
   $('rx-refresh').addEventListener('click', () => post({ type: 'action', name: 'rx:list' }));

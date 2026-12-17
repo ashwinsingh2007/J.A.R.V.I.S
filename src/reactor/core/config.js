@@ -48,7 +48,11 @@ function normalize(raw) {
 const obj = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? v : {});
 
 function load(file = DEFAULT_PATH) {
-  try { return normalize(JSON.parse(fs.readFileSync(file, 'utf8'))); }
+  try {
+    const raw = JSON.parse(fs.readFileSync(file, 'utf8'));
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return Object.assign(normalize({}), { loadError: `${file} doesn't hold a settings object` });
+    return normalize(raw);
+  }
   catch (e) { if (e.code === 'ENOENT') return starter(); return Object.assign(normalize({}), { loadError: `could not read ${file}: ${e.message}` }); }
 }
 

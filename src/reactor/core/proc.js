@@ -54,10 +54,11 @@ function start(cmd, args = [], { env, cwd } = {}) {
     child,
     stderrTail: () => tail.trim(),
     exited: new Promise((resolve) => child.on('exit', (code, signal) => resolve({ code, signal }))),
+    // The whole process group, even when the harness itself has already exited: what it started may not have.
     kill() {
-      if (child.exitCode !== null || child.signalCode) return;
-      try { if (process.platform !== 'win32') process.kill(-child.pid, 'SIGTERM'); else child.kill(); } catch { try { child.kill(); } catch {} }
-      setTimeout(() => { try { if (child.exitCode === null) process.kill(-child.pid, 'SIGKILL'); } catch {} }, 2000).unref();
+      if (process.platform === 'win32') { try { child.kill(); } catch {} return; }
+      try { process.kill(-child.pid, 'SIGTERM'); } catch {}
+      setTimeout(() => { try { process.kill(-child.pid, 'SIGKILL'); } catch {} }, 2000).unref();
     },
   };
   child.on('error', (e) => { tail = (tail + `\n${e.message}`).slice(-4096); });

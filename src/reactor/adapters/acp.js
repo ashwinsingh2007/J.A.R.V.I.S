@@ -31,7 +31,7 @@ class AcpSession extends BaseSession {
     this.peer.on('notification', (method, params) => { if (method === 'session/update') this.onUpdate(params); });
     this.peer.onRequest('session/request_permission', (p) => this.onPermission(p));
     // The harness stopped: this session is finished, so Reactor starts a fresh one for the next job.
-    this.peer.on('close', () => { this.closed = true; });
+    this.peer.on('close', () => { this.dead = true; });
 
     const init = await this.call('initialize', {
       protocolVersion: PROTOCOL_VERSION,

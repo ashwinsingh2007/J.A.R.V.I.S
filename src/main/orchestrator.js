@@ -410,7 +410,7 @@ class Orchestrator extends EventEmitter {
       case 'memory-forget': if (body.id && this.memory.forget(body.id)) this.brain.reconfigure && this.brain.reconfigure(); break;
       case 'memory-add': if (body.text) this.memory.add(body.text, 'other'); break;
       case 'context-roll': if (this.brain.rollNow) this.brain.rollNow(); break;
-      case 'reactor-approve': this.answerHarnessApproval(!!body.allow, body.id); break;
+      case 'reactor-approve': this.answerHarnessApproval(!!body.allow, body.id, body.job ?? undefined); break;
       case 'assistant': if (exists(body.id, this.cfg)) this.requestSwitch(body.id); break;
       case 'assistant-reset': if (exists(body.id, this.cfg)) this.emit('reset-assistant', body.id); break;
       case 'assistant-create': case 'assistant-update': case 'assistant-delete': case 'assistant-export': case 'assistant-import':
@@ -589,6 +589,8 @@ class Orchestrator extends EventEmitter {
       this.hud.send('notice', { text: `${name}: ${ev.message}` });
       this.speakNow(`${spoken} ${msg}. Shall I allow it, ${this.cfg.honorific}?`);
     } else if (ev.name === 'Stop') {
+      // The session finished, so its permission prompt was answered at the keyboard (or is gone).
+      if (this.pendingApproval && this.pendingApproval.target === name) this.pendingApproval = null;
       if (!this.isWatched(ev.cwd)) return;
       const last = this.announcedAt.get(ev.cwd);
       if (last && Date.now() - last < 20000) return;
@@ -665,11 +667,10 @@ class Orchestrator extends EventEmitter {
     // Only from the person here: by voice or the HUD's input bar, never by text message, another computer or
     // a script. When a Claude Code session in a terminal is also waiting, the newer question gets the answer.
     const ask = this.pendingHarnessApproval;
-    const terminalNewer = this.pendingApproval && ask && this.pendingApproval.at > ask.at;
-    if (ask && !terminalNewer && (source.kind === 'voice' || source.kind === 'typed')) {
+    if (ask && this.harnessIsAsked() && (source.kind === 'voice' || source.kind === 'typed')) {
       const answer = approvalAnswer(command);
       const yes = answer === true, no = answer === false;
-      if (yes || no) { this.answerHarnessApproval(yes, ask.id); if (source.out) source.out({ t: 'done', text: yes ? 'Allowed.' : 'Refused.' }); return; }
+      if (yes || no) { this.answerHarnessApproval(yes, ask.id, ask.job); if (source.out) source.out({ t: 'done', text: yes ? 'Allowed.' : 'Refused.' }); return; }
     }
 
     const local = this.localIntent(command, source);
@@ -897,13 +898,24 @@ class Orchestrator extends EventEmitter {
     this.hud.send('approval', { ...this.cardOf(a), open: true, waiting: this.harnessApprovals.length - 1 });
     const who = a.agent ? a.agent.charAt(0).toUpperCase() + a.agent.slice(1) : 'An agent';
     const q = a.question ? `${who} asks: ${a.title}` : `${who} wants to ${a.title.replace(/^[A-Z]/, (c) => c.toLowerCase())}. Shall I let it, ${this.cfg.honorific}?`;
-    if (this.source && this.source.out) this.source.out({ t: 'tool', text: `${q} Answer yes or no.` });
+    // The jarvis terminal chat can't answer (a script must never approve): it's told where to.
+    if (this.source && this.source.out) this.source.out({ t: 'tool', text: `${q} Answer on the Mac: say or type yes or no in the HUD.` });
     if (this.speaksAloud && this.awake && !this.disabled) this.speaker.speak(q);
   }
 
-  /** Answers a waiting question (the oldest, or the one with this id). Unanswered means no. */
-  answerHarnessApproval(allow, id) {
-    const k = id ? this.harnessApprovals.findIndex((x) => x.id === id) : 0;
+  /**
+   * True when a harness question is the one waiting for a yes or no: there's one, and no Claude Code terminal
+   * prompt was asked after it (a terminal prompt counts for two minutes, as before).
+   */
+  harnessIsAsked() {
+    const ask = this.pendingHarnessApproval, p = this.pendingApproval;
+    if (!ask) return false;
+    return !(p && Date.now() - p.at < 120000 && p.at > ask.at);
+  }
+
+  /** Answers a waiting question (the oldest, or the one with this job and id). Unanswered means no. */
+  answerHarnessApproval(allow, id, job) {
+    const k = id ? this.harnessApprovals.findIndex((x) => x.id === id && (job === undefined || x.job === job)) : 0;
     const a = this.harnessApprovals[k];
     if (!a) return false;
     log(`approval: ${allow ? 'allowed' : 'refused'} '${String(a.title).slice(0, 80)}' (${a.id})`);
@@ -915,8 +927,8 @@ class Orchestrator extends EventEmitter {
   }
 
   /** A question that ended without the person (timed out, cancelled, its turn over): off the card, no answer sent. */
-  dropHarnessApproval(id) {
-    const k = this.harnessApprovals.findIndex((x) => x.id === id);
+  dropHarnessApproval(id, job) {
+    const k = this.harnessApprovals.findIndex((x) => x.id === id && (job === undefined || x.job === job));
     if (k < 0) return;
     const [a] = this.harnessApprovals.splice(k, 1);
     log(`approval: '${String(a.title).slice(0, 80)}' (${a.id}) ended without an answer`);
@@ -970,7 +982,8 @@ class Orchestrator extends EventEmitter {
     const to = sw && findByName(sw[1].replace(/^the /, ''), this.cfg);
     if (to) return () => { this.requestSwitch(to); done(); };
     const p = this.pendingApproval;
-    if (p && Date.now() - p.at < 120000) {
+    // A harness approval asked more recently takes the answer, and only a strict yes/no (handled earlier).
+    if (p && Date.now() - p.at < 120000 && !this.harnessIsAsked()) {
       if (['yes', 'yeah', 'yep', 'allow', 'approve', 'go ahead', 'do it', 'okay', 'ok', 'sure', 'proceed'].some((w) => startsWord(t, w))) return () => this.answerApproval(true);
       if (['no', 'nope', 'deny', "don't", 'do not', 'cancel', 'stop', 'reject'].some((w) => startsWord(t, w))) return () => this.answerApproval(false);
     }
