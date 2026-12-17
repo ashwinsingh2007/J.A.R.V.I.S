@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>J.A.R.V.I.S · an open-source voice assistant for your Mac</title>
 <meta name="description" content="J.A.R.V.I.S is a free, open-source AI voice assistant for macOS, inspired by Iron Man's JARVIS. Wake word, local speech, five assistants, memory, reminders, morning briefings, a terminal command and several computers working together, running on the agents you already use: Claude Code, Codex, Gemini CLI, OpenCode, Hermes, OpenClaw or local Ollama models.">
-<meta name="theme-color" content="#02050c">
+<meta name="theme-color" content="#0b0c0e">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="J.A.R.V.I.S">
 <meta property="og:title" content="J.A.R.V.I.S: an open-source voice assistant for your Mac">
@@ -25,15 +25,17 @@
 {"@context":"https://schema.org","@type":"SoftwareApplication","name":"J.A.R.V.I.S","operatingSystem":"macOS","applicationCategory":"UtilitiesApplication","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"license":"https://opensource.org/licenses/MIT","url":"https://jarvis.dataotto.com/","codeRepository":"https://github.com/ashwinsingh2007/J.A.R.V.I.S","description":"An open-source AI voice assistant for macOS with a wake word, local speech, memory, reminders and background jobs, running on Claude Code, Codex, Gemini CLI, OpenCode, Hermes, OpenClaw or Ollama."}
 </script>
 <style>
-  /* Matches the app: the JARVIS theme's colours, the HUD's cards, top bar and dock. */
+  /* Matches the app in its Volt theme: lime on near-black, the HUD's cards, top bar and dock. */
   :root {
-    --bg: #02050c; --rgb: 57, 195, 255; --accent: #39c3ff; --ink: #02050c;
-    --text: #cfe9ff; --muted: #8fb0cc; --faint: #5a7d9c; --bright: #eef9ff; --green: #7dffb3; --amber: #ffb347;
-    --card: rgba(207, 233, 255, 0.045); --line: rgba(207, 233, 255, 0.09); --line2: rgba(var(--rgb), 0.45);
-    --pop: #030914; --glow: rgba(20, 70, 130, 0.28);
+    --bg: #0b0c0e; --rgb: 198, 244, 50; --accent: #c6f432; --ink: #000000;
+    --text: #f2f4f0; --muted: #9aa09a; --faint: #6b706b; --bright: #ffffff; --green: #c6f432; --amber: #ffc857;
+    --card: #131518; --line: rgba(242, 244, 240, 0.08); --line2: rgba(var(--rgb), 0.45);
+    --pop: #16181c; --glow: rgba(198, 244, 50, 0.10);
+    --bar: rgba(11, 12, 14, 0.78); --dock: rgba(22, 24, 28, 0.85); --tile: rgba(242, 244, 240, 0.06);
     --mono: Menlo, "SF Mono", ui-monospace, monospace;
     --sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", Inter, sans-serif;
   }
+  html[data-site="jarvis"] { --bg: #02050c; --rgb: 57, 195, 255; --accent: #39c3ff; --ink: #02050c; --text: #cfe9ff; --muted: #8fb0cc; --faint: #5a7d9c; --bright: #eef9ff; --green: #7dffb3; --card: rgba(207, 233, 255, 0.045); --line: rgba(207, 233, 255, 0.09); --pop: #030914; --glow: rgba(20, 70, 130, 0.28); --bar: rgba(2, 5, 12, 0.7); --dock: rgba(3, 9, 20, 0.78); --tile: rgba(207, 233, 255, 0.07); }
   html[data-site="volt"] { --rgb: 198, 244, 50; --accent: #c6f432; --glow: rgba(198, 244, 50, 0.16); }
   html[data-site="stark"] { --rgb: 255, 178, 64; --accent: #ffb240; --glow: rgba(255, 178, 64, 0.16); }
   html[data-site="neon"] { --rgb: 255, 61, 200; --accent: #ff3dc8; --glow: rgba(255, 61, 200, 0.16); }
@@ -56,7 +58,7 @@
   .lab { font: 600 13px var(--sans); color: var(--accent); }
 
   /* top bar, like the HUD's */
-  .top { position: sticky; top: 0; z-index: 20; backdrop-filter: blur(16px) saturate(140%); -webkit-backdrop-filter: blur(16px) saturate(140%); background: rgba(2, 5, 12, 0.7); border-bottom: 1px solid var(--line); }
+  .top { position: sticky; top: 0; z-index: 20; backdrop-filter: blur(16px) saturate(140%); -webkit-backdrop-filter: blur(16px) saturate(140%); background: var(--bar); border-bottom: 1px solid var(--line); }
   .top .wrap { display: flex; align-items: center; gap: 14px; height: 56px; }
   .brand { display: flex; align-items: center; gap: 10px; font: 600 15px var(--sans); color: var(--bright); margin-right: auto; }
   .brand:hover { text-decoration: none; }
@@ -151,9 +153,9 @@
   footer .wrap { display: flex; gap: 20px; flex-wrap: wrap; justify-content: space-between; }
 
   /* the dock, like the HUD's: section links at the bottom of the window */
-  .dock { position: fixed; left: 50%; bottom: 14px; z-index: 30; transform: translateX(-50%); display: flex; gap: 6px; padding: 8px 10px; border-radius: 22px; border: 1px solid var(--line); background: rgba(3, 9, 20, 0.78); backdrop-filter: blur(20px) saturate(140%); -webkit-backdrop-filter: blur(20px) saturate(140%); box-shadow: 0 14px 44px rgba(0, 0, 0, 0.45); transition: transform .5s cubic-bezier(.2,.7,.2,1), opacity .4s; }
+  .dock { position: fixed; left: 50%; bottom: 14px; z-index: 30; transform: translateX(-50%); display: flex; gap: 6px; padding: 8px 10px; border-radius: 22px; border: 1px solid var(--line); background: var(--dock); backdrop-filter: blur(20px) saturate(140%); -webkit-backdrop-filter: blur(20px) saturate(140%); box-shadow: 0 14px 44px rgba(0, 0, 0, 0.45); transition: transform .5s cubic-bezier(.2,.7,.2,1), opacity .4s; }
   .dock.away { transform: translate(-50%, calc(100% + 24px)); opacity: 0; }
-  .dock a { position: relative; width: 44px; height: 44px; border-radius: 13px; display: grid; place-items: center; background: rgba(207, 233, 255, 0.07); color: var(--text); transition: transform .16s, background .15s, color .15s; }
+  .dock a { position: relative; width: 44px; height: 44px; border-radius: 13px; display: grid; place-items: center; background: var(--tile); color: var(--text); transition: transform .16s, background .15s, color .15s; }
   .dock a:hover { transform: translateY(-4px); text-decoration: none; }
   .dock a.on { background: rgba(var(--rgb), 0.16); color: var(--accent); }
   .dock a.on::after { content: ""; position: absolute; bottom: -6px; width: 4px; height: 4px; border-radius: 50%; background: var(--accent); }
@@ -275,7 +277,7 @@ jarvis --agent friday "fix the failing test"</pre>
     <h2>21 looks, each in dark and light</h2>
     <p class="lead">Fourteen colour themes and seven design styles that change the corners, borders, shadows and type, not only the colours. Pick one in Setup or Settings › Appearance, or let it follow macOS. Click one to look closer.</p>
     <div class="themes">
-      <div class="big"><img id="theme-big" src="screenshots/themes/jarvis.png" alt="The HUD in the JARVIS theme" loading="lazy"></div>
+      <div class="big"><img id="theme-big" src="screenshots/themes/volt.png" alt="The HUD in the Volt theme" loading="lazy"></div>
       <div>
         <div class="swatches" id="swatches"></div>
         <div class="chips"><span>Terminal</span><span>Minimal</span><span>Midnight</span><span>Forest</span><span>Sunset</span><span>Ivory</span><span>Cyberpunk</span><span>Neumorphic</span><span>Material</span></div>
@@ -479,12 +481,12 @@ open JARVIS.app</pre>
 
 <script>
   // Theme gallery: the big picture follows the chosen theme, and the site takes its accent colour.
-  const THEMES = [['jarvis', 'JARVIS'], ['glass', 'Glass'], ['volt', 'Volt'], ['stark', 'Stark'], ['neon', 'Neon'], ['aurora', 'Aurora'],
+  const THEMES = [['volt', 'Volt'], ['jarvis', 'JARVIS'], ['glass', 'Glass'], ['stark', 'Stark'], ['neon', 'Neon'], ['aurora', 'Aurora'],
     ['paper', 'Paper'], ['clay', 'Clay'], ['brutalist', 'Brutalist'], ['neopop', 'Neo-pop'], ['swiss', 'Swiss'], ['retro', 'Retro']];
   const sw = document.getElementById('swatches'), big = document.getElementById('theme-big');
   for (const [id, label] of THEMES) {
     const b = document.createElement('button');
-    b.setAttribute('aria-pressed', String(id === 'jarvis'));
+    b.setAttribute('aria-pressed', String(id === 'volt'));
     b.innerHTML = `<img src="screenshots/themes/${id}.png" alt="" loading="lazy"><span>${label}</span>`;
     b.addEventListener('click', () => {
       big.src = `screenshots/themes/${id}.png`; big.alt = `The HUD in the ${label} theme`;

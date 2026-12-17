@@ -11,8 +11,8 @@ import { assistantsEvent } from './demo-data.mjs';
 
 const ROOT = path.resolve(import.meta.dirname, '..');
 const OUT = path.join(ROOT, 'docs', 'screenshots');
-const THEME = process.argv[2] || 'jarvis';
-const GALLERY = [['jarvis', 'dark'], ['glass', 'dark'], ['volt', 'dark'], ['stark', 'dark'], ['neon', 'dark'], ['aurora', 'dark'],
+const THEME = process.argv[2] || 'volt';
+const GALLERY = [['volt', 'dark'], ['jarvis', 'dark'], ['glass', 'dark'], ['stark', 'dark'], ['neon', 'dark'], ['aurora', 'dark'],
   ['paper', 'light'], ['clay', 'light'], ['brutalist', 'light'], ['neopop', 'dark'], ['swiss', 'light'], ['retro', 'dark']];
 const W = 1440, H = 900;
 
