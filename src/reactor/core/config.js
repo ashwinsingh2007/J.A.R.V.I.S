@@ -13,7 +13,8 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 
-const DEFAULT_PATH = path.join(os.homedir(), '.jarvis', 'reactor.json');
+// JARVIS_STATE_DIR moves JARVIS's whole state folder (tests, a second install); JARVIS_REACTOR_CONFIG just this file.
+const DEFAULT_PATH = process.env.JARVIS_REACTOR_CONFIG || path.join(process.env.JARVIS_STATE_DIR || path.join(os.homedir(), '.jarvis'), 'reactor.json');
 
 const EMPTY = Object.freeze({ version: 1, harnesses: {}, profiles: {}, agents: {}, routes: [], connectors: [], maxParallelJobs: 3 });
 

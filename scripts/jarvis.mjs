@@ -21,6 +21,7 @@ import path from 'path';
 import readline from 'readline';
 import { execFileSync } from 'child_process';
 import { fileURLToPath } from 'url';
+import { createRequire } from 'module';
 
 const STATE = process.env.JARVIS_STATE_DIR || path.join(os.homedir(), '.jarvis');
 const SOCK = path.join(STATE, 'jarvis.sock');
@@ -52,6 +53,10 @@ const HELP = `Talk to JARVIS from the terminal.
   jarvis pair <code>           pair with the computer showing that code
   jarvis unpair "Home Mac"     forget a paired computer
   jarvis -- hud                send the word "hud" itself
+
+  jarvis harness list          the agent harnesses (Claude Code, Codex, Gemini CLI, OpenCode, Hermes, OpenClaw…)
+  jarvis harness help          profiles, routes, connectors and harness plugins
+  jarvis --agent vision "…"    run one request on one agent, here in the terminal
 
 If JARVIS isn't running, it starts in the background with no HUD and the mic off.
 Replies are printed, not spoken.`;
@@ -254,6 +259,13 @@ async function main(argv) {
     const r = await call({ op: 'ask', device: argv[1], description: task.slice(0, 60), task }, 46 * 60000);
     console.log(r ? r.text || 'No answer.' : 'JARVIS is not running.');
     return r && r.ok ? 0 : 1;
+  }
+  // Harnesses, profiles, routes and connectors: Reactor's own commands, no running JARVIS needed.
+  const reactorCli = () => createRequire(import.meta.url)(path.join(path.dirname(fs.realpathSync(fileURLToPath(import.meta.url))), '..', 'src', 'reactor', 'cli.js'));
+  if (['harness', 'profile', 'route', 'connectors'].includes(argv[0]) || (argv[0] === 'agent' && argv.includes('--profile'))) return new (reactorCli().Cli)().run(argv);
+  if (argv[0] === '--agent') {
+    if (argv.length < 3) { console.error('jarvis --agent <name> "<request>"'); return 2; }
+    return reactorCli().runOnAgent(argv[1], argv.slice(2).join(' '));
   }
   if (argv.length === 1 && OPS.includes(argv[0])) return op(argv[0]);
   if (MANAGE.includes(argv[0])) return manage(argv);
