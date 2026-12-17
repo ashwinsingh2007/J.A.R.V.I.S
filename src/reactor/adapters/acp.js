@@ -146,7 +146,11 @@ function createAcpAdapter(spec) {
       return { installed: true, signedIn, running: false, version, detail: bin };
     },
     capabilities: () => ({ approvals: true, mcp: true, systemPrompt: true, subagents: !!spec.subagents, attach: false, cancel: true, protocol: 'acp' }),
-    async start(options) { return new AcpSession(adapter, options).open(); },
+    async start(options) {
+      const s = new AcpSession(adapter, options);
+      try { return await s.open(); }
+      catch (e) { s.closed = true; await s.onClose(); throw e; }   // a failed start leaves no process behind
+    },
   };
   return adapter;
 }

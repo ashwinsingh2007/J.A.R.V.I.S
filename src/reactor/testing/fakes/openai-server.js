@@ -45,11 +45,13 @@ function startFakeOpenAI({ key = '' } = {}) {
       for (let k = 0; k < 50 && !gone; k++) { chunk(`w${k} `); await new Promise((x) => setTimeout(x, 100)); }
     } else if (/^ping/.test(said)) { chunk('po'); chunk('ng'); }
     else chunk(said);
-    if (!gone) { res.write('data: [DONE]\n\n'); res.end(); }
+    if (!gone) { res.write(`data: ${JSON.stringify({ choices: [{ index: 0, delta: {}, finish_reason: 'stop' }], usage: { prompt_tokens: 7, completion_tokens: 2 } })}\n\n`); res.write('data: [DONE]\n\n'); res.end(); }
   });
+  const sockets = new Set();
+  server.on('connection', (s) => { sockets.add(s); s.on('close', () => sockets.delete(s)); });
   return new Promise((resolve) => server.listen(0, '127.0.0.1', () => {
     const url = `http://127.0.0.1:${server.address().port}`;
-    resolve({ url, requests, close: () => new Promise((r) => { server.closeAllConnections?.(); server.close(() => r()); }) });
+    resolve({ url, requests, close: () => new Promise((r) => { for (const s of sockets) s.destroy(); server.close(() => r()); }) });
   }));
 }
 

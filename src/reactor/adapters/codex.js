@@ -129,7 +129,11 @@ const codex = {
     return { installed: true, signedIn: /logged in/i.test(auth.out + auth.err) && !/not logged in/i.test(auth.out + auth.err), running: false, version: v.out.trim(), detail: bin };
   },
   capabilities: () => ({ approvals: true, mcp: true, systemPrompt: true, subagents: false, attach: false, cancel: true, protocol: 'codex-app-server' }),
-  async start(options) { return new CodexSession(codex, options).open(); },
+  async start(options) {
+    const s = new CodexSession(codex, options);
+    try { return await s.open(); }
+    catch (e) { s.closed = true; await s.onClose(); throw e; }
+  },
 };
 
 module.exports = { codex, CodexSession };

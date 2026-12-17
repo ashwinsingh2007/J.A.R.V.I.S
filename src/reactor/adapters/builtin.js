@@ -76,7 +76,11 @@ const builtin = {
   id: 'builtin', label: 'Built-in loop', access: ['api-key', 'local'], modes: ['reactor'],
   async detect() { return { installed: true, signedIn: null, running: false, version: '0.1.0', detail: 'part of JARVIS' }; },
   capabilities: () => ({ approvals: true, mcp: true, systemPrompt: true, subagents: false, attach: false, cancel: true, protocol: 'model api' }),
-  async start(options) { return new BuiltinSession(options).open(); },
+  async start(options) {
+    const s = new BuiltinSession(options);
+    try { return await s.open(); }
+    catch (e) { s.closed = true; await s.onClose(); throw e; }
+  },
 };
 
 module.exports = { builtin, BuiltinSession, KEY_ENV };

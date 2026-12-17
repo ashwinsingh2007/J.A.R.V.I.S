@@ -16,10 +16,11 @@ const NAMES = ['beforeTurn', 'afterTurn', 'beforeTool', 'onEvent'];
 
 function runCommand(command, input, timeoutMs) {
   return new Promise((resolve) => {
-    const child = spawn('/bin/sh', ['-c', command], { env: childEnv({ JARVIS_HOOK: '1' }), stdio: ['pipe', 'pipe', 'pipe'] });
+    const child = spawn('/bin/sh', ['-c', command], { env: childEnv({ JARVIS_HOOK: '1' }), stdio: ['pipe', 'pipe', 'pipe'], detached: true });
     let out = '', err = '', done = false;
     const finish = (r) => { if (!done) { done = true; clearTimeout(t); resolve(r); } };
-    const t = setTimeout(() => { child.kill('SIGKILL'); finish({ code: -1, out, err: `timed out after ${timeoutMs} ms` }); }, timeoutMs);
+    // On timeout the whole process group goes, so a command the hook started can't outlive it.
+    const t = setTimeout(() => { try { process.kill(-child.pid, 'SIGKILL'); } catch { child.kill('SIGKILL'); } finish({ code: -1, out, err: `timed out after ${timeoutMs} ms` }); }, timeoutMs);
     child.stdout.on('data', (d) => { out += d; });
     child.stderr.on('data', (d) => { err += d; });
     child.on('error', (e) => finish({ code: -1, out, err: e.message }));
@@ -40,7 +41,8 @@ async function runHook(spec, context) {
   if (/\.c?js$/.test(s.command) && fs.existsSync(s.command)) {
     try {
       const fn = require(path.resolve(s.command));
-      const r = await Promise.race([Promise.resolve((typeof fn === 'function' ? fn : fn.default)(context)), new Promise((_, rej) => setTimeout(() => rej(new Error(`timed out after ${timeoutMs} ms`)), timeoutMs))]);
+      let timer;
+      const r = await Promise.race([Promise.resolve((typeof fn === 'function' ? fn : fn.default)(context)), new Promise((_, rej) => { timer = setTimeout(() => rej(new Error(`timed out after ${timeoutMs} ms`)), timeoutMs); })]).finally(() => clearTimeout(timer));
       return r && typeof r === 'object' ? r : {};
     } catch (e) { return { error: e.message }; }
   }

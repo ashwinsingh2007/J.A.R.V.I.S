@@ -37,7 +37,7 @@ async function handle(m) {
   const finish = (status, error) => note('turn/completed', { threadId: thread.id, turn: { id: turnId, status, error: error || null } });
   await sleep(5);
   if (/^ping/.test(text)) { say('po'); say('ng'); note('thread/tokenUsage/updated', { ...t, tokenUsage: { last: { inputTokens: 4, outputTokens: 2 } } }); return finish('completed'); }
-  if (/^config/.test(text)) { say(`dev:${thread.dev};mcp:${thread.mcp.join(',')}`); return finish('completed'); }
+  if (/^(config|mcp)/.test(text)) { say(`dev:${thread.dev};mcp:${thread.mcp.join(',')}`); return finish('completed'); }
   if (/^tool/.test(text)) {
     note('item/started', { ...t, item: { type: 'commandExecution', id: 'cmd1', command: 'ls', status: 'inProgress' }, startedAtMs: Date.now() });
     const r = await ask('item/commandExecution/requestApproval', { ...t, itemId: 'cmd1', approvalId: 'ap1', command: 'ls', reason: 'list files' });

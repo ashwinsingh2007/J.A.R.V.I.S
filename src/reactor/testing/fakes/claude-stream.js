@@ -30,6 +30,11 @@ async function turn(msg) {
   if (!inited) { inited = true; out({ type: 'system', subtype: 'init', session_id: sid, model: (args[args.indexOf('--model') + 1] || 'fake-model'), tools: [] }); }
   const text = msg.message.content.map((b) => b.text || '').join('');
   if (/^ping/.test(text)) { delta('po'); delta('ng'); return result('pong'); }
+  if (/^mcp/.test(text)) {
+    const i = args.indexOf('--mcp-config');
+    const names = i < 0 ? [] : Object.keys(JSON.parse(require('fs').readFileSync(args[i + 1], 'utf8')).mcpServers);
+    const t = `mcp:${names.join(',')}`; delta(t); return result(t);
+  }
   if (/^args/.test(text)) { const t = JSON.stringify(args); delta(t); return result(t); }
   if (/^tool/.test(text)) {
     out({ type: 'assistant', message: { content: [{ type: 'tool_use', id: 'tu1', name: 'Read', input: { file_path: '/tmp/x' } }] }, session_id: sid });
