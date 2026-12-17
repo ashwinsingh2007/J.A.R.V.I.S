@@ -75,7 +75,7 @@ function startJarvis(brains) {
   orch.on('state', updateTrayTitle);
   orch.on('disabled', buildTray);
   orch.on('open-setup', (section) => openSettings(section));
-  hud.on('action', (name, msg) => { if (name.startsWith('cfg:')) hudSettingsAction(name, msg); else if (name.startsWith('ext:')) extensionsAction(name, msg); else if (name.startsWith('dev:')) devicesAction(name, msg); });
+  hud.on('action', (name, msg) => { if (name.startsWith('cfg:')) hudSettingsAction(name, msg); else if (name.startsWith('ext:')) extensionsAction(name, msg); else if (name.startsWith('dev:')) devicesAction(name, msg); else if (name.startsWith('rx:')) reactorAction(name, msg); });
   orch.on('set-theme', (t) => saveTheme(t));
   orch.on('settings', (patch) => saveHudSettings(patch));
   orch.on('hands-permit', permitHands);
@@ -285,8 +285,9 @@ function sendAssistants(extra = {}) {
     ...extra,
     // What the Agents tab needs to say which brains are set up here.
     env: {
-      ready: { 'claude-code': !!(f.claude && f.claude.path && f.claude.loggedIn), anthropic: !!cfg.anthropicApiKey, gemini: !!cfg.geminiApiKey, ollama: !!(f.ollama && f.ollama.running) },
+      ready: { 'claude-code': !!(f.claude && f.claude.path && f.claude.loggedIn), anthropic: !!cfg.anthropicApiKey, gemini: !!cfg.geminiApiKey, ollama: !!(f.ollama && f.ollama.running), reactor: reactorAgents().length > 0 },
       ollamaModels: (f.ollama && f.ollama.models) || [],
+      reactorAgents: reactorAgents(),
       engine: cfg.ttsEngine,
     },
     // The roles and tools to choose from.
@@ -396,6 +397,43 @@ async function extensionsAction(name, msg = {}) {
   } catch (e) { log(`extensions: ${name} failed: ${e.message}`); reply({ error: e.message }); }
 }
 
+/** Reactor agents an assistant can run on (Settings › Harnesses, ~/.jarvis/reactor.json). */
+/** Approvals from jobs other agents started (not the brain's own turn): the same card and spoken question. */
+function watchReactorApprovals() {
+  const reactor = require('./reactor-host').get();
+  // Every job's approvals, the brain's own included. Reactor only raises one after the profile's hooks have
+  // let it through, so the person is never asked about something a rule already refused.
+  reactor.on('approval', (job, e) => {
+    orch.raiseHarnessApproval({ job: job.id, id: e.id, title: e.title, detail: e.detail, agent: job.agent, harness: job.harness, answer: (allow) => reactor.answer(job.id, e.id, allow) });
+  });
+  // Settled some other way (timed out, cancelled, its turn ended): off the card.
+  reactor.on('event', (job, e) => { if (e.type === 'approval.answered' && e.by !== 'person') orch.dropHarnessApproval(e.id, job.id); });
+}
+
+function reactorAgents() { try { return require('./reactor-host').agentNames(); } catch (e) { log(`reactor: ${e.message}`); return []; } }
+
+/**
+ * Settings › Harnesses: what each harness is, whether it's installed, signed in or running, the profiles,
+ * agents, routes and connectors, and a Test button. Editing stays in the file and the jarvis command for now.
+ */
+async function reactorAction(name, msg = {}) {
+  const host = require('./reactor-host');
+  const reply = async (extra = {}) => { try { hud && hud.send('reactor', { ...(await host.status()), ...extra }); } catch (e) { hud && hud.send('reactor', { error: e.message }); } };
+  try {
+    if (name === 'rx:list') await reply();
+    else if (name === 'rx:test' && typeof msg.id === 'string') {
+      hud && hud.send('reactor', { testing: msg.id });
+      const r = await host.test(msg.id);
+      await reply({ test: { id: msg.id, ok: r.ok, text: r.text } });
+    } else if (name === 'rx:open') {
+      const r = host.get();
+      const fs = require('fs');
+      if (!fs.existsSync(r.configPath)) require('../reactor').config.save(r.cfg, r.configPath);
+      require('electron').shell.openPath(r.configPath);
+    }
+  } catch (e) { log(`reactor: ${name} failed: ${e.message}`); hud && hud.send('reactor', { error: e.message }); }
+}
+
 const NAME_OK = /^[A-Z0-9][A-Z0-9 .'-]{1,19}$/;
 const wakeList = (v) => [...new Set(String(v || '').toLowerCase().split(',').map((w) => w.replace(/[^a-z0-9 ']/g, '').trim()).filter((w) => w.length >= 3))].slice(0, 6);
 
@@ -459,6 +497,9 @@ function startDevices() {
   devices.on('act', (p, a) => remoteAct(p, a));
   devices.start().catch((e) => log(`devices: couldn't start: ${e.message}`));
   serveInbox();
+  try { watchReactorApprovals(); } catch (e) { log(`reactor: ${e.message}`); }
+  // The dock's Harnesses stack: which agent programs are here, checked once a few seconds after start.
+  setTimeout(() => reactorAction('rx:list'), 4000);
 }
 
 // The HUD events another of the user's devices needs to show this one in full: system and services,
@@ -571,6 +612,7 @@ function serveInbox() {
         out = e.state === 'paired' ? { ok: true, text: `Paired with ${e.name}.` } : { ok: false, text: e.state === 'expired' ? 'The code ran out.' : 'Nothing paired in 3 minutes.' };
       }
       else if (q.op === 'agent') out = await terminalAgent(String(q.name || ''));
+      else if (RX_OPS[q.op]) out = await RX_OPS[q.op](q);
       else if (TERMINAL_OPS[q.op]) out = TERMINAL_OPS[q.op]();
       else out = { ok: false, text: 'Unknown request.' };
       try { c.end(JSON.stringify(out) + '\n'); } catch {}
@@ -582,6 +624,47 @@ function serveInbox() {
   server.listen(sock, () => { try { fs.chmodSync(sock, 0o600); } catch {} });
   process.umask(mask);
 }
+
+/**
+ * Requests from Reactor's MCP server (src/reactor/mcp/server.js), which any agent can use: hand a task to
+ * another agent, see the jobs, tell or ask the user, remember a fact. Each still goes through approvals.
+ */
+const RX_OPS = {
+  'rx-run': async (q) => {
+    const text = String(q.text || '').slice(0, 8000);
+    if (!text) return { ok: false, text: 'No task given.' };
+    const reactor = require('./reactor-host').get();
+    // An agent handing work to itself would wait behind its own running job for good.
+    const target = require('../reactor/core/router').route(reactor.cfg, { agent: q.agent || undefined, work: q.work || undefined, text });
+    if (target && q.from && target.agent === q.from) return { ok: false, text: `That would hand the task to ${q.from} itself, which is busy with this job. Do it yourself, or name another agent.` };
+    const job = reactor.run({ agent: q.agent || undefined, work: q.work || undefined, text, title: String(q.title || '').slice(0, 80) });
+    hud && hud.send('tool', { name: 'delegate', summary: `delegate: ${job.agent || '?'} · ${text.slice(0, 80)}` });
+    let timer;
+    const r = await Promise.race([job.done, new Promise((res) => { timer = setTimeout(() => { reactor.cancel(job.id); res({ ok: false, error: 'it took longer than 30 minutes and was stopped' }); }, 30 * 60000); })]).finally(() => clearTimeout(timer));
+    return { ok: !!r.ok, text: r.ok ? r.text : r.error || 'It did not finish.', agent: job.agent, harness: job.harness, job: job.id };
+  },
+  'rx-jobs': async () => ({ ok: true, jobs: require('./reactor-host').get().list().slice(-20) }),
+  notify: async (q) => {
+    const text = String(q.text || '').slice(0, 500);
+    if (!text) return { ok: false, text: 'Nothing to say.' };
+    hud && hud.send('notice', { text });
+    orch.speakNow(text);
+    return { ok: true, text: 'Told the user.' };
+  },
+  remember: async (q) => {
+    const fact = String(q.text || '').slice(0, 500);
+    if (!fact) return { ok: false, text: 'Nothing to remember.' };
+    orch.memory.add(fact, 'other');
+    return { ok: true, text: 'Remembered.' };
+  },
+  'ask-person': (q) => new Promise((resolve) => {
+    const question = String(q.text || '').slice(0, 300);
+    if (!question) return resolve({ ok: false, text: 'No question given.' });
+    const id = `ask-${Date.now()}`;
+    const timer = setTimeout(() => { orch.answerHarnessApproval(false, id, null); }, 5 * 60000);
+    orch.raiseHarnessApproval({ job: null, id, title: question, question: true, agent: String(q.from || 'an agent').slice(0, 30), answer: (yes) => { clearTimeout(timer); resolve({ ok: true, answer: yes ? 'yes' : 'no', text: yes ? 'The user said yes.' : 'The user said no (or did not answer).' }); return true; } });
+  }),
+};
 
 /** The jarvis command's requests besides 'say'. */
 const TERMINAL_OPS = {

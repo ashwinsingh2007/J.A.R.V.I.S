@@ -30,6 +30,7 @@ function unavailable(cfg, found) {
     case 'anthropic': return cfg.anthropicApiKey ? '' : 'an Anthropic API key';
     case 'gemini': return cfg.geminiApiKey ? '' : 'a Gemini API key';
     case 'ollama': return found.ollama.running ? '' : 'Ollama, which is not running on this Mac';
+    case 'reactor': return cfg.reactorAgent && require('../reactor-host').agentNames().includes(cfg.reactorAgent) ? '' : `a Reactor agent${cfg.reactorAgent ? ` named ${cfg.reactorAgent}` : ''} (add one with: jarvis agent <name> --profile <profile>)`;
     default: return '';
   }
 }
@@ -37,6 +38,7 @@ function unavailable(cfg, found) {
 /** The brain to run. A chosen brain that can't run here falls back to the best one that can. */
 function choose(cfg, found) {
   const want = unavailable(cfg, found) ? 'auto' : cfg.brainProvider || 'auto';
+  if (want === 'reactor') return 'reactor';
   if (want === 'claude-code' || (want === 'auto' && found.claude.path && found.claude.loggedIn)) {
     if (found.claude.path) return 'claude-code';
   }
@@ -61,6 +63,7 @@ function create(cfg, found, opts = {}) {
 }
 
 function make(cfg, found, kind, opts) {
+  if (kind === 'reactor') return new (require('./reactor-brain').ReactorBrain)(cfg);
   if (kind === 'claude-code') return new ClaudeCodeBrain(cfg, found.claude.path, opts);
   if (kind === 'ollama' && found.ollama.models.length && !found.ollama.models.some((m) => m === cfg.ollamaModel || m.startsWith(cfg.ollamaModel + ':'))) {
     log(`brain: ollama model ${cfg.ollamaModel} not installed; using ${found.ollama.models[0]}`);
@@ -84,6 +87,11 @@ async function tryAgent(cfg, found, text) {
   const kind = choose(cfg, found);
   const system = systemPrompt(cfg, 'This is a test from the Agents tab: the user is trying you out. Answer as you normally would, but you have no tools here, so say what you would do instead of doing it.');
   if (kind === 'claude-code') return ClaudeCodeBrain.prototype.complete.call({ claudePath: found.claude.path, cfg }, system, text);
+  if (kind === 'reactor') {
+    // Its own Reactor agent, on a short-lived session of its own: nothing reaches the conversation in use,
+    // and any action it asks to take is refused.
+    return require('../reactor-host').get().oneShot(cfg.reactorAgent, `${system}\n\n---\n\n${text}`);
+  }
   return ApiBrain.prototype.complete.call({ kind, cfg }, system, text);
 }
 
