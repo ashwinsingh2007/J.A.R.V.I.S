@@ -23,7 +23,8 @@ const DEFAULTS = {
   customAssistants: {},           // assistants the user made: { coach: { name, tier, about, needs, hello, persona, settings } }
 
   // Brain: "auto" picks Claude Code, then the Anthropic API, then Gemini, then Ollama.
-  brainProvider: 'auto',          // auto | claude-code | anthropic | gemini | ollama
+  brainProvider: 'auto',          // auto | claude-code | anthropic | gemini | ollama | reactor
+  reactorAgent: '',               // with brainProvider reactor: the Reactor agent (~/.jarvis/reactor.json) this assistant runs on
   model: 'sonnet',                // Claude Code model alias
   effort: 'low',
   agentModel: 'opus',             // model for the background worker
@@ -154,7 +155,7 @@ function load(asId) {
 }
 
 const ENUMS = {
-  brainProvider: ['auto', 'claude-code', 'anthropic', 'gemini', 'ollama'],
+  brainProvider: ['auto', 'claude-code', 'anthropic', 'gemini', 'ollama', 'reactor'],
   sttEngine: ['apple', 'elevenlabs'],
   appleSpeech: ['instant', 'accurate'],
   echoCancel: ['auto', 'always'],
@@ -187,6 +188,7 @@ function sanitize(cfg) {
     cfg[k] = typeof cfg[k] === 'string' && cfg[k].trim() ? cfg[k].trim() : DEFAULTS[k];
   }
   if (!/^https?:\/\/[^\s]+$/.test(cfg.ollamaUrl)) cfg.ollamaUrl = DEFAULTS.ollamaUrl;
+  cfg.reactorAgent = typeof cfg.reactorAgent === 'string' && /^[a-z][a-z0-9-]{0,39}$/.test(cfg.reactorAgent.trim()) ? cfg.reactorAgent.trim() : '';
   cfg.userName = typeof cfg.userName === 'string' ? cfg.userName.trim().slice(0, 40) : '';
   cfg.voiceMuted = cfg.voiceMuted === true;
   for (const k of ['assistantSettings', 'customAssistants']) if (!cfg[k] || typeof cfg[k] !== 'object' || Array.isArray(cfg[k])) cfg[k] = {};

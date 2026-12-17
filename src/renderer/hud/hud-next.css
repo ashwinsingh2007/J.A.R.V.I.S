@@ -210,3 +210,17 @@ body.sheet-open #scrim { opacity: 1; pointer-events: auto; }
 }
 @media (max-width: 1199px) { .hcard.mac { display: none; } }
 @media (max-width: 999px) { #lc { display: none; } }
+
+/* ---------- a harness asks before an action (Reactor approvals) ---------- */
+#tr #approval { flex: none; display: flex; flex-direction: column; gap: 4px; padding: 12px 14px; border-radius: calc(12px * var(--rs)); border: var(--bw) solid var(--amber); background: color-mix(in srgb, var(--amber) 10%, var(--card-bg)); box-shadow: var(--card-shadow); color: var(--text); font: 13px/1.4 var(--font-ui); animation: fadein .25s ease; }
+#tr #approval[hidden] { display: none; }
+#approval small { color: var(--amber); font-weight: 600; font-size: 12px; }
+#approval b { color: var(--bright); font-weight: 600; font-size: 14px; }
+#approval span { color: var(--muted); font-size: 12px; overflow-wrap: anywhere; max-height: 4.2em; overflow: hidden; }
+#approval span:empty { display: none; }
+.appr-btns { display: flex; justify-content: flex-end; gap: 8px; margin-top: 6px; }
+/* Settings › Harnesses: a test run's results */
+pre.rx-test { margin: 8px 0 0; padding: 12px 14px; border-radius: calc(10px * var(--rs)); border: var(--bw) solid var(--card-line); background: var(--field-bg); color: var(--text); font: 12px/1.55 ui-monospace, Menlo, monospace; white-space: pre-wrap; }
+#approval .btn { padding: 6px 14px; border-radius: calc(8px * var(--rs)); border: var(--bw) solid var(--card-line); background: transparent; color: var(--text); font: 500 12.5px/1 var(--font-ui); letter-spacing: 0; cursor: pointer; }
+#approval .btn:hover { border-color: var(--line2); color: var(--bright); }
+#approval .btn.primary { background: var(--amber); border-color: var(--amber); color: #1a1205; }

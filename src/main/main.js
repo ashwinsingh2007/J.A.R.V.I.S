@@ -75,7 +75,7 @@ function startJarvis(brains) {
   orch.on('state', updateTrayTitle);
   orch.on('disabled', buildTray);
   orch.on('open-setup', (section) => openSettings(section));
-  hud.on('action', (name, msg) => { if (name.startsWith('cfg:')) hudSettingsAction(name, msg); else if (name.startsWith('ext:')) extensionsAction(name, msg); else if (name.startsWith('dev:')) devicesAction(name, msg); });
+  hud.on('action', (name, msg) => { if (name.startsWith('cfg:')) hudSettingsAction(name, msg); else if (name.startsWith('ext:')) extensionsAction(name, msg); else if (name.startsWith('dev:')) devicesAction(name, msg); else if (name.startsWith('rx:')) reactorAction(name, msg); });
   orch.on('set-theme', (t) => saveTheme(t));
   orch.on('settings', (patch) => saveHudSettings(patch));
   orch.on('hands-permit', permitHands);
@@ -285,8 +285,9 @@ function sendAssistants(extra = {}) {
     ...extra,
     // What the Agents tab needs to say which brains are set up here.
     env: {
-      ready: { 'claude-code': !!(f.claude && f.claude.path && f.claude.loggedIn), anthropic: !!cfg.anthropicApiKey, gemini: !!cfg.geminiApiKey, ollama: !!(f.ollama && f.ollama.running) },
+      ready: { 'claude-code': !!(f.claude && f.claude.path && f.claude.loggedIn), anthropic: !!cfg.anthropicApiKey, gemini: !!cfg.geminiApiKey, ollama: !!(f.ollama && f.ollama.running), reactor: reactorAgents().length > 0 },
       ollamaModels: (f.ollama && f.ollama.models) || [],
+      reactorAgents: reactorAgents(),
       engine: cfg.ttsEngine,
     },
     // The roles and tools to choose from.
@@ -394,6 +395,31 @@ async function extensionsAction(name, msg = {}) {
     else if (name === 'ext:mcp-add') { const e = await mcp.add(msg.server, msg.target); if (!e) await mcp.check(); done(e, `Added ${msg.server}. If it needs you to sign in, run "claude" in a terminal and type /mcp.`); }
     else if (name === 'ext:mcp-remove') done(await mcp.remove(msg.server), `Removed ${msg.server}.`);
   } catch (e) { log(`extensions: ${name} failed: ${e.message}`); reply({ error: e.message }); }
+}
+
+/** Reactor agents an assistant can run on (Settings › Harnesses, ~/.jarvis/reactor.json). */
+function reactorAgents() { try { return require('./reactor-host').agentNames(); } catch (e) { log(`reactor: ${e.message}`); return []; } }
+
+/**
+ * Settings › Harnesses: what each harness is, whether it's installed, signed in or running, the profiles,
+ * agents, routes and connectors, and a Test button. Editing stays in the file and the jarvis command for now.
+ */
+async function reactorAction(name, msg = {}) {
+  const host = require('./reactor-host');
+  const reply = async (extra = {}) => { try { hud && hud.send('reactor', { ...(await host.status()), ...extra }); } catch (e) { hud && hud.send('reactor', { error: e.message }); } };
+  try {
+    if (name === 'rx:list') await reply();
+    else if (name === 'rx:test' && typeof msg.id === 'string') {
+      hud && hud.send('reactor', { testing: msg.id });
+      const r = await host.test(msg.id);
+      await reply({ test: { id: msg.id, ok: r.ok, text: r.text } });
+    } else if (name === 'rx:open') {
+      const r = host.get();
+      const fs = require('fs');
+      if (!fs.existsSync(r.configPath)) require('../reactor').config.save(r.cfg, r.configPath);
+      require('electron').shell.openPath(r.configPath);
+    }
+  } catch (e) { log(`reactor: ${name} failed: ${e.message}`); hud && hud.send('reactor', { error: e.message }); }
 }
 
 const NAME_OK = /^[A-Z0-9][A-Z0-9 .'-]{1,19}$/;

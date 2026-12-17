@@ -229,6 +229,15 @@ class Orchestrator extends EventEmitter {
       if (this.spoken < this.cfg.maxSpokenSentences) { this.spoken++; speaker.speak(s); }
       else if (this.spoken === this.cfg.maxSpokenSentences) { this.spoken++; speaker.speak(`The rest is on screen, ${this.cfg.honorific}.`); }
     });
+    // A harness running under Reactor asks before an action: a card on the HUD, a spoken question, and the
+    // next "yes" or "no" answers it. Nothing is approved without an answer.
+    brain.on('approval', (a) => {
+      this.pendingHarnessApproval = a;
+      hud.send('approval', { ...a, open: true });
+      const who = a.agent ? a.agent.charAt(0).toUpperCase() + a.agent.slice(1) : 'The agent';
+      if (this.source.out) this.source.out({ t: 'tool', text: `${who} wants to: ${a.title}. Answer yes or no.` });
+      if (this.speaksAloud && this.awake && !this.disabled) speaker.speak(`${who} wants to ${a.title.replace(/^[A-Z]/, (c) => c.toLowerCase())}. Shall I let it, ${this.cfg.honorific}?`);
+    });
     brain.on('tool', (t) => {
       hud.send('tool', t);
       if (this.source.out) this.source.out({ t: 'tool', text: t.summary });
@@ -242,6 +251,8 @@ class Orchestrator extends EventEmitter {
       this.filler();
     });
     brain.on('done', (text, isError, cancelled) => {
+      // A turn that ended (or timed out) while asking takes its question with it.
+      if (this.pendingHarnessApproval) { hud.send('approval', { ...this.pendingHarnessApproval, open: false }); this.pendingHarnessApproval = null; }
       if (cancelled) {
         if (this.source.out) this.source.out({ t: 'done', text: '', cancelled: true });
         // Barge-in or an interrupting command; the user has moved on.
@@ -396,6 +407,7 @@ class Orchestrator extends EventEmitter {
       case 'memory-forget': if (body.id && this.memory.forget(body.id)) this.brain.reconfigure && this.brain.reconfigure(); break;
       case 'memory-add': if (body.text) this.memory.add(body.text, 'other'); break;
       case 'context-roll': if (this.brain.rollNow) this.brain.rollNow(); break;
+      case 'reactor-approve': this.answerHarnessApproval(!!body.allow, body.id); break;
       case 'assistant': if (exists(body.id, this.cfg)) this.requestSwitch(body.id); break;
       case 'assistant-reset': if (exists(body.id, this.cfg)) this.emit('reset-assistant', body.id); break;
       case 'assistant-create': case 'assistant-update': case 'assistant-delete': case 'assistant-export': case 'assistant-import':
@@ -645,6 +657,13 @@ class Orchestrator extends EventEmitter {
       return;
     }
 
+    // A harness under Reactor is waiting for an approval: a plain yes or no answers it, not a new turn.
+    if (this.pendingHarnessApproval) {
+      const yes = /^\s*(yes|yeah|yep|sure|ok(ay)?|allow( it)?|go ahead|do it|let it|approved?)\b/i.test(command);
+      const no = /^\s*(no|nope|don'?t|deny|refuse|stop|cancel|not now)\b/i.test(command);
+      if (yes || no) { this.answerHarnessApproval(yes); if (source.out) source.out({ t: 'done', text: yes ? 'Allowed.' : 'Refused.' }); return; }
+    }
+
     const local = this.localIntent(command, source);
     if (local && source.out) {
       // Typed in the terminal: what JARVIS would say goes back there as text instead.
@@ -846,6 +865,15 @@ class Orchestrator extends EventEmitter {
       this.state = 'idle';
     }
     log(`standby ${on ? 'on' : 'off'}`);
+  }
+
+  /** Answers the approval a Reactor harness is waiting on (from the HUD card or a spoken yes/no). */
+  answerHarnessApproval(allow, id) {
+    const a = this.pendingHarnessApproval;
+    if (!a || (id && id !== a.id) || !this.brain.answer) return false;
+    this.pendingHarnessApproval = null;
+    this.hud.send('approval', { ...a, open: false, allow });
+    return this.brain.answer(a.job, a.id, allow);
   }
 
   newConversation() {

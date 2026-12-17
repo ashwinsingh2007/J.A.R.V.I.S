@@ -387,7 +387,12 @@
   // The assistant in use changed: it becomes the core, the others move into the slots around it.
   function setAssistants(e) {
     if (Array.isArray(e.list) && e.list.length) { assistants = e.list; sel = { id: '' }; }
-    if (e.env) env = e.env;
+    if (e.env) {
+      env = e.env;
+      const ra = $('ag-reactor-agent'), keep = ra.value;
+      ra.replaceChildren(...(env.reactorAgents || []).map((n) => new Option(n.charAt(0).toUpperCase() + n.slice(1), n)));
+      if ((env.reactorAgents || []).includes(keep)) ra.value = keep;
+    }
     if (e.roles) catalog = { roles: e.roles, tools: e.tools || {}, guards: e.guards || {} };
     if (e.id) current = e.id;
     if (e.edit) { editing = e.edit; aNote(`Made ${(assistants.find((a) => a.id === e.edit) || {}).name}. Change it here, then use it.`); }
@@ -416,7 +421,7 @@
   let catalog = { roles: {}, tools: {}, guards: {} };   // the roles, tools and safety levels to choose from
   const okColor = (c) => /^#[0-9a-f]{6}$/i.test(c || '');
   const paint = (elx, c) => { if (okColor(c)) elx.style.setProperty('--cyan', c); else elx.style.removeProperty('--cyan'); };
-  const BRAINS = { auto: 'Best available', 'claude-code': 'Claude Code', anthropic: 'Anthropic API', gemini: 'Gemini', ollama: 'Ollama' };
+  const BRAINS = { auto: 'Best available', 'claude-code': 'Claude Code', anthropic: 'Anthropic API', gemini: 'Gemini', ollama: 'Ollama', reactor: 'Harness agent' };
   const ENGINES = { kokoro: 'Kokoro', elevenlabs: 'ElevenLabs', edge: 'Edge neural', native: 'macOS voice' };
   const cap = (x) => { x = String(x || '').replace(/\bclaude\b/g, 'Claude'); return x.charAt(0).toUpperCase() + x.slice(1); };
   const field = (k) => document.querySelector(`#a-edit [data-s="${k}"]`);
@@ -425,6 +430,7 @@
     if (p === 'anthropic') return `Anthropic · ${st.anthropicModel}`;
     if (p === 'gemini') return `Gemini · ${st.geminiModel}`;
     if (p === 'ollama') return `Ollama · ${st.ollamaModel}`;
+    if (p === 'reactor') return `Harness agent · ${st.reactorAgent || 'none chosen'}`;
     return `Claude ${cap(st.model)} · ${st.effort} effort`;
   }
   function voiceLine(st) {
@@ -433,7 +439,8 @@
     if (env.engine === 'native') return st.nativeVoice;
     return 'ElevenLabs';
   }
-  const workerOn = (st) => st.brainProvider === 'auto' || st.brainProvider === 'claude-code' || st.worker !== 'off';
+  // A harness agent runs its own background work, so the worker only applies to the other brains.
+  const workerOn = (st) => st.brainProvider !== 'reactor' && (st.brainProvider === 'auto' || st.brainProvider === 'claude-code' || st.worker !== 'off');
   function el(tag, cls, text) { const x = document.createElement(tag); if (cls) x.className = cls; if (text != null) x.textContent = text; return x; }
 
   function renderAssistantCards() {
@@ -512,8 +519,13 @@
   // Rows that only apply to the chosen brain or the speech engine in use, and what still needs setting up.
   function syncAgent() {
     const p = field('brainProvider').value;
+    const ra = field('reactorAgent');
+    if (p === 'reactor' && !ra.value && ra.options.length) ra.selectedIndex = 0;
     document.querySelectorAll('#a-edit [data-brain]').forEach((li) => { li.hidden = !li.dataset.brain.split(' ').includes(p); });
     $('ag-agent-row').hidden = !workerOn({ brainProvider: p, worker: field('worker').value });
+    // A harness agent has no worker of JARVIS's: the whole worker group goes.
+    const wg = $('ag-agent-row').closest('.group');
+    wg.hidden = wg.previousElementSibling.hidden = p === 'reactor';
     document.querySelectorAll('#a-edit [data-engine]').forEach((li) => { li.hidden = li.dataset.engine !== env.engine; });
     const r = env.ready || {};
     const need = {
@@ -521,6 +533,7 @@
       anthropic: 'Add an Anthropic API key in Settings › Brains & keys first.',
       gemini: 'Add a Gemini API key in Settings › Brains & keys first.',
       ollama: 'Ollama is not running. Set it up in Settings › Brains & keys.',
+      reactor: 'No harness agents yet. Add one in Settings › Harnesses, or with: jarvis agent <name> --profile <profile>.',
     };
     const note = $('ag-brain-note');
     note.textContent = p === 'auto' ? 'Claude Code when it is ready, otherwise an API key you added, otherwise Ollama.' : r[p] ? '' : need[p];
@@ -673,6 +686,59 @@
   // Settings › Skills & MCP: what's here, and getting more.
   function xNote(text, bad) { for (const id of ['x-note', 'k-note']) { $(id).textContent = text || ''; $(id).classList.toggle('bad', !!bad); } }
   const busy = (text) => xNote(text);
+  // ---------- Settings › Harnesses (Reactor) ----------
+  let rxTesting = '';
+  function renderReactor(e) {
+    if (e.testing) { rxTesting = e.testing; const t = $('rx-test'); t.hidden = false; t.textContent = `Checking ${e.testing}… this sends a few short prompts.`; return; }
+    if (e.error) { $('rx-note').textContent = e.error; return; }
+    rxTesting = '';
+    const hs = e.harnesses || [];
+    const live = hs.filter((h) => h.installed || h.running).length;
+    $('sc-rx').textContent = `${live} of ${hs.length} ready · ${Object.keys(e.agents || {}).length} agents`;
+    $('rx-file').textContent = e.file || '';
+    const probs = (e.check && e.check.errors) || [];
+    $('rx-note').textContent = probs.length ? `The file has problems: ${probs.map((p) => `${p.path}: ${p.message}`).join(' · ')}` : '';
+    $('rx-harnesses').replaceChildren(...hs.map((h) => {
+      const row = li();
+      const state = h.running ? 'running' : h.installed ? (h.signedIn === false ? 'not signed in' : 'ready') : 'not installed';
+      row.append(span('nm', h.label), span('ds', [h.version, h.source !== 'built-in' ? h.source : '', h.error].filter(Boolean).join(' · ') || h.id), span('st ' + (h.running || (h.installed && h.signedIn !== false) ? 'connected' : 'off'), cap(state)));
+      if (h.installed || h.running) {
+        const b = document.createElement('button'); b.className = 'btn small'; b.textContent = 'Test';
+        b.addEventListener('click', () => post({ type: 'action', name: 'rx:test', id: h.id }));
+        row.append(b);
+      }
+      return row;
+    }));
+    if (e.test) { const t = $('rx-test'); t.hidden = false; t.textContent = `${e.test.id}\n${e.test.text}`; }
+    const empty = (text) => [Object.assign(li('empty'), { textContent: text })];
+    const agents = Object.entries(e.agents || {});
+    $('rx-agents').replaceChildren(...(agents.length ? agents.map(([n, a]) => {
+      const p = (e.profiles || {})[a.profile] || {};
+      const row = li();
+      row.append(span('nm', cap(n)), span('ds', `${a.profile}: ${p.harness || '?'}${p.model ? ` · ${p.model}` : ''}${p.mode && p.mode !== 'native' ? ` · ${p.mode}` : ''}${a.fallback && a.fallback.length ? ` · then ${a.fallback.join(', ')}` : ''}`));
+      return row;
+    }) : empty('No agents yet.')));
+    $('rx-routes').replaceChildren(...((e.routes || []).length ? e.routes.map((r) => { const row = li(); row.append(span('nm', cap(r.work)), span('ds', `goes to ${cap(r.agent)}${r.fallback && r.fallback.length ? `, then ${r.fallback.map(cap).join(', ')}` : ''}`)); return row; }) : empty('No routes: requests go to the agent you name, or the default one.')));
+    $('rx-connectors').replaceChildren(...((e.connectors || []).length ? e.connectors.map((c) => { const row = li(); row.append(span('nm', c.name), span('ds', c.target || '')); return row; }) : empty('None yet. Every harness gets the connectors listed here.')));
+  }
+
+  // A harness under Reactor asks before an action: a card above Running now, answered here or by voice.
+  let approvalNow = null;
+  function setApproval(e) {
+    const card = $('approval');
+    if (!e.open) { if (!approvalNow || approvalNow.id === e.id) { approvalNow = null; card.hidden = true; } return; }
+    approvalNow = e;
+    $('appr-who').textContent = `${cap(e.agent || 'An agent')} asks${e.harness ? ` · ${e.harness}` : ''}`;
+    $('appr-title').textContent = e.title || 'Allow this?';
+    $('appr-detail').textContent = e.detail || '';
+    card.hidden = false;
+  }
+  const answerApproval = (allow) => { if (approvalNow) post({ type: 'action', name: 'reactor-approve', id: approvalNow.id, allow }); };
+  $('appr-yes').addEventListener('click', () => answerApproval(true));
+  $('appr-no').addEventListener('click', () => answerApproval(false));
+  $('rx-refresh').addEventListener('click', () => post({ type: 'action', name: 'rx:list' }));
+  $('rx-open').addEventListener('click', () => post({ type: 'action', name: 'rx:open' }));
+
   function setExt(e) {
     ext = { skills: e.skills || [], mcp: e.mcp || [], markets: e.markets || [] };
     homeSoon();
@@ -1937,6 +2003,8 @@
         case 'boot': bootSignal(); break;
         case 'panel': addPanel(e.title, e.html); break;
         case 'notice': notice(e.text || ''); break;
+        case 'reactor': renderReactor(e); break;
+        case 'approval': setApproval(e); break;
         case 'system': setSystem(e); break;
         case 'window': winAwake = e.awake !== false; setAsleep(); break;
         case 'stats': setStats(e); break;

@@ -8,7 +8,7 @@
 // assistant's role, quick commands, tools and colour (PROFILE). Assistants the user made
 // live in cfg.customAssistants, each a full copy of the one it started from.
 
-const SCOPED = ['brainProvider', 'model', 'effort', 'agentModel', 'worker', 'anthropicModel', 'geminiModel', 'ollamaModel',
+const SCOPED = ['brainProvider', 'reactorAgent', 'model', 'effort', 'agentModel', 'worker', 'anthropicModel', 'geminiModel', 'ollamaModel',
   'kokoroVoice', 'kokoroSpeed', 'edgeVoice', 'nativeVoice', 'elevenLabsVoiceId', 'wakeWords'];
 
 // What an assistant specialises in. A role shapes what it pays attention to and offers to do; every

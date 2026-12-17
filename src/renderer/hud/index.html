@@ -6,7 +6,7 @@
 <title>J.A.R.V.I.S</title>
 <link rel="stylesheet" href="hud.css?v=41">
 <link rel="stylesheet" href="../themes.css">
-<link rel="stylesheet" href="hud-next.css?v=1">
+<link rel="stylesheet" href="hud-next.css?v=2">
 <script src="../themes.js"></script>
 <script>(function(){var q=new URLSearchParams(location.search);jarvisTheme.apply(q.get('theme')||undefined,q.get('mode')||undefined);})();</script>
 </head>
@@ -82,6 +82,12 @@
 
     <!-- right column: what is running now, then the conversation -->
     <div id="tr">
+      <section id="approval" class="appr" hidden aria-live="assertive">
+        <small id="appr-who">An agent asks</small>
+        <b id="appr-title"></b>
+        <span id="appr-detail"></span>
+        <div class="appr-btns"><button class="btn small" id="appr-no">Don't allow</button><button class="btn small primary" id="appr-yes">Allow</button></div>
+      </section>
       <section id="running" aria-label="Running now">
         <button type="button" class="h fold" id="run-fold" aria-expanded="false" aria-controls="run-list"><span>Running now</span><em id="run-count"></em><svg class="chev" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
         <div id="run-list"></div>
@@ -275,7 +281,9 @@
           <ul class="rows form">
             <li><b>Thinks with<small>What answers you straight away</small></b><select data-s="brainProvider" id="ag-brain">
               <option value="auto">Best available</option><option value="claude-code">Claude Code</option>
-              <option value="anthropic">Anthropic API</option><option value="gemini">Gemini</option><option value="ollama">Ollama (on this Mac)</option></select></li>
+              <option value="anthropic">Anthropic API</option><option value="gemini">Gemini</option><option value="ollama">Ollama (on this Mac)</option>
+              <option value="reactor">Harness agent</option></select></li>
+            <li data-brain="reactor"><b>Harness agent<small>Codex, Gemini CLI, OpenCode, Hermes… set up in Settings › Harnesses</small></b><select data-s="reactorAgent" id="ag-reactor-agent"></select></li>
             <li data-brain="auto claude-code"><b>Model</b><select data-s="model"><option value="haiku">Haiku (fastest)</option><option value="sonnet">Sonnet (balanced)</option><option value="opus">Opus (smartest)</option></select></li>
             <li data-brain="auto claude-code"><b>Effort<small>How hard it thinks before answering</small></b><select data-s="effort"><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option></select></li>
             <li data-brain="anthropic"><b>Model</b><input class="key" data-s="anthropicModel" list="ag-anthropic-models" spellcheck="false"><datalist id="ag-anthropic-models"><option value="claude-opus-5-5"><option value="claude-sonnet-5-5"><option value="claude-haiku-5-5"></datalist></li>
@@ -384,6 +392,7 @@
         <button class="navitem" data-section="brain">Brains &amp; keys<small id="sc-brain">—</small></button>
         <button class="navitem" data-section="skills">Skills<small id="sc-skills">From your Claude Code</small></button>
         <button class="navitem" data-section="extensions">MCP servers<small id="sc-ext">From your Claude Code</small></button>
+        <button class="navitem" data-section="harnesses">Harnesses<small id="sc-rx">Codex, Gemini CLI, OpenCode, Hermes…</small></button>
         <button class="navitem" data-section="devices">Devices<small id="sc-devices">Your other computers</small></button>
         <button class="navitem" data-section="access">Access<small id="sc-access">—</small></button>
         <button class="navitem" data-section="ears">Listening<small id="sc-ears">—</small></button>
@@ -528,6 +537,24 @@
           </div>
         </div>
 
+        <div class="sp" data-page="harnesses">
+          <p class="lead">Harnesses are the agent programs JARVIS can think with besides its own: Claude Code, Codex, Gemini CLI, OpenCode, Hermes, OpenClaw, Amp, or a small built-in loop for an API key. A profile is a harness with its settings; an agent runs on a profile. Put an assistant on an agent in Agents › Thinks with.</p>
+          <p class="note" id="rx-note"></p>
+          <h3>Harnesses <button class="btn small" id="rx-refresh">Check</button></h3>
+          <ul class="picks" id="rx-harnesses"></ul>
+          <pre class="rx-test" id="rx-test" hidden></pre>
+          <h3>Agents</h3>
+          <ul class="picks" id="rx-agents"></ul>
+          <h3>Routes</h3>
+          <ul class="picks" id="rx-routes"></ul>
+          <h3>Connectors</h3>
+          <ul class="picks" id="rx-connectors"></ul>
+          <div class="group plain">
+            <p class="note">Change these in the file, or from a terminal: <code>jarvis profile create</code>, <code>jarvis agent</code>, <code>jarvis route</code>, <code>jarvis connectors add</code> and <code>jarvis harness add</code>. <code>jarvis harness help</code> lists them all.</p>
+            <div class="pickbar"><button class="btn" id="rx-open">Open the file</button><code id="rx-file"></code></div>
+          </div>
+        </div>
+
         <div class="sp" data-page="access">
           <p class="lead">What macOS lets JARVIS do. Allow what you need; optional ones can wait.</p>
           <div class="group">
@@ -646,7 +673,7 @@
 </div>
 
 <script src="three.min.js"></script>
-<script src="hud.js?v=41"></script>
+<script src="hud.js?v=42"></script>
 <script src="settings.js?v=5"></script>
 </body>
 </html>
