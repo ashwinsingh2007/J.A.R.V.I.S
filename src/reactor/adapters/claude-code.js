@@ -47,6 +47,8 @@ class StreamJsonSession extends BaseSession {
         a.push('--permission-mode', s.permissionMode);
       }
       if (Array.isArray(s.disallowedTools) && s.disallowedTools.length) a.push('--disallowedTools', s.disallowedTools.join(','));
+      // Tools that may run without asking (a background run can't stop to ask), e.g. Reactor's own mcp__jarvis__*.
+      if (Array.isArray(s.allowedTools) && s.allowedTools.length) a.push('--allowedTools', s.allowedTools.join(','));
       if (s.effort) a.push('--effort', s.effort);
       if (this.claudeSession) a.push('--resume', this.claudeSession);
     }

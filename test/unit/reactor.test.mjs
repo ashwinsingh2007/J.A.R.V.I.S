@@ -268,3 +268,41 @@ after(() => {
   const open = process.getActiveResourcesInfo().filter((r) => !['TTYWrap', 'Timeout'].includes(r));
   if (open.length) console.error('still open after the tests:', open.join(', '));
 });
+
+describe('Reactor as an MCP server', () => {
+  const { McpClient } = require(`${R}/kit/mcp-client.js`);
+  const net = require('node:net');
+  const SERVER = `${R}/mcp/server.js`;
+  const start = (env) => new McpClient({ name: 'jarvis', command: process.execPath, args: [SERVER], env }).start();
+
+  test('with JARVIS running: tools go to its socket', async () => {
+    const dir = tmp(); const seen = [];
+    const sock = net.createServer((c) => c.on('data', (d) => {
+      const q = JSON.parse(String(d).trim()); seen.push(q.op);
+      const out = q.op === 'ask-person' ? { ok: true, answer: 'yes', text: 'The user said yes.' } : q.op === 'rx-run' ? { ok: true, text: 'pong', agent: q.agent, harness: 'codex' } : q.op === 'rx-jobs' ? { ok: true, jobs: [{ agent: 'friday', harness: 'codex', status: 'running', title: 'fix it' }] } : { ok: true, text: 'done' };
+      c.end(JSON.stringify(out) + '\n');
+    }));
+    await new Promise((r) => sock.listen(path.join(dir, 'jarvis.sock'), r));
+    const c = await start({ JARVIS_STATE_DIR: dir });
+    try {
+      assert.deepEqual(c.tools.map((t) => t.name), ['delegate', 'jobs', 'ask_person', 'notify', 'remember']);
+      assert.equal((await c.call('delegate', { task: 'ping', agent: 'friday' })).text, 'friday (codex): pong');
+      assert.equal((await c.call('ask_person', { question: 'Send it?' })).text, 'The user said yes.');
+      assert.match((await c.call('jobs', {})).text, /friday on codex: running/);
+      assert.equal((await c.call('notify', { text: 'hi' })).ok, true);
+      assert.equal((await c.call('remember', { fact: 'likes tea' })).ok, true);
+      assert.deepEqual(seen, ['rx-run', 'ask-person', 'rx-jobs', 'notify', 'remember']);
+    } finally { c.close(); sock.close(); }
+  });
+
+  test('without JARVIS: delegate runs on a local Reactor, the rest say JARVIS is not running', async () => {
+    const dir = tmp();
+    fs.writeFileSync(path.join(dir, 'reactor.json'), JSON.stringify({ harnesses: { fake: { acp: ACP } }, profiles: { q: { harness: 'fake', access: 'cli' } }, agents: { friday: { profile: 'q' } } }));
+    const c = await start({ JARVIS_STATE_DIR: dir });
+    try {
+      assert.equal((await c.call('delegate', { task: 'ping', agent: 'friday' })).text, 'friday (fake): pong');
+      const r = await c.call('ask_person', { question: 'ok?' });
+      assert.equal(r.ok, false); assert.match(r.text, /not running/);
+    } finally { c.close(); }
+  });
+});

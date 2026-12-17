@@ -231,13 +231,7 @@ class Orchestrator extends EventEmitter {
     });
     // A harness running under Reactor asks before an action: a card on the HUD, a spoken question, and the
     // next "yes" or "no" answers it. Nothing is approved without an answer.
-    brain.on('approval', (a) => {
-      this.pendingHarnessApproval = a;
-      hud.send('approval', { ...a, open: true });
-      const who = a.agent ? a.agent.charAt(0).toUpperCase() + a.agent.slice(1) : 'The agent';
-      if (this.source.out) this.source.out({ t: 'tool', text: `${who} wants to: ${a.title}. Answer yes or no.` });
-      if (this.speaksAloud && this.awake && !this.disabled) speaker.speak(`${who} wants to ${a.title.replace(/^[A-Z]/, (c) => c.toLowerCase())}. Shall I let it, ${this.cfg.honorific}?`);
-    });
+    brain.on('approval', (a) => this.raiseHarnessApproval(a));
     brain.on('tool', (t) => {
       hud.send('tool', t);
       if (this.source.out) this.source.out({ t: 'tool', text: t.summary });
@@ -867,13 +861,31 @@ class Orchestrator extends EventEmitter {
     log(`standby ${on ? 'on' : 'off'}`);
   }
 
-  /** Answers the approval a Reactor harness is waiting on (from the HUD card or a spoken yes/no). */
+  /**
+   * A harness under Reactor (the brain's own, or a job another agent started) asks before an action, or an
+   * agent asks the user a yes/no question (ask_person): a card on the HUD, a spoken question, and the next
+   * "yes" or "no" answers it. a: { job, id, title, detail, agent, harness, answer(allow) }.
+   */
+  raiseHarnessApproval(a) {
+    if (this.pendingHarnessApproval) this.answerHarnessApproval(false);   // one question at a time: the older one is refused
+    this.pendingHarnessApproval = a;
+    const { answer, ...shown } = a;
+    this.hud.send('approval', { ...shown, open: true });
+    const who = a.agent ? a.agent.charAt(0).toUpperCase() + a.agent.slice(1) : 'An agent';
+    const q = a.question ? `${who} asks: ${a.title}` : `${who} wants to ${a.title.replace(/^[A-Z]/, (c) => c.toLowerCase())}. Shall I let it, ${this.cfg.honorific}?`;
+    if (this.source && this.source.out) this.source.out({ t: 'tool', text: `${q} Answer yes or no.` });
+    if (this.speaksAloud && this.awake && !this.disabled) this.speaker.speak(q);
+  }
+
+  /** Answers the waiting approval or question (from the HUD card or a spoken yes/no). Unanswered means no. */
   answerHarnessApproval(allow, id) {
     const a = this.pendingHarnessApproval;
-    if (!a || (id && id !== a.id) || !this.brain.answer) return false;
+    if (!a || (id && id !== a.id)) return false;
     this.pendingHarnessApproval = null;
-    this.hud.send('approval', { ...a, open: false, allow });
-    return this.brain.answer(a.job, a.id, allow);
+    const { answer, ...shown } = a;
+    this.hud.send('approval', { ...shown, open: false, allow });
+    if (answer) return answer(allow);
+    return this.brain.answer ? this.brain.answer(a.job, a.id, allow) : false;
   }
 
   newConversation() {

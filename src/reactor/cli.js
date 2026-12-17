@@ -18,6 +18,7 @@ const HELP = `Harnesses, profiles, routes and connectors (saved in ~/.jarvis/rea
   jarvis harness add <folder>               install a harness plugin (asks first)
   jarvis harness remove <id>                forget a plugin or ACP harness
   jarvis harness check                      check the whole config for problems
+  jarvis harness mcp                        how to give any agent JARVIS's tools (delegate, ask_person…)
 
   jarvis profile list
   jarvis profile create <name> --harness <id> [--access cli|api-key|local|attach]
@@ -118,6 +119,20 @@ class Cli {
         if (!f.yes && !(await this.ask('Install it? [y/N] '))) { this.out('Not installed.'); return 1; }
         this.cfg.harnesses[m.id] = { ...(this.cfg.harnesses[m.id] || {}), plugin: dir };
         return this.save();
+      }
+      case 'mcp': {
+        // How to give any harness JARVIS's own tools (delegate, jobs, ask_person, notify, remember).
+        const server = path.join(__dirname, 'mcp', 'server.js');
+        const node = process.execPath;
+        this.out(`JARVIS's MCP server: ${server}\nIt gives an agent: delegate, jobs, ask_person, notify, remember.\n`);
+        this.out(`Claude Code   claude mcp add jarvis -- "${node}" "${server}"`);
+        this.out(`Codex CLI     codex mcp add jarvis -- "${node}" "${server}"`);
+        this.out(`Gemini CLI    gemini mcp add jarvis "${node}" "${server}"`);
+        this.out(`OpenCode      in opencode.json: "mcp": { "jarvis": { "type": "local", "command": ["${node}", "${server}"] } }`);
+        this.out(`Hermes        in ~/.hermes/config.yaml:\n                mcp_servers:\n                  jarvis:\n                    command: "${node}"\n                    args: ["${server}"]`);
+        this.out(`Anything else { "command": "${node}", "args": ["${server}"] }`);
+        this.out('\nHarnesses that JARVIS starts itself get it when you add it as a connector: jarvis connectors add jarvis "' + node + '" "' + server + '"');
+        return 0;
       }
       case 'remove': {
         const id = f._[0];

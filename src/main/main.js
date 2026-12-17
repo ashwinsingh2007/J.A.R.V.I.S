@@ -398,6 +398,14 @@ async function extensionsAction(name, msg = {}) {
 }
 
 /** Reactor agents an assistant can run on (Settings › Harnesses, ~/.jarvis/reactor.json). */
+/** Approvals from jobs other agents started (not the brain's own turn): the same card and spoken question. */
+function watchReactorApprovals() {
+  require('./reactor-host').get().on('approval', (job, e) => {
+    if (orch.brain.job && orch.brain.job.id === job.id) return;
+    orch.raiseHarnessApproval({ job: job.id, id: e.id, title: e.title, detail: e.detail, agent: job.agent, harness: job.harness, answer: (allow) => require('./reactor-host').get().answer(job.id, e.id, allow) });
+  });
+}
+
 function reactorAgents() { try { return require('./reactor-host').agentNames(); } catch (e) { log(`reactor: ${e.message}`); return []; } }
 
 /**
@@ -485,6 +493,7 @@ function startDevices() {
   devices.on('act', (p, a) => remoteAct(p, a));
   devices.start().catch((e) => log(`devices: couldn't start: ${e.message}`));
   serveInbox();
+  try { watchReactorApprovals(); } catch (e) { log(`reactor: ${e.message}`); }
 }
 
 // The HUD events another of the user's devices needs to show this one in full: system and services,
@@ -597,6 +606,7 @@ function serveInbox() {
         out = e.state === 'paired' ? { ok: true, text: `Paired with ${e.name}.` } : { ok: false, text: e.state === 'expired' ? 'The code ran out.' : 'Nothing paired in 3 minutes.' };
       }
       else if (q.op === 'agent') out = await terminalAgent(String(q.name || ''));
+      else if (RX_OPS[q.op]) out = await RX_OPS[q.op](q);
       else if (TERMINAL_OPS[q.op]) out = TERMINAL_OPS[q.op]();
       else out = { ok: false, text: 'Unknown request.' };
       try { c.end(JSON.stringify(out) + '\n'); } catch {}
@@ -608,6 +618,42 @@ function serveInbox() {
   server.listen(sock, () => { try { fs.chmodSync(sock, 0o600); } catch {} });
   process.umask(mask);
 }
+
+/**
+ * Requests from Reactor's MCP server (src/reactor/mcp/server.js), which any agent can use: hand a task to
+ * another agent, see the jobs, tell or ask the user, remember a fact. Each still goes through approvals.
+ */
+const RX_OPS = {
+  'rx-run': async (q) => {
+    const text = String(q.text || '').slice(0, 8000);
+    if (!text) return { ok: false, text: 'No task given.' };
+    const job = require('./reactor-host').get().run({ agent: q.agent || undefined, work: q.work || undefined, text, title: String(q.title || '').slice(0, 80) });
+    hud && hud.send('tool', { name: 'delegate', summary: `delegate: ${job.agent || '?'} · ${text.slice(0, 80)}` });
+    const r = await Promise.race([job.done, new Promise((res) => setTimeout(() => { require('./reactor-host').get().cancel(job.id); res({ ok: false, error: 'it took longer than 30 minutes and was stopped' }); }, 30 * 60000))]);
+    return { ok: !!r.ok, text: r.ok ? r.text : r.error || 'It did not finish.', agent: job.agent, harness: job.harness, job: job.id };
+  },
+  'rx-jobs': async () => ({ ok: true, jobs: require('./reactor-host').get().list().slice(-20) }),
+  notify: async (q) => {
+    const text = String(q.text || '').slice(0, 500);
+    if (!text) return { ok: false, text: 'Nothing to say.' };
+    hud && hud.send('notice', { text });
+    orch.speakNow(text);
+    return { ok: true, text: 'Told the user.' };
+  },
+  remember: async (q) => {
+    const fact = String(q.text || '').slice(0, 500);
+    if (!fact) return { ok: false, text: 'Nothing to remember.' };
+    orch.memory.add(fact, 'other');
+    return { ok: true, text: 'Remembered.' };
+  },
+  'ask-person': (q) => new Promise((resolve) => {
+    const question = String(q.text || '').slice(0, 300);
+    if (!question) return resolve({ ok: false, text: 'No question given.' });
+    const id = `ask-${Date.now()}`;
+    const timer = setTimeout(() => { orch.answerHarnessApproval(false, id); }, 5 * 60000);
+    orch.raiseHarnessApproval({ job: null, id, title: question, question: true, agent: String(q.from || 'an agent').slice(0, 30), answer: (yes) => { clearTimeout(timer); resolve({ ok: true, answer: yes ? 'yes' : 'no', text: yes ? 'The user said yes.' : 'The user said no (or did not answer).' }); return true; } });
+  }),
+};
 
 /** The jarvis command's requests besides 'say'. */
 const TERMINAL_OPS = {
