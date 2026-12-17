@@ -687,11 +687,12 @@
   function xNote(text, bad) { for (const id of ['x-note', 'k-note']) { $(id).textContent = text || ''; $(id).classList.toggle('bad', !!bad); } }
   const busy = (text) => xNote(text);
   // ---------- Settings › Harnesses (Reactor) ----------
-  let rxTesting = '';
+  let rxTesting = '', rxStatus = null;
   function renderReactor(e) {
     if (e.testing) { rxTesting = e.testing; const t = $('rx-test'); t.hidden = false; t.textContent = `Checking ${e.testing}… this sends a few short prompts.`; return; }
     if (e.error) { $('rx-note').textContent = e.error; return; }
     rxTesting = '';
+    if (e.harnesses) { rxStatus = e; homeSoon(); }
     const hs = e.harnesses || [];
     const live = hs.filter((h) => h.installed || h.running).length;
     $('sc-rx').textContent = `${live} of ${hs.length} ready · ${Object.keys(e.agents || {}).length} agents`;
@@ -1689,8 +1690,15 @@
       mcp.push({ name, sub: ok ? 'Connected' : bad ? (/auth/i.test(m.status) ? 'Needs sign-in' : 'Not working') : (m.status || 'Unknown'), glyph, letter: (name.trim()[0] || '?').toUpperCase(),
         st: ok ? 'ok' : bad ? 'warn' : 'off', live: !!(tool && tool[3] && squash(tool[3]) === squash(m.name)), go: () => openSettings('extensions') });
     });
+    // Agent programs JARVIS can think with (Reactor): ready, signed out, running or not installed.
+    const harn = ((rxStatus && rxStatus.harnesses) || []).map((h) => {
+      const ready = h.running || (h.installed && h.signedIn !== false);
+      return { name: h.label, sub: h.running ? 'Running' : h.installed ? (h.signedIn === false ? 'Not signed in' : 'Ready') : 'Not installed',
+        glyph: h.id === 'builtin' ? 'brain' : '', letter: (h.label.trim()[0] || '?').toUpperCase(), st: ready ? 'ok' : h.installed ? 'warn' : 'off', go: () => openSettings('harnesses') };
+    });
     return {
       connections: { title: 'Connections', glyph: 'link', items: conn, manage: () => openSettings('extras'), count: (l) => `${l.filter((x) => x.st === 'ok').length} of ${l.length} on` },
+      harnesses: { title: 'Harnesses', glyph: 'term', items: harn, manage: () => openSettings('harnesses'), count: (l) => `${l.filter((x) => x.st === 'ok').length} of ${l.length} ready` },
       mcp: { title: 'MCP servers', glyph: 'mcp', items: mcp, manage: () => openSettings('extensions'), count: (l) => `${l.filter((x) => x.st === 'ok').length} of ${l.length} connected` },
     };
   }

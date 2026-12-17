@@ -498,6 +498,8 @@ function startDevices() {
   devices.start().catch((e) => log(`devices: couldn't start: ${e.message}`));
   serveInbox();
   try { watchReactorApprovals(); } catch (e) { log(`reactor: ${e.message}`); }
+  // The dock's Harnesses stack: which agent programs are here, checked once a few seconds after start.
+  setTimeout(() => reactorAction('rx:list'), 4000);
 }
 
 // The HUD events another of the user's devices needs to show this one in full: system and services,
