@@ -269,7 +269,7 @@ ipcMain.handle('setup:save', (e, patch) => (fromSetup(e) ? setupSave(patch) : fa
 
 // Settings the HUD can change live. Keys, Telegram and the brain provider stay in Setup.
 const HUD_KEYS = ['ttsEngine', 'kokoroVoice', 'kokoroSpeed', 'edgeVoice', 'nativeVoice', 'elevenLabsModel',
-  'sttEngine', 'appleSpeech', 'speechLocale', 'commandSilenceSeconds', 'requireEndWord', 'echoCancel', 'voiceVolume', 'voiceMuted',
+  'sttEngine', 'appleSpeech', 'speechLocale', 'endOfSpeech', 'commandSilenceSeconds', 'requireEndWord', 'echoCancel', 'voiceVolume', 'voiceMuted',
   'model', 'effort', 'agentModel', 'screenControl', 'morningBriefing', 'checkIns', 'honorific', 'announceSessions', 'autoHide', 'worker', 'greetOnStart'];
 // Keys that apply without a restart. Never in HUD_KEYS: those values are sent to the HUD.
 const LIVE_SECRETS = ['elevenLabsApiKey'];

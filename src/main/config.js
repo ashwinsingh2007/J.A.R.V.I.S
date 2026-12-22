@@ -45,7 +45,8 @@ const DEFAULTS = {
   sttEngine: 'apple',             // apple (on-device) | elevenlabs (Scribe realtime)
   speechLocale: 'en-US',
   appleSpeech: 'instant',         // instant (classic dictation, word by word) | accurate (SpeechAnalyzer, ~1 s updates)
-  commandSilenceSeconds: 1.5,
+  endOfSpeech: 'smart',           // smart (an on-device model hears when you've finished, see turn.js) | timer (a fixed pause)
+  commandSilenceSeconds: 1.5,     // the timer's pause; with smart, only used when the model can't be asked
   pauseGraceSeconds: 6.0,
   endWords: ['over', 'over and out'],
   requireEndWord: false,
@@ -158,6 +159,7 @@ const ENUMS = {
   brainProvider: ['auto', 'claude-code', 'anthropic', 'gemini', 'ollama', 'reactor'],
   sttEngine: ['apple', 'elevenlabs'],
   appleSpeech: ['instant', 'accurate'],
+  endOfSpeech: ['smart', 'timer'],
   echoCancel: ['auto', 'always'],
   ttsEngine: ['kokoro', 'elevenlabs', 'edge', 'native'],
   effort: ['low', 'medium', 'high'],

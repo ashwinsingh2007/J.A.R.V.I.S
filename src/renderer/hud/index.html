@@ -582,7 +582,8 @@
                 <option value="en-US">English (US)</option><option value="en-GB">English (UK)</option><option value="en-IN">English (India)</option>
                 <option value="en-AU">English (Australia)</option><option value="hi-IN">Hindi</option><option value="de-DE">German</option>
                 <option value="fr-FR">French</option><option value="es-ES">Spanish</option></select></li>
-              <li><b>Pause before sending</b><span class="unit"><input data-key="commandSilenceSeconds" type="number" min="0.5" max="15" step="0.5"><i>s</i></span></li>
+              <li><b>End of speech<small>Smart hears whether you've finished or are only thinking</small></b><select data-key="endOfSpeech"><option value="smart">Smart: on-device model</option><option value="timer">Timer: after a fixed pause</option></select></li>
+              <li><b>Pause before sending<small>With Smart, only used if the model can't run</small></b><span class="unit"><input data-key="commandSilenceSeconds" type="number" min="0.5" max="15" step="0.5"><i>s</i></span></li>
               <li><b>Echo cancellation<small>Stops the assistant hearing its own voice</small></b><select data-key="echoCancel"><option value="auto">While talking or music plays</option><option value="always">Always on (uses more power)</option></select></li>
               <li><b>Only send when I say “over”</b><label class="tog"><input data-key="requireEndWord" type="checkbox"><span></span></label></li>
             </ul>
@@ -673,7 +674,7 @@
 </div>
 
 <script src="three.min.js"></script>
-<script src="hud.js?v=43"></script>
+<script src="hud.js?v=44"></script>
 <script src="settings.js?v=6"></script>
 </body>
 </html>

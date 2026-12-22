@@ -42,7 +42,8 @@
     "check": "node test/check.mjs",
     "test": "node --test \"test/unit/*.test.mjs\"",
     "test:e2e": "node test/e2e.mjs all",
-    "test:reactor-app": "node test/reactor-app.mjs"
+    "test:reactor-app": "node test/reactor-app.mjs",
+    "test:turn": "node test/turn-e2e.mjs"
   },
   "devDependencies": {
     "@electron/packager": "^20.3.1",

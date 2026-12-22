@@ -9,6 +9,9 @@ import Speech
 //   jarvis-ears [--locale en-US] [--vocab "a|b|c"] [--engine analyzer|dictation]
 //   analyzer: SpeechAnalyzer (macOS 26+), more accurate, updates about once a second.
 //   dictation: the classic SFSpeechRecognizer, updates word by word.
+//   --feed <file.jsonl>: for tests. No microphone: WAV files named in the file ({"wav":"/x.wav"}, one per
+//   line, 16 kHz mono) are heard at real-time speed, with silence between them, through the same sound
+//   gate, recogniser and pcm path as the microphone. Logs "feed: start/end <name>" at each file's edges.
 //
 // In a quiet room the recogniser hears nothing (see SoundGate): it gets the audio from just before a
 // sound until a few seconds after it, and all of it while a command is being heard.
@@ -31,7 +34,7 @@ func emit(_ obj: [String: Any]) {
 }
 func log(_ msg: String) { emit(["type": "log", "msg": msg]) }
 
-var argLocale = "en-US", argVocab: [String] = [], argEngine = "analyzer"
+var argLocale = "en-US", argVocab: [String] = [], argEngine = "analyzer", argFeed: String? = nil
 do {
     let a = CommandLine.arguments
     var i = 1
@@ -39,6 +42,7 @@ do {
         if a[i] == "--locale", i + 1 < a.count { argLocale = a[i + 1]; i += 1 }
         else if a[i] == "--vocab", i + 1 < a.count { argVocab = a[i + 1].split(separator: "|").map(String.init); i += 1 }
         else if a[i] == "--engine", i + 1 < a.count { argEngine = a[i + 1]; i += 1 }
+        else if a[i] == "--feed", i + 1 < a.count { argFeed = a[i + 1]; i += 1 }
         i += 1
     }
 }
@@ -270,8 +274,10 @@ final class Ears: NSObject {
     }
 
     func start() {
-        NotificationCenter.default.addObserver(self, selector: #selector(configChanged), name: .AVAudioEngineConfigurationChange, object: engine)
-        do { try startEngine() } catch { emit(["type": "error", "msg": "microphone failed: \(error.localizedDescription)"]); return }
+        if let feedPath = argFeed { startFeed(feedPath) } else {
+            NotificationCenter.default.addObserver(self, selector: #selector(configChanged), name: .AVAudioEngineConfigurationChange, object: engine)
+            do { try startEngine() } catch { emit(["type": "error", "msg": "microphone failed: \(error.localizedDescription)"]); return }
+        }
         resetGate()
         running = true
         do {
@@ -319,7 +325,7 @@ final class Ears: NSObject {
     func setEcho(_ on: Bool) {
         guard on != echoOn else { return }
         echoOn = on
-        guard running, !suspended else { return }
+        guard running, !suspended, argFeed == nil else { return }
         endTask()
         engine.inputNode.removeTap(onBus: 0)
         engine.stop()
@@ -336,6 +342,7 @@ final class Ears: NSObject {
         guard running, !suspended else { return }
         suspended = true
         endTask()
+        if argFeed != nil { resetGate(); return }
         engine.inputNode.removeTap(onBus: 0)
         engine.stop()
         try? engine.inputNode.setVoiceProcessingEnabled(false)
@@ -346,7 +353,7 @@ final class Ears: NSObject {
     func resume() {
         guard running, suspended else { return }
         suspended = false
-        do { try startEngine() } catch { log("resume failed: \(error)") }
+        if argFeed == nil { do { try startEngine() } catch { log("resume failed: \(error)") } }
         resetGate()
         restartTask()
         log("audio resumed")
@@ -366,22 +373,91 @@ final class Ears: NSObject {
         let mono = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: format.sampleRate, channels: 1, interleaved: false)!
         input.removeTap(onBus: 0)
         input.installTap(onBus: 0, bufferSize: 2048, format: format) { [weak self] buffer, _ in
-            guard let self, !self.muted else { return }
-            let b = Self.monoCopy(buffer, to: mono)
-            let level = Self.rms(b)
-            if self.pcmOn { self.pushPCM(b) }
-            self.hear(b, level: level)
-            // The HUD only shows the level while a command is being heard.
-            let now = Date()
-            if self.armed, now.timeIntervalSince(self.lastLevelAt) > 0.066 {
-                self.lastLevelAt = now
-                emit(["type": "level", "v": Double(level)])
-            }
+            guard let self else { return }
+            self.heard(Self.monoCopy(buffer, to: mono))
         }
         engine.prepare()
         try engine.start()
         let name = AudioDevices.inputDevices().first { $0.id == AudioDevices.defaultInput() }?.name ?? "?"
         log("engine started, input '\(name)' \(Int(format.sampleRate)) Hz x\(format.channelCount)")
+    }
+
+    /// One mono buffer of sound, from the microphone or the test feed.
+    private func heard(_ b: AVAudioPCMBuffer) {
+        guard !muted, !suspended || argFeed == nil else { return }
+        let level = Self.rms(b)
+        if pcmOn { pushPCM(b) }
+        hear(b, level: level)
+        // The HUD only shows the level while a command is being heard.
+        let now = Date()
+        if armed, now.timeIntervalSince(lastLevelAt) > 0.066 {
+            lastLevelAt = now
+            emit(["type": "level", "v": Double(level)])
+        }
+    }
+
+    // MARK: test feed
+
+    private var feedTimer: DispatchSourceTimer?
+    private var feedQueue: [String] = []
+    private var feedSamples: [Float] = []
+    private var feedPos = 0
+    private var feedName = ""
+    private var feedOffset: UInt64 = 0
+
+    /// Hears WAV files listed in `path` instead of the microphone, 100 ms at a time, in real time.
+    private func startFeed(_ path: String) {
+        let format = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: 16000, channels: 1, interleaved: false)!
+        let frames: AVAudioFrameCount = 1600
+        let t = DispatchSource.makeTimerSource(queue: DispatchQueue(label: "ears.feed"))
+        t.schedule(deadline: .now(), repeating: .milliseconds(100), leeway: .milliseconds(2))
+        t.setEventHandler { [weak self] in
+            guard let self else { return }
+            self.pollFeed(path)
+            guard let b = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: frames), let ch = b.floatChannelData?[0] else { return }
+            b.frameLength = frames
+            for i in 0..<Int(frames) {
+                if self.feedPos < self.feedSamples.count { ch[i] = self.feedSamples[self.feedPos]; self.feedPos += 1 } else { ch[i] = 0 }
+            }
+            if !self.feedName.isEmpty && self.feedPos >= self.feedSamples.count {
+                log("feed: end \(self.feedName)")
+                self.feedName = ""
+            }
+            if self.feedName.isEmpty, !self.feedQueue.isEmpty { self.loadFeed(self.feedQueue.removeFirst()) }
+            self.heard(b)
+        }
+        feedTimer = t
+        t.resume()
+        log("feed: hearing files listed in \(path) instead of the microphone")
+    }
+
+    private func pollFeed(_ path: String) {
+        guard let h = FileHandle(forReadingAtPath: path) else { return }
+        defer { try? h.close() }
+        let size = (try? h.seekToEnd()) ?? 0
+        guard size > feedOffset else { return }
+        try? h.seek(toOffset: feedOffset)
+        let data = h.readData(ofLength: Int(size - feedOffset))
+        guard let nl = data.lastIndex(of: 0x0A) else { return }
+        feedOffset += UInt64(nl - data.startIndex + 1)
+        for line in data[data.startIndex...nl].split(separator: 0x0A) {
+            if let o = try? JSONSerialization.jsonObject(with: Data(line)) as? [String: Any], let w = o["wav"] as? String { feedQueue.append(w) }
+        }
+    }
+
+    private func loadFeed(_ path: String) {
+        do {
+            let f = try AVAudioFile(forReading: URL(fileURLWithPath: path), commonFormat: .pcmFormatFloat32, interleaved: false)
+            guard f.processingFormat.sampleRate == 16000, f.processingFormat.channelCount == 1,
+                  let b = AVAudioPCMBuffer(pcmFormat: f.processingFormat, frameCapacity: AVAudioFrameCount(f.length)) else {
+                log("feed: \(path) is not 16 kHz mono"); return
+            }
+            try f.read(into: b)
+            feedSamples = Array(UnsafeBufferPointer(start: b.floatChannelData![0], count: Int(b.frameLength)))
+            feedPos = 0
+            feedName = URL(fileURLWithPath: path).lastPathComponent
+            log("feed: start \(feedName)")
+        } catch { log("feed: cannot read \(path): \(error)") }
     }
 
     @objc private func configChanged(_ n: Notification) {
@@ -620,13 +696,18 @@ FileHandle.standardInput.readabilityHandler = { h in
     }
 }
 
-AVCaptureDevice.requestAccess(for: .audio) { micOK in
+if argFeed != nil {
+    SFSpeechRecognizer.requestAuthorization { st in
+        if st != .authorized { emit(["type": "error", "msg": "Speech recognition permission denied."]); return }
+        DispatchQueue.main.async { ears.start() }
+    }
+} else { AVCaptureDevice.requestAccess(for: .audio) { micOK in
     guard micOK else { emit(["type": "error", "msg": "Microphone permission denied. Allow JARVIS in System Settings → Privacy & Security → Microphone."]); return }
     let go = { DispatchQueue.main.async { ears.start(); AudioDevices.emitList() } }
     SFSpeechRecognizer.requestAuthorization { st in
         if st != .authorized { emit(["type": "error", "msg": "Speech recognition permission denied. Allow JARVIS in System Settings → Privacy & Security → Speech Recognition."]); return }
         go()
     }
-}
+} }
 
 RunLoop.main.run()

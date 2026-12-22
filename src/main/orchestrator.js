@@ -7,6 +7,7 @@ const EventEmitter = require('events');
 const C = require('./config');
 const { log, run, clean, cutSources, SOURCES_START, paths, hhmm } = require('./util');
 const { Wake, matches, isCommand, WAKE_PHRASES, SLEEP_PHRASES, STANDBY_PHRASES } = require('./wake');
+const { Turn } = require('./turn');
 const Speaker = require('./speaker');
 const Music = require('./music');
 const YouTube = require('./youtube');
@@ -97,7 +98,10 @@ class Orchestrator extends EventEmitter {
     this.audio = audio;
     this.hud = hud;
     this.found = found;
-    this.wake = new Wake(cfg, ears);
+    this.turn = new Turn(cfg);
+    this.wake = new Wake(cfg, ears, this.turn);
+    ears.on('pcm', (b64) => this.turn.push(b64));
+    this.turn.on('ready', () => this.sendStats());
     this.speaker = new Speaker(cfg, audio);
     this.music = new Music(cfg, audio);
     this.youtube = new YouTube(cfg.musicVolume);
@@ -472,7 +476,7 @@ class Orchestrator extends EventEmitter {
       turns: this.turns, toolCalls: this.toolCalls, memories, sessionsActive: this.sessionsActive,
       assistant: this.cfg.assistant, assistantName: this.name,
       brainModel: this.brain.label, effort: this.brain.label.startsWith('claude code') ? this.cfg.effort : '',
-      brainReady: this.brain.isReady, tts: this.speaker.label, stt: this.ears.engineLabel, telegram: this.telegramStatus,
+      brainReady: this.brain.isReady, tts: this.speaker.label, stt: [this.ears.engineLabel, this.turn.label].filter(Boolean).join(' · '), telegram: this.telegramStatus,
       agents: [...this.progress.values()].map((e) => e.description),
     });
   }
@@ -485,6 +489,7 @@ class Orchestrator extends EventEmitter {
     if (has('ttsEngine', 'kokoroVoice', 'kokoroSpeed', 'edgeVoice', 'nativeVoice', 'elevenLabsModel') || (newKey && this.cfg.ttsEngine === 'elevenlabs')) this.speaker.reconfigure();
     if (has('speechLocale', 'appleSpeech')) { this.wake.restart(); this.ears.restart(); }
     if (has('echoCancel')) this.updateEcho();
+    if (has('endOfSpeech')) this.wake.syncTurn();
     if (has('voiceVolume', 'voiceMuted')) this.speaker.applyVolume();
     if ((has('sttEngine') || (newKey && this.cfg.sttEngine === 'elevenlabs')) && this.awake) { this.ears.setAwake(false); this.ears.setAwake(true); }
     if (has('model', 'effort', 'agentModel', 'honorific', 'screenControl') && this.brain.reconfigure) this.brain.reconfigure();
@@ -1080,6 +1085,7 @@ class Orchestrator extends EventEmitter {
 
   shutdown() {
     this.speaker.shutdown();
+    this.turn.stop();
     this.ears.stop();
     this.youtube.destroy();
     if (this.brain.kill) this.brain.kill(); else this.brain.cancel();

@@ -6,7 +6,7 @@
 // streamed (or billed) all day.
 //
 // events: 'ready', 'text' (text, final), 'level' (0..1), 'restarted',
-//         'devices' (list), 'error' (msg)
+//         'devices' (list), 'error' (msg), 'pcm' (base64 16 kHz s16le, while wantPcm asked for it)
 const fs = require('fs');
 const path = require('path');
 const os = require('os');
@@ -26,6 +26,7 @@ class Ears extends EventEmitter {
     this.cloudWanted = false;
     this.ws = null;
     this.cloud = { committed: '', partial: '', dropUntilCommit: false };
+    this.pcmFor = new Set();   // who needs the raw audio: 'cloud' (Scribe), 'turn' (end of speech)
   }
 
   get engineLabel() { return this.cfg.sttEngine === 'elevenlabs' ? 'elevenlabs scribe (awake) · apple (asleep)' : 'apple on-device'; }
@@ -33,6 +34,7 @@ class Ears extends EventEmitter {
   start() {
     if (!fs.existsSync(this.bin)) { this.emit('error', `Speech sidecar missing at ${this.bin}. Run npm run ears.`); return; }
     const args = ['--locale', this.cfg.speechLocale, '--vocab', this.vocab.join('|'), '--engine', this.cfg.appleSpeech === 'accurate' ? 'analyzer' : 'dictation'];
+    if (process.env.JARVIS_EARS_FEED) args.push('--feed', process.env.JARVIS_EARS_FEED);   // tests: WAV files instead of the mic
     const p = spawn(this.bin, args, { stdio: ['pipe', 'pipe', 'pipe'] });
     this.proc = p;
     jsonLines(p.stdout, (o) => this.onSidecar(o));
@@ -63,12 +65,13 @@ class Ears extends EventEmitter {
         if (this.isMuted) this.send({ cmd: 'mute', on: true });
         if (this.isSuspended) this.send({ cmd: 'suspend' });
         if (this.echoOn === false) this.send({ cmd: 'echo', on: false });
+        if (this.pcmFor.size) this.send({ cmd: 'pcm', on: true });
         this.emit('ready');
         break;
       case 'text': if (!this.cloudActive) this.emit('text', o.text, !!o.final); break;
       case 'level': this.emit('level', o.v); break;
       case 'restarted': if (!this.cloudActive) this.emit('restarted'); break;
-      case 'pcm': this.sendCloudAudio(o.b64); break;
+      case 'pcm': this.sendCloudAudio(o.b64); this.emit('pcm', o.b64); break;
       case 'devices': this.devices = o.list || []; this.emit('devices', this.devices); break;
       case 'file_text': { const j = this.fileJobs.get(o.id); if (j) { this.fileJobs.delete(o.id); j(o.text || ''); } break; }
       case 'log': log(`ears: ${o.msg}`); break;
@@ -98,6 +101,14 @@ class Ears extends EventEmitter {
   resume() { this.isSuspended = false; this.send({ cmd: 'resume' }); }
   listDevices() { this.send({ cmd: 'devices' }); }
   setInput(id) { this.inputId = id; this.send({ cmd: 'set_input', id }); }
+
+  /** Raw audio on or off for one reason; the sidecar sends it while any reason wants it. */
+  wantPcm(reason, on) {
+    const before = this.pcmFor.size > 0;
+    if (on) this.pcmFor.add(reason); else this.pcmFor.delete(reason);
+    const now = this.pcmFor.size > 0;
+    if (now !== before) this.send({ cmd: 'pcm', on: now });
+  }
 
   transcribeFile(file) {
     return new Promise((resolve) => {
@@ -137,13 +148,13 @@ class Ears extends EventEmitter {
       const ws = new WebSocket(`wss://api.elevenlabs.io/v1/speech-to-text/realtime?${q}`);
       this.ws = ws;
       this.cloud = { committed: '', partial: '', dropUntilCommit: false };
-      ws.onopen = () => { log('ears: elevenlabs stream open'); this.send({ cmd: 'pcm', on: true }); };
+      ws.onopen = () => { log('ears: elevenlabs stream open'); this.wantPcm('cloud', true); };
       ws.onmessage = (m) => this.onCloud(m.data);
       ws.onerror = (e) => log(`ears: elevenlabs error ${e.message || ''}`);
       ws.onclose = (e) => {
         log(`ears: elevenlabs closed (${e.code} ${e.reason || ''})`);
         if (this.ws === ws) this.ws = null;
-        this.send({ cmd: 'pcm', on: false });
+        this.wantPcm('cloud', false);
         if (this.cloudWanted) setTimeout(() => this.openCloud(), 1500);
       };
     } catch (e) {
@@ -154,7 +165,7 @@ class Ears extends EventEmitter {
   }
 
   closeCloud() {
-    this.send({ cmd: 'pcm', on: false });
+    this.wantPcm('cloud', false);
     const ws = this.ws;
     this.ws = null;
     if (ws) try { ws.close(); } catch {}

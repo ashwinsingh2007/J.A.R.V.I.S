@@ -2315,7 +2315,7 @@
       { id: 'r4', kind: 'reminder', text: 'Order a birthday gift for Priya.', due: at(10, 0, 5), repeat: null },
     ] });
     ev({ type: 'settings', brain: 'claude code · sonnet', hands: { ax: true, screen: true }, available: { kokoro: true, edge: true, elevenlabs: false },
-      values: { ttsEngine: 'kokoro', kokoroVoice: 'bm_george', kokoroSpeed: 1.05, sttEngine: 'apple', appleSpeech: 'instant', speechLocale: 'en-GB', commandSilenceSeconds: 2, requireEndWord: false,
+      values: { ttsEngine: 'kokoro', kokoroVoice: 'bm_george', kokoroSpeed: 1.05, sttEngine: 'apple', appleSpeech: 'instant', speechLocale: 'en-GB', endOfSpeech: 'smart', commandSilenceSeconds: 2, requireEndWord: false,
         model: 'sonnet', effort: 'low', agentModel: 'opus', morningBriefing: true, checkIns: 'sometimes', screenControl: true, honorific: 'sir', announceSessions: true, autoHide: true } });
     const fake = [
       { name: 'JARVIS brain', kind: 'jarvis', cwd: '~', status: 'working', ago: '2s ago', last: 'using Bash', modified: 11 },

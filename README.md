@@ -149,6 +149,8 @@ Without a signing identity, `./build.sh` signs ad hoc, so every build looks new 
 | “Yes” / “No” | Answers a waiting approval |
 | “Sleep” · “Standby” | Stop taking commands · mic off |
 
+Pause to think mid-sentence and it waits: a small on-device model ([Smart Turn](https://github.com/pipecat-ai/smart-turn)) hears whether you've finished, so a finished sentence goes about a second sooner than a fixed pause, and a pause for thought doesn't cut you off. Prefer the fixed pause, or saying “…over” at the end? Both are in **Settings › Listening**.
+
 From the terminal (`sh scripts/install-cli.sh` installs the `jarvis` command):
 
 ```sh
@@ -194,7 +196,7 @@ prompts/         personality and rules
 
 ## Credits
 
-Office Lounge music by Kevin MacLeod (incompetech.com), CC BY 4.0. Radio directory by radio-browser.info. Kokoro-82M by hexgrad, ONNX build by thewh1teagle. Three.js for the reactor.
+Office Lounge music by Kevin MacLeod (incompetech.com), CC BY 4.0. Radio directory by radio-browser.info. Kokoro-82M by hexgrad, ONNX build by thewh1teagle. Smart Turn v3 by Daily / Pipecat (BSD-2-Clause); the test recordings in `test/fixtures/turn` are from its CC BY 4.0 test set. Three.js for the reactor.
 
 JARVIS is an independent open-source project, not affiliated with or endorsed by Marvel, Disney, Anthropic, OpenAI, Google, Nous Research or the makers of the other harnesses. Their names are trademarks of their owners.
 
