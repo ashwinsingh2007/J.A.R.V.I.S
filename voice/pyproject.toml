@@ -1,0 +1,10 @@
+[project]
+name = "jarvis-voice"
+version = "0.1.0"
+description = "JARVIS's voice: a LiveKit Agents pipeline (VAD, speech to text, turn detection, the JARVIS brain, text to speech, interruptions)."
+requires-python = ">=3.11,<3.13"
+dependencies = [
+    "livekit-agents[openai,silero,turn-detector]==1.9.7",
+    "livekit-wakeword==2.2.0",
+    "python-dotenv>=1.0",
+]

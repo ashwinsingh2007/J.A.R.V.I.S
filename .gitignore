@@ -9,3 +9,6 @@ native/ears/.build/
 .DS_Store
 resources/jarvis-hands
 __pycache__/
+resources/livekit-server
+voice/.venv/
+voice/.test-*.log
