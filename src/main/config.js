@@ -41,6 +41,11 @@ const DEFAULTS = {
   ollamaUrl: 'http://127.0.0.1:11434',
   ollamaModel: 'llama3.2',
 
+  // Voice: livekit (LiveKit Agents: Whisper, LiveKit's turn detector, Kokoro, talk over it to interrupt; see voice/)
+  // or classic (the Swift ears and the speaker below). livekit falls back to classic until ./setup.sh has installed it.
+  voiceEngine: 'livekit',
+  speechPort: 8611,               // Speaches (the voice's speech to text and Kokoro), on 127.0.0.1
+
   // Ears
   sttEngine: 'apple',             // apple (on-device) | elevenlabs (Scribe realtime)
   speechLocale: 'en-US',
@@ -156,6 +161,7 @@ function load(asId) {
 
 const ENUMS = {
   brainProvider: ['auto', 'claude-code', 'anthropic', 'gemini', 'ollama', 'reactor'],
+  voiceEngine: ['livekit', 'classic'],
   sttEngine: ['apple', 'elevenlabs'],
   appleSpeech: ['instant', 'accurate'],
   echoCancel: ['auto', 'always'],

@@ -65,6 +65,75 @@ class Wake extends EventEmitter {
     this.setNames();
     ears.on('text', (t, f) => this.handle(t, f));
     ears.on('restarted', () => this.taskRestarted());
+    // The LiveKit voice: whole turns, already ended by its turn detector.
+    this.turnText = '';
+    ears.on('turn', (t) => this.turn(t));
+    ears.on('heard', (t) => this.heard(t));
+    ears.on('user', (s) => this.userState(s));
+  }
+
+  /** The user started or stopped talking (LiveKit voice). Awake, the HUD shows JARVIS listening. */
+  userState(state) {
+    if (this.muted) return;
+    clearTimeout(this.dropTimer);
+    if (state === 'speaking') {
+      if (this.conversationMode && !this._speaking && this.armedAt === null) { this.armedAt = Date.now(); this.prefixLen = 0; this.emit('wake', false); }
+    } else if (this.armedAt !== null) {
+      // Noise, or words Whisper couldn't make out: no turn comes, so stop showing JARVIS listening.
+      this.dropTimer = setTimeout(() => { if (!this.nameOnly) { this.resetArming(); this.turnText = ''; this.emit('dropped'); } }, 7000);
+    }
+  }
+
+  /** One stretch of speech within a turn: the HUD shows it as it comes. */
+  heard(text) {
+    if (this.muted) return;
+    this.turnText = this.turnText ? `${this.turnText} ${text}` : text;
+    this.lastHeard = Date.now();
+    if (this.conversationMode) this.emit('partial', trimPunct(this.turnText.toLowerCase()));
+  }
+
+  /**
+   * A finished turn (LiveKit voice): the same rules as the running transcript, without the pause to
+   * wait for. Asleep, only a turn with the name (or "wake up, Jarvis") counts; "Jarvis" alone waits
+   * 8 s for the command in the next turn.
+   */
+  turn(text) {
+    clearTimeout(this.dropTimer);
+    this.turnText = '';
+    if (this.muted) return;
+    const lower = String(text).toLowerCase().trim();
+    const named = this.nameOnly && this.armedAt !== null && Date.now() - this.armedAt < 8000;
+    this.nameOnly = false;
+    if (!lower) { this.resetArming(); this.emit('dropped'); return; }
+    log(`listener: turn '${lower.slice(-80)}'`);
+    if (!this.conversationMode && this.nameLastRe.test(lower)) {
+      log(`listener: wake (name last) in '${lower.slice(-60)}'`);
+      this.resetArming();
+      this.emit('command', 'wake up');
+      return;
+    }
+    const w = this.conversationMode ? this.addressed(lower) : this.lastWake(lower);
+    let start;
+    if (w) start = w.end;
+    else if (this.conversationMode || named) start = 0;
+    else { this.resetArming(); return; }
+    if (w) this.emit('wake', true);
+    const raw = trimPunct(lower.slice(start));
+    const ended = stripEndWord(raw, this.cfg.endWords);
+    const command = ended ?? raw;
+    if (command.length < 2) {
+      this.armedAt = Date.now();
+      this.nameOnly = true;
+      return;
+    }
+    this.resetArming();
+    if (this.conversationMode && this.cfg.requireEndWord && ended === null && !CONTROL_WORDS.has(trimPunct(command))) {
+      log(`listener: no 'over', ignoring '${command.slice(0, 60)}'`);
+      this.emit('dropped');
+      return;
+    }
+    log(`listener: command '${command}'`);
+    this.emit('command', command);
   }
 
   /** The assistant's name, and its mishearings, from cfg.wakeWords, plus any guest names (setGuests).

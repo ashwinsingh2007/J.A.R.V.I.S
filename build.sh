@@ -19,7 +19,7 @@ npx @electron/packager . JARVIS \
   --app-category-type=public.app-category.productivity \
   --extra-resource=resources/jarvis-ears \
   --extend-info=resources/Info.extra.plist \
-  --ignore='^/(dist|models|music|native|\.venv|resources|scripts|prompts|assets|JARVIS\.app)($|/)' \
+  --ignore='^/(dist|models|music|native|\.venv|resources|voice|scripts|prompts|assets|JARVIS\.app)($|/)' \
   --ignore='^/\.git' >/dev/null
 APP=$(ls -d dist/JARVIS-darwin-*/JARVIS.app)
 mv "$APP" JARVIS.app && rm -rf dist

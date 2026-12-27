@@ -12,3 +12,4 @@ __pycache__/
 resources/livekit-server
 voice/.venv/
 voice/.test-*.log
+voice/speaches/

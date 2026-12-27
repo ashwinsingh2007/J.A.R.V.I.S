@@ -89,7 +89,7 @@ function radioQuery(input) {
 }
 
 class Orchestrator extends EventEmitter {
-  constructor({ cfg, brain, ears, audio, hud, found }) {
+  constructor({ cfg, brain, ears, audio, hud, found, speaker }) {
     super();
     this.cfg = cfg;
     this.brain = brain;
@@ -98,7 +98,9 @@ class Orchestrator extends EventEmitter {
     this.hud = hud;
     this.found = found;
     this.wake = new Wake(cfg, ears);
-    this.speaker = new Speaker(cfg, audio);
+    // The LiveKit voice brings its own speaker (src/main/voice); the classic voice uses Speaker.
+    this.speaker = speaker || new Speaker(cfg, audio);
+    if (this.speaker.setBusy) this.speaker.setBusy(() => this.brain.isBusy);
     this.music = new Music(cfg, audio);
     this.youtube = new YouTube(cfg.musicVolume);
     this.radar = new Radar();
@@ -195,6 +197,8 @@ class Orchestrator extends EventEmitter {
     });
     wake.on('partial', (t) => { this.lastHeard = this.lastActivity = Date.now(); if (this.awake) hud.send('transcript', { text: t }); });
     wake.on('command', (c) => this.handle(c, VOICE));
+    // LiveKit voice: a turn that came to nothing (noise, or asleep without the name).
+    wake.on('dropped', () => { if (this._state === 'listening' && !this.brain.isBusy && !speaker.isSpeaking) this.finishedTurn(); });
     // The HUD only draws the mic level while listening; sending it otherwise wakes the page for nothing.
     this.ears.on('level', (l) => { if (this._state === 'listening' && hud.visible !== false) hud.send('mic', { level: l }); });
     this.ears.on('error', (msg) => { hud.send('notice', { text: msg }); if (/permission/i.test(msg)) { this.state = 'error'; hud.send('reply', { text: msg, error: true }); } });
@@ -208,6 +212,14 @@ class Orchestrator extends EventEmitter {
     this.wireBrain(brain);
 
     speaker.on('start', () => { wake.jarvisSpeaking = true; this.state = 'speaking'; });
+    // LiveKit voice: the user talked over JARVIS. The rest of that answer is dropped; what they said
+    // comes next as a turn of its own.
+    speaker.on('interrupted', () => {
+      log('barge-in: the user talked over the answer');
+      this.brain.cancel();
+      this.pendingCommand = null;
+      if (this.awake) { this.state = 'listening'; hud.send('transcript', { text: '' }); }
+    });
     speaker.on('level', (l) => { if (hud.visible !== false) hud.send('voice', { level: l }); });
     speaker.on('finish', () => {
       // Small grace so the tail of his own voice isn't taken as the user's.

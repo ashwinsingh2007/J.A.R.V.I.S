@@ -16,10 +16,16 @@ app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
 // JARVIS_EARS_BIN swaps the microphone sidecar for a scripted fake.
 if (process.env.JARVIS_STATE_DIR) app.setPath('userData', path.join(C.STATE_DIR, 'electron'));
 if (process.env.JARVIS_TEST_MUTE) app.commandLine.appendSwitch('mute-audio');
+// The LiveKit voice's mic from a WAV file instead of the microphone (it plays in a loop).
+if (process.env.JARVIS_TEST_MIC_FILE) {
+  app.commandLine.appendSwitch('use-fake-device-for-media-stream');
+  app.commandLine.appendSwitch('use-file-for-fake-audio-capture', process.env.JARVIS_TEST_MIC_FILE);
+  app.commandLine.appendSwitch('disable-features', 'AudioServiceSandbox');   // else it can't read the file
+}
 
 if (!app.requestSingleInstanceLock()) { app.quit(); process.exit(0); }
 
-let cfg, hud, orch, audio, tray, telegram, imessage, setupWin = null, found = null, testAudio = null;
+let cfg, hud, orch, audio, voice, tray, telegram, imessage, setupWin = null, found = null, testAudio = null;
 const flags = new Set(process.argv.slice(1));
 // Started by the jarvis command: no HUD and no mic until asked for (jarvis hud, jarvis listen).
 const headless = flags.has('--headless');
@@ -60,9 +66,12 @@ function startJarvis(brains) {
   audio = testAudio || new AudioHost();
   hud = new HudWindow(themeOf(cfg), { hidden: headless });
   const brain = brains.create(cfg, found);
-  const ears = new Ears(cfg, sidecarPath(), vocabulary(cfg));
+  // The LiveKit voice when it is installed (src/main/voice), else the classic Swift ears and speaker.
+  // Tests that script the mic (JARVIS_EARS_BIN) use the classic one.
+  voice = process.env.JARVIS_EARS_BIN ? null : require('./voice').create(cfg, audio);
+  const ears = voice ? voice.ears : new Ears(cfg, sidecarPath(), vocabulary(cfg));
   lap('the window, brain and ears');
-  orch = new Orchestrator({ cfg, brain, ears, audio, hud, found });
+  orch = new Orchestrator({ cfg, brain, ears, audio, hud, found, speaker: voice && voice.speaker });
   lap('the orchestrator');
   hud.send('info', { claude: found.claude.version || 'not installed', model: brain.label, voice: cfg.ttsEngine });
   if (brain.fallback) hud.send('notice', { text: `${assistantOf(cfg.assistant, cfg).name} needs ${brain.fallback}, so it is thinking with ${brain.label} for now.` });
@@ -107,7 +116,7 @@ function startJarvis(brains) {
   // Other devices first: the rest of the start (music, radio lists) can take a while on a slow Mac.
   startDevices();
   lap('other devices');
-  orch.start(!flags.has('--no-voice') && !headless);
+  orch.start(!flags.has('--no-voice') && (!headless || flags.has('--listen')));
   lap('the orchestrator start');
   watchRestart();
 }
@@ -182,8 +191,11 @@ function appMenu() {
 
 app.on('activate', () => { if (hud) hud.show(); else if (setupWin) setupWin.show(); });
 app.on('window-all-closed', () => { if (!hud) app.quit(); });
+// Killed from a terminal: quit properly, so the voice's processes are stopped too.
+for (const sig of ['SIGTERM', 'SIGINT', 'SIGHUP']) process.on(sig, () => app.quit());
 app.on('before-quit', () => {
   if (orch) orch.shutdown();
+  if (voice) voice.stack.stop();
   if (telegram) telegram.stop();
   if (imessage) imessage.stop();
   if (devices) devices.stop();

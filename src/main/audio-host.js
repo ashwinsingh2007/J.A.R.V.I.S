@@ -21,15 +21,32 @@ class AudioHost extends EventEmitter {
         sandbox: true,
       },
     });
+    // Messages sent before the page has loaded would be lost (the LiveKit voice joins its room at start).
+    this.loaded = false;
+    this.early = [];
+    this.win.webContents.on('did-finish-load', () => {
+      this.loaded = true;
+      const q = this.early;
+      this.early = [];
+      q.forEach((m) => this.send(m));
+    });
+    this.win.webContents.on('console-message', (e) => {
+      const { level, message } = e.level !== undefined && typeof e.level === 'string' ? e : { level: e.level, message: e.message };
+      if (/error|warn/i.test(String(level)) || /error/i.test(String(message))) log(`audio console: ${String(message).slice(0, 300)}`);
+    });
     this.win.loadFile(path.join(__dirname, '..', 'renderer', 'audio', 'audio.html'));
     ipcMain.on('audio', (e, msg) => {
       if (e.sender !== this.win.webContents) return;
-      if (msg.type === 'log') log(`audio: ${msg.msg}`);
+      if (msg.type === 'log') log(`audio: ${msg.msg ?? msg.v}`);
       else this.emit(msg.type, msg.v);
     });
   }
 
-  send(msg) { if (!this.win.isDestroyed()) this.win.webContents.send('audio', msg); }
+  send(msg) {
+    if (this.win.isDestroyed()) return;
+    if (!this.loaded) { this.early.push(msg); return; }
+    this.win.webContents.send('audio', msg);
+  }
 
   /** volume: the voice's volume, 0 to 1. */
   playTTS(file, volume = 1) {

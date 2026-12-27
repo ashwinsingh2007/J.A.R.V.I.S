@@ -51,6 +51,7 @@
   },
   "dependencies": {
     "hyperdht": "^6.37.0",
-    "hyperswarm": "^4.17.2"
+    "hyperswarm": "^4.17.2",
+    "livekit-client": "^2.26.3"
   }
 }
