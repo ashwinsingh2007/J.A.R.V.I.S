@@ -46,6 +46,12 @@ function missing() {
   return '';
 }
 
+/** "Jarvis, Friday. Wake up, Jarvis.": the names Whisper should expect. */
+function sttPrompt(words) {
+  const names = [...new Set((words || ['jarvis']).map((w) => String(w).replace(/\b\w/g, (c) => c.toUpperCase())))].slice(0, 6);
+  return `${names.join(', ')}. Wake up, ${names[0] || 'Jarvis'}.`;
+}
+
 function freePort() {
   return new Promise((resolve, reject) => {
     const s = net.createServer();
@@ -247,6 +253,7 @@ class VoiceStack extends EventEmitter {
         JARVIS_SPEECH_URL: this.speechUrl, JARVIS_STT_MODEL: STT_MODEL, JARVIS_TTS_MODEL: TTS_MODEL,
         JARVIS_VOICE: this.cfg.kokoroVoice || 'bm_george', JARVIS_VOICE_SPEED: String(this.cfg.kokoroSpeed || 1),
         JARVIS_AGENT_NAME: AGENT,
+        JARVIS_STT_PROMPT: sttPrompt(this.cfg.wakeWords),
         JARVIS_PARENT_PID: String(process.pid),
       },
     }, (line) => {
@@ -386,4 +393,4 @@ class VoiceStack extends EventEmitter {
   }
 }
 
-module.exports = { VoiceStack, missing, token, STT_MODEL, TTS_MODEL };
+module.exports = { VoiceStack, missing, token, sttPrompt, STT_MODEL, TTS_MODEL };

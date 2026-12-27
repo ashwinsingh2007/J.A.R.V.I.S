@@ -67,6 +67,7 @@
         const el = track.attach();
         el.volume = volume;
         document.body.appendChild(el);
+        el.play().then(() => host.send('log', `agent voice: playing (volume ${volume})`), (e) => host.send('log', `agent voice: can't play (${e})`));
         voice = { ...meter(track.mediaStreamTrack), el };
       })
       .on(LK.RoomEvent.TrackUnsubscribed, (track) => {

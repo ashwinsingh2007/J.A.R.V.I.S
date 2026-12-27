@@ -43,6 +43,13 @@ test('"wake up, Jarvis" (name last) wakes it too', () => {
   assert.deepEqual(got, [['command', 'wake up']]);
 });
 
+test('asleep, "wake up" on its own wakes it (Whisper can miss the name), "I could not sleep" does not', () => {
+  const { ears, got } = wakeOn();
+  ears.emit('turn', 'I could not sleep last night.');
+  ears.emit('turn', 'Wake up.');
+  assert.deepEqual(got, [['command', 'wake up']]);
+});
+
 test('"Jarvis" alone waits for the command in the next turn', () => {
   const { ears, got } = wakeOn();
   ears.emit('turn', 'Jarvis.');

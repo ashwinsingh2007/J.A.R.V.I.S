@@ -106,8 +106,9 @@ class Wake extends EventEmitter {
     this.nameOnly = false;
     if (!lower) { this.resetArming(); this.emit('dropped'); return; }
     log(`listener: turn '${lower.slice(-80)}'`);
-    if (!this.conversationMode && this.nameLastRe.test(lower)) {
-      log(`listener: wake (name last) in '${lower.slice(-60)}'`);
+    // Asleep, "wake up" on its own wakes it too: Whisper can miss the name.
+    if (!this.conversationMode && (this.nameLastRe.test(lower) || isCommand(lower, WAKE_PHRASES))) {
+      log(`listener: wake in '${lower.slice(-60)}'`);
       this.resetArming();
       this.emit('command', 'wake up');
       return;

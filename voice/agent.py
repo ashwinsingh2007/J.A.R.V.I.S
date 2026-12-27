@@ -72,6 +72,8 @@ SPEED = float(os.environ.get("JARVIS_VOICE_SPEED", "1.0") or 1.0)
 BRAIN_URL = os.environ.get("JARVIS_BRAIN_URL", "http://127.0.0.1:8765/v1")
 BRAIN_KEY = os.environ.get("JARVIS_BRAIN_KEY", "local")
 AGENT_NAME = os.environ.get("JARVIS_AGENT_NAME", "jarvis-voice")
+# Words Whisper should expect (the assistant's name above all); tiny.en hears "Jarvis" as "enjoy this" without it.
+STT_PROMPT = os.environ.get("JARVIS_STT_PROMPT", "Jarvis. Wake up, Jarvis.")
 CONTROL_URL = os.environ.get("JARVIS_CONTROL_URL", "").rstrip("/")
 CONTROL_TOKEN = os.environ.get("JARVIS_CONTROL_TOKEN", "")
 
@@ -228,7 +230,7 @@ async def entrypoint(ctx: JobContext) -> None:
         vad=vad,
         # Whisper hears whole utterances, so the VAD cuts the audio into them.
         stt=stt.StreamAdapter(
-            stt=openai.STT(base_url=SPEECH_URL, api_key="local", model=STT_MODEL, language="en"),
+            stt=openai.STT(base_url=SPEECH_URL, api_key="local", model=STT_MODEL, language="en", prompt=STT_PROMPT),
             vad=vad,
         ),
         # Inside JARVIS there is no LLM here: JARVIS gets the turn and speaks its answer.
