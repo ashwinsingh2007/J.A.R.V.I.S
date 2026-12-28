@@ -17,7 +17,7 @@ const net = require('net');
 const crypto = require('crypto');
 const { spawn, execFileSync } = require('child_process');
 const EventEmitter = require('events');
-const { log, paths } = require('../util');
+const { log, env, paths } = require('../util');
 const C = require('../config');
 
 // The voice's processes, so a JARVIS that was killed (and couldn't stop them) has them stopped next start.
@@ -50,6 +50,15 @@ function missing() {
 function sttPrompt(words) {
   const names = [...new Set((words || ['jarvis']).map((w) => String(w).replace(/\b\w/g, (c) => c.toUpperCase())))].slice(0, 6);
   return `${names.join(', ')}. Wake up, ${names[0] || 'Jarvis'}.`;
+}
+
+// Where Homebrew puts ffmpeg, which Speaches runs by name: Apple silicon, then Intel.
+const HOMEBREW = ['/opt/homebrew/bin', '/usr/local/bin'];
+
+/** The PATH for Speaches: the inherited one, then the login shell's and Homebrew's folders it lacks. */
+function voicePath(inherited = process.env.PATH, login = env().PATH) {
+  const dirs = [inherited, login].flatMap((p) => String(p || '').split(path.delimiter)).filter(Boolean);
+  return [...new Set([...dirs, ...HOMEBREW])].join(path.delimiter);
 }
 
 function freePort() {
@@ -188,6 +197,7 @@ class VoiceStack extends EventEmitter {
       cwd: w.speaches,
       env: {
         ...process.env,
+        PATH: voicePath(),
         ENABLE_UI: 'false',            // its web UI also calls gradio.app at start
         GRADIO_ANALYTICS_ENABLED: 'False',
         LOG_LEVEL: 'warning',
@@ -393,4 +403,4 @@ class VoiceStack extends EventEmitter {
   }
 }
 
-module.exports = { VoiceStack, missing, token, sttPrompt, STT_MODEL, TTS_MODEL };
+module.exports = { VoiceStack, missing, token, sttPrompt, voicePath, STT_MODEL, TTS_MODEL };

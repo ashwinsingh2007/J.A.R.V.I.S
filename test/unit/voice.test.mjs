@@ -15,7 +15,7 @@ util.initPaths(path.resolve(import.meta.dirname, '..', '..'));
 const C = require('../../src/main/config');
 const { Wake } = require('../../src/main/wake');
 const { LiveKitSpeaker } = require('../../src/main/voice/speaker');
-const { token } = require('../../src/main/voice/stack');
+const { token, voicePath } = require('../../src/main/voice/stack');
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -163,4 +163,11 @@ test('LiveKit tokens are HS256 JWTs with the grant', () => {
   assert.equal(body.sub, 'me');
   assert.deepEqual(body.video, { roomJoin: true, room: 'jarvis' });
   assert.ok(body.exp > Date.now() / 1000);
+});
+
+test('the PATH for Speaches keeps what it had and adds the Homebrew folders once', () => {
+  const p = (...dirs) => dirs.join(path.delimiter);
+  assert.equal(voicePath(p('/usr/bin', '/bin'), ''), p('/usr/bin', '/bin', '/opt/homebrew/bin', '/usr/local/bin'));
+  assert.equal(voicePath(p('/usr/bin', '/usr/local/bin'), p('/opt/homebrew/bin', '/usr/bin', '/opt/tools')), p('/usr/bin', '/usr/local/bin', '/opt/homebrew/bin', '/opt/tools'));
+  assert.equal(voicePath('', ''), p('/opt/homebrew/bin', '/usr/local/bin'));
 });

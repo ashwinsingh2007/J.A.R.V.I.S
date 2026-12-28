@@ -118,7 +118,7 @@ The HUD has a dock at the bottom; each page slides up as a sheet. Leave it alone
 
 ## Install
 
-You need macOS 14 or later, Node.js 20+, and the Xcode command line tools (`xcode-select --install`). Python 3.10+ is optional, for the Kokoro voice.
+You need macOS 14 or later, Node.js 20+, the Xcode command line tools (`xcode-select --install`), and ffmpeg for the voice (`brew install ffmpeg`). Python 3.10+ is optional, for the Kokoro voice.
 
 ```sh
 git clone https://github.com/ashwinsingh2007/J.A.R.V.I.S.git jarvis && cd jarvis
