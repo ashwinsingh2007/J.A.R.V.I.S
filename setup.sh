@@ -49,6 +49,8 @@ print(f[t]["url"], f[t]["sha256"]) if t else None')
     echo "  no Homebrew: install livekit-server yourself (https://docs.livekit.io/home/self-hosting/local/), or JARVIS uses the classic voice"
   fi
 fi
+# Speaches runs ffmpeg to convert audio.
+command -v ffmpeg >/dev/null 2>&1 || echo "  no ffmpeg: install it yourself (brew install ffmpeg), or the voice's start-up test fails"
 # uv makes the voice's Python environments (it fetches Python 3.12 itself when needed).
 UV=$(command -v uv || true)
 if [ -z "$UV" ]; then .venv/bin/pip install -q uv; UV=.venv/bin/uv; fi
