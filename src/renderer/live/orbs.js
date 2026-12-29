@@ -7,7 +7,7 @@
    orb.mic(level), orb.voice(level), orb.handoff(bool), orb.dispose() */
 (function () {
   'use strict';
-  const STYLES = ['original', 'cloud', 'fluid'];
+  const STYLES = ['original', 'cloud', 'fluid', 'glow', 'core'];
 
   // Motion per state (no colour). Smoothed toward every frame.
   const MOTION = {
@@ -378,7 +378,100 @@
     };
   }
 
-  const BUILDERS = { original: buildOriginal, cloud: buildCloud, fluid: buildFluid };
+  // ---------- Ring styles drawn in 2D (Glowing core, Jarvis core) ----------
+  // Drawn with Canvas 2D at the canvas's own pixel size (so crisp on Retina), shown on a full-view quad.
+  // Units follow the design's 400 x 400 box, centred.
+  function build2d(scene, draw) {
+    const c2 = document.createElement('canvas'); c2.width = c2.height = 2;
+    const g = c2.getContext('2d');
+    const tex = new THREE.CanvasTexture(c2);
+    tex.minFilter = THREE.LinearFilter; tex.generateMipmaps = false;
+    const mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false });
+    const cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+    scene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), mat));
+    let col = '#d97757', light = false, t = 0, booted = 0;
+    const st = { spin1: 0, spin2: 0 };
+    return {
+      camera: cam, fps: 60, dpr: 2,
+      colour(accent, isLight) { col = '#' + accent.getHexString(); light = isLight; },
+      size(w, h) { if (c2.width !== w || c2.height !== h) { c2.width = w; c2.height = h; tex.dispose(); } },
+      update(dt, time, s) {
+        booted = Math.min(1, booted + dt / 1.2); t += dt;
+        const speed = (0.25 + s.spin * 0.8 + s.mic * 0.8) * s.motion;
+        st.spin1 += dt * speed * (s.fold > 0.5 ? 2.2 : 1);
+        st.spin2 -= dt * speed * 0.7 * (s.fold > 0.5 ? 2.6 : 1);
+        const W = c2.width, H = c2.height, S = Math.min(W, H) / 400 * 0.92;
+        g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, W, H);
+        g.setTransform(S, 0, 0, S, W / 2, H / 2);
+        g.globalAlpha = (1 - Math.pow(1 - booted, 3)) * Math.min(1, s.opacity + 0.1);
+        draw(g, { col, light, t, time, s, st });
+        tex.needsUpdate = true;
+      },
+    };
+  }
+  function ring(g, r, width, colour, alpha = 1, dash = null, rot = 0, glow = 0) {
+    g.save(); g.rotate(rot); g.beginPath(); g.arc(0, 0, r, 0, Math.PI * 2);
+    g.lineWidth = width; g.strokeStyle = colour; g.globalAlpha *= alpha;
+    if (dash) g.setLineDash(dash);
+    if (glow) { g.shadowColor = colour; g.shadowBlur = glow; }
+    g.stroke(); g.restore();
+  }
+  const mixHex = (hex, to, k) => { const c = new THREE.Color(hex).lerp(new THREE.Color(to), k); return '#' + c.getHexString(); };
+  // Glowing core: a thick glowing ring, a segmented inner ring of small blocks, a wire globe in the middle,
+  // dashed rings turning, and a pulse that leaves the ring as Jarvis hears or speaks.
+  function drawGlow(g, { col, light, t, s, st }) {
+    const warm = mixHex(col, light ? '#000000' : '#ffffff', 0.35), glow = light ? 8 : 26 + s.voice * 30;
+    ring(g, 190, 6, col, 0.55, [2, 5], st.spin2 * 0.3);
+    const level = Math.max(s.mic, s.voice);
+    if (level > 0.05 || s.fold > 0.5) {   // pulse out from the ring
+      const k = (t * (0.8 + level)) % 1;
+      ring(g, 150 * (1 + k * 0.6), 3, col, (1 - k) * 0.8 * Math.max(level * 1.4, s.fold * 0.5));
+    }
+    ring(g, 150 * (1 + s.voice * 0.05), 26, col, 0.9, null, 0, glow);
+    ring(g, 150, 3, light ? '#ffffff' : mixHex(col, '#ffffff', 0.6), 0.6);
+    ring(g, 128, 1.5, col, 0.8);
+    ring(g, 172, 4, col, 0.8, [60, 24, 14, 24, 120, 40], st.spin1);
+    ring(g, 108, 5, warm, 0.75, [18, 8], st.spin1 * 1.3);
+    if (s.hand > 0.05) ring(g, 210, 2, col, s.hand * 0.8, [40, 30], st.spin1 * 2.5);
+    // The wire globe, turning the other way.
+    g.save(); g.rotate(st.spin2); g.strokeStyle = col; g.lineWidth = 1.2; g.globalAlpha *= 0.85;
+    g.beginPath(); g.arc(0, 0, 66, 0, Math.PI * 2); g.stroke();
+    const pts = [[0, -66], [38, -25], [24, 36], [-24, 36], [-38, -25]];
+    g.beginPath(); pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.closePath();
+    pts.forEach(([x, y]) => { g.moveTo(0, 0); g.lineTo(x, y); });
+    g.stroke(); g.restore();
+    g.save(); g.fillStyle = col; g.shadowColor = col; g.shadowBlur = light ? 6 : 18; g.globalAlpha *= 0.85 + s.voice * 0.15;
+    g.beginPath(); g.arc(0, 0, 6 + s.voice * 8, 0, Math.PI * 2); g.fill(); g.restore();
+  }
+  // Jarvis core: concentric segmented rings turning opposite ways at different speeds, tick rings, a bright
+  // core with the name, thin data labels at the corners.
+  function drawCore(g, { col, light, t, time, s, st }) {
+    const ink = light ? '#ffffff' : '#05070a';
+    ring(g, 196, 1, col, 0.6);
+    ring(g, 186, 8, col, 0.7, [1.5, 6], st.spin2 * 0.2);
+    ring(g, 150, 1, col, 0.6);
+    ring(g, 98, 1, col, 0.6);
+    ring(g, 168, 10, col, 0.85, [70, 18, 22, 18, 140, 30, 40, 18, 160, 40], st.spin1);
+    ring(g, 124, 3, col, 0.55, [4, 4], st.spin1);
+    ring(g, 138, 2, col, 0.7, [120, 50, 60, 80, 200, 30], st.spin2 * 1.4);
+    ring(g, 110, 14, col, 0.35, [26, 10], st.spin2 * 1.4);
+    ring(g, 86, 2, col, 0.9, [40, 14, 8, 14], st.spin1 * 1.8);
+    if (s.hand > 0.05) ring(g, 208, 3, col, s.hand * 0.9, [30, 50], st.spin1 * 3);
+    // The core: bright, swelling with the voice and the mic.
+    const r = 74 * (1 + s.voice * 0.08 + s.mic * 0.05) * (1 - s.fold * 0.04);
+    g.save(); g.fillStyle = col; g.shadowColor = col; g.shadowBlur = light ? 10 : 40 + s.voice * 40;
+    g.beginPath(); g.arc(0, 0, r, 0, Math.PI * 2); g.fill(); g.restore();
+    g.save(); g.fillStyle = ink; g.globalAlpha *= 0.9; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.font = '600 17px ui-monospace, "SF Mono", Menlo, monospace'; g.fillText('J A R V I S', 0, 0); g.restore();
+    // Thin data labels at the corners.
+    const word = s.fold > 0.5 ? 'PROCESSING' : s.voice > 0.05 ? 'RESPONDING' : s.mic > 0.02 || s.ripple > 0.5 ? 'LISTENING' : 'STANDBY';
+    g.save(); g.fillStyle = col; g.globalAlpha *= 0.75; g.font = '500 9px ui-monospace, "SF Mono", Menlo, monospace';
+    g.textAlign = 'left'; g.fillText(`CORE ${word}`, -196, -186); g.fillText(`SYNC ${(97 + Math.sin(time * 0.7) * 2).toFixed(1)}%`, -196, 194);
+    g.textAlign = 'right'; g.fillText(new Date().toTimeString().slice(0, 8), 196, -186); g.fillText(`LINK ${s.hand > 0.5 ? 'ACTIVE' : 'IDLE'}`, 196, 194);
+    g.restore();
+  }
+
+  const BUILDERS = { original: buildOriginal, cloud: buildCloud, fluid: buildFluid, glow: (sc) => build2d(sc, drawGlow), core: (sc) => build2d(sc, drawCore) };
 
   window.LiveOrb = function LiveOrb(canvas, { fps = 30 } = {}) {
     const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, premultipliedAlpha: false });
@@ -409,6 +502,7 @@
       // Keep the whole orb in view in a narrow box.
       camera.zoom = Math.min(1, camera.aspect); camera.updateProjectionMatrix();
       if (style && style.resize) style.resize(pointScale());
+      if (style && style.size) { const v = renderer.getDrawingBufferSize(new THREE.Vector2()); style.size(v.x, v.y); }
     }
     const ro = new ResizeObserver(resize); ro.observe(canvas);
 
@@ -430,7 +524,7 @@
       cur.hand = lerp(cur.hand, handoff ? 1 : 0, k * 0.6);
       mic *= 0.92; voice *= 0.9;
       style.update(dt, t, cur);
-      renderer.render(scene, camera);
+      renderer.render(scene, style.camera || camera);
     }
     build('original'); resize(); requestAnimationFrame(frame);
 

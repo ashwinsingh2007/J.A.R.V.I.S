@@ -21,7 +21,7 @@ const DEFAULTS = {
   ui: 'live',                     // live | classic
   liveLook: 'classic',            // design theme, MeetInk's: classic | liquid | neon | … (live.js LOOKS)
   liveAccent: 'theme',            // accent colour: theme (the design theme's own) or one of live.js ACCENTS
-  liveHud: 'original',            // HUD style: original | cloud | fluid
+  liveHud: 'original',            // HUD style: original | cloud | fluid | glow | core
   liveQuiet: false,               // Live: cards only, no spoken notes when a session finishes or asks
   liveBrains: ['claude-code'],    // Live: the brains turned on (live-brains.js); liveBrain is the default
   liveConnect: {},                // Live: how each brain is reached: { gemini: { command, endpoint }, deskbridge: { url } }
@@ -192,7 +192,7 @@ const ENUMS = {
   ui: ['live', 'classic'],
   liveLook: ['classic', 'liquid', 'neon', 'midnight', 'forest', 'paper', 'sunset', 'jarvis', 'stark', 'terminal', 'minimal', 'maximal', 'brutalist', 'neopop', 'neumorphic', 'clay', 'skeuo', 'retro', 'cyber', 'material', 'flat', 'swiss'],
   liveAccent: ['theme', 'clay', 'blue', 'magenta', 'indigo', 'green', 'sienna', 'coral', 'violet', 'jarvis'],
-  liveHud: ['original', 'cloud', 'fluid'],
+  liveHud: ['original', 'cloud', 'fluid', 'glow', 'core'],
   liveBrain: ['claude-code', 'gemini', 'codex', 'opencode', 'hermes', 'openclaw', 'deskbridge'],
   liveFrontline: ['claude-code', 'anthropic', 'openai', 'gemini', 'groq', 'openrouter', 'ollama', 'custom'],
 };

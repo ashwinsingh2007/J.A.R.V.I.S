@@ -49,7 +49,9 @@
   const HUDS = [
     { id: 'original', label: 'Original', hint: 'Today’s Jarvis orb, in your accent', ready: true },
     { id: 'cloud', label: 'Particle cloud', hint: 'Living dust that ripples as you talk', ready: true },
-    { id: 'fluid', label: 'Fluid orb', hint: 'Soft colour under glass, a thin ring', ready: true },
+    { id: 'fluid', label: 'Fluid orb', hint: 'Glossy waves of light in dark glass', ready: true },
+    { id: 'glow', label: 'Glowing core', hint: 'A lit ring round a wire globe', ready: true },
+    { id: 'core', label: 'Jarvis core', hint: 'Spinning segmented rings, a bright core', ready: true },
   ];
   // logo: a mark from MeetInk's assets (simple-icons, CC0; see THIRD_PARTY_LOGOS.md), drawn in its brand colour.
   // Background: the harness agents Jarvis hands work to (several, one default).
@@ -150,6 +152,8 @@
       case 'gyro': return svg(`<g fill="none" stroke="${c}"><ellipse cx="50" cy="50" rx="38" ry="14" transform="rotate(25 50 50)" opacity=".8"/><ellipse cx="50" cy="50" rx="38" ry="14" transform="rotate(-35 50 50)" opacity=".6"/><ellipse cx="50" cy="50" rx="14" ry="38" opacity=".5"/></g><circle cx="50" cy="50" r="12" fill="${c}" opacity=".7"/>`);
       case 'saturn': return svg(`<circle cx="50" cy="50" r="20" fill="${c}" opacity=".75"/><ellipse cx="50" cy="52" rx="42" ry="11" fill="none" stroke="${c}" stroke-width="3" opacity=".8" transform="rotate(-14 50 50)"/>`);
       case 'nebula': return `<span style="width:70px;height:56px;border-radius:50%;background:radial-gradient(ellipse at 45% 50%, ${c}, transparent 60%),radial-gradient(ellipse at 65% 40%, color-mix(in srgb, ${c} 50%, #fff), transparent 45%);filter:blur(4px);opacity:.9"></span>`;
+      case 'glow': return svg(`<circle cx="50" cy="50" r="36" fill="none" stroke="${c}" stroke-width="7" opacity=".9" style="filter:drop-shadow(0 0 4px ${c})"/><circle cx="50" cy="50" r="26" fill="none" stroke="${c}" stroke-width="2" stroke-dasharray="4 2" opacity=".7"/><circle cx="50" cy="50" r="45" fill="none" stroke="${c}" stroke-width="1.5" stroke-dasharray="1 2" opacity=".6"/><path d="M50 34L59 44L56 58H44L41 44Z" fill="none" stroke="${c}" stroke-width="1"/>`);
+      case 'core': return svg(`<circle cx="50" cy="50" r="46" fill="none" stroke="${c}" stroke-width="2.5" stroke-dasharray="0.5 2" opacity=".7"/><circle cx="50" cy="50" r="40" fill="none" stroke="${c}" stroke-width="3" stroke-dasharray="16 5 6 5 30 8" opacity=".85"/><circle cx="50" cy="50" r="30" fill="none" stroke="${c}" stroke-width="4" stroke-dasharray="6 3" opacity=".4"/><circle cx="50" cy="50" r="18" fill="${c}" style="filter:drop-shadow(0 0 5px ${c})"/>`);
       case 'lattice': return svg(`<g fill="none" stroke="${c}" stroke-width="1.2" opacity=".85"><path d="M50 12L83 31v38L50 88 17 69V31z"/><path d="M50 12v76M17 31l66 38M83 31L17 69M50 50L17 31M50 50l33-19"/></g>`);
     }
     return '';
