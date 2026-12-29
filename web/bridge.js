@@ -19,6 +19,7 @@
       let msg; try { msg = JSON.parse(ev.data); } catch { return; }
       if (msg.ch === 'hud' && window.hud) window.hud.event(msg.e);
       else if (msg.ch === 'audio') audioListeners.forEach((fn) => { try { fn(msg.m); } catch (e) { console.error(e); } });
+      else if (msg.ch === 'nano' && window.nanoHost) window.__nanoListeners().forEach((fn) => { try { fn(msg.m); } catch (e) { console.error(e); } });
       else if (msg.ch === 'reload') location.reload();
     };
     ws.onclose = (ev) => {
@@ -32,6 +33,11 @@
   window.webkit = { messageHandlers: { jarvis: { postMessage: (m) => send({ ch: 'hud', m }) } } };
   // What room.js and sound.js use.
   window.host = { send: (type, v) => send({ ch: 'audio', m: { type, v } }), on: (fn) => audioListeners.push(fn) };
+  // Gemini Nano (nano.js): turns from the server, replies back.
+  const nanoListeners = [];
+  window.__nanoListeners = () => nanoListeners;
+  window.__nanoSend = (m) => send({ ch: 'nano', m });
+  window.nanoHost = { on: (fn) => nanoListeners.push(fn) };
   connect();
   // Jarvis is made for Chrome (and Edge): its built-in speech and AI live there.
   if (!/Chrome\/|Edg\//.test(navigator.userAgent) || /OPR\//.test(navigator.userAgent)) addEventListener('DOMContentLoaded', () => {

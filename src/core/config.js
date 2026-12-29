@@ -23,7 +23,8 @@ const DEFAULTS = {
   liveQuiet: false,               // Live: cards only, no spoken notes when a session finishes or asks
   liveBrains: ['claude-code'],    // Live: the brains turned on (live-brains.js); liveBrain is the default
   liveConnect: {},                // Live: how each brain is reached: { gemini: { command, endpoint }, deskbridge: { url } }
-  liveFrontline: 'claude-code',    // Live: who talks to you (live-brains.js FRONTLINE)
+  liveFrontline: 'nano',          // who talks to you (live-brains.js FRONTLINE): Chrome's Gemini Nano first
+  liveVoiceMode: 'own',           // voice: 'ready' (Gemini Live / OpenAI Realtime) or 'own' (listening, frontline, voice)
   liveBrain: 'claude-code',       // the brain picked in onboarding: claude-code | gemini | codex | opencode | hermes | openclaw | mix
   wakeWords: ['jarvis', 'jervis', 'jarvus', 'jar vis'],
   assistant: 'jarvis',            // which assistant is in use: jarvis | friday | karen | edith | vision (assistants.js)
@@ -153,7 +154,7 @@ function load(asId) {
 }
 
 const ENUMS = {
-  brainProvider: ['auto', 'claude-code', 'anthropic', 'gemini', 'openai', 'ollama', 'reactor'],
+  brainProvider: ['auto', 'claude-code', 'anthropic', 'gemini', 'openai', 'ollama', 'reactor', 'nano'],
   voiceEngine: ['livekit', 'classic'],
   sttEngine: ['apple', 'elevenlabs'],
   appleSpeech: ['instant', 'accurate'],
@@ -169,7 +170,8 @@ const ENUMS = {
   liveAccent: ['theme', 'clay', 'blue', 'magenta', 'indigo', 'green', 'sienna', 'coral', 'violet', 'jarvis'],
   liveHud: ['original', 'cloud', 'fluid', 'glow', 'core'],
   liveBrain: ['claude-code', 'gemini', 'codex', 'opencode', 'hermes', 'openclaw', 'deskbridge'],
-  liveFrontline: ['claude-code', 'anthropic', 'openai', 'gemini', 'groq', 'openrouter', 'ollama', 'custom'],
+  liveFrontline: ['nano', 'claude-code', 'anthropic', 'openai', 'gemini', 'groq', 'openrouter', 'ollama', 'custom'],
+  liveVoiceMode: ['own', 'ready'],
 };
 const RANGES = {
   commandSilenceSeconds: [0.5, 15], pauseGraceSeconds: [1, 30], kokoroSpeed: [0.5, 2],

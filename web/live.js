@@ -68,13 +68,13 @@
   ];
   // Frontline: the one brain that talks to you. A fast API model, local Ollama, or Claude Code.
   const FRONT = [
-    { id: 'claude-code', label: 'Claude Code', logo: 'claude', brand: '#D97757', desc: 'The agent itself answers. Slower, does the most.', fields: ['command'] },
+    { id: 'nano', label: 'Gemini Nano', mono: 'N', desc: 'Built into Chrome: free, private, runs on this computer.', fields: [], recommended: true },
+    { id: 'ollama', label: 'Ollama', logo: 'ollama', brand: 'var(--fg)', desc: 'Local models. Private, no key.', fields: ['ollamaUrl', 'model'] },
+    { id: 'gemini', label: 'Gemini Flash', logo: 'gemini', brand: '#8E75B2', desc: 'Google’s fast model, by key. Has a free tier.', fields: ['geminiApiKey', 'model'] },
+    { id: 'openrouter', label: 'OpenRouter', mono: 'OR', desc: 'One key, hundreds of models.', fields: ['openrouterApiKey', 'model'] },
+    { id: 'groq', label: 'Groq', mono: 'GQ', desc: 'Open models on very fast hardware.', fields: ['groqApiKey', 'model'] },
     { id: 'anthropic', label: 'Anthropic API', logo: 'anthropic', brand: 'var(--fg)', desc: 'Claude models by key. Haiku is fast.', fields: ['anthropicApiKey', 'model'] },
     { id: 'openai', label: 'OpenAI API', logo: 'openai', brand: 'var(--fg)', desc: 'GPT models by key. Mini models are fast.', fields: ['openaiApiKey', 'model'] },
-    { id: 'gemini', label: 'Google Gemini API', logo: 'gemini', brand: '#8E75B2', desc: 'Gemini by key. Flash is fast, has a free tier.', fields: ['geminiApiKey', 'model'] },
-    { id: 'groq', label: 'Groq', mono: 'GQ', desc: 'Open models on very fast hardware.', fields: ['groqApiKey', 'model'] },
-    { id: 'openrouter', label: 'OpenRouter', mono: 'OR', desc: 'One key, hundreds of models.', fields: ['openrouterApiKey', 'model'] },
-    { id: 'ollama', label: 'Ollama', logo: 'ollama', brand: 'var(--fg)', desc: 'Local models. Private, no key.', fields: ['ollamaUrl', 'model'] },
     { id: 'custom', label: 'OpenAI-compatible', icon: 'plug', desc: 'Any endpoint: a base URL and a key.', fields: ['customBaseUrl', 'customApiKey', 'model'] },
   ];
   const FIELD = {
@@ -117,10 +117,10 @@
   const LANGS = [['', 'Auto'], ['hinglish', 'Hinglish'], ['hi', 'Hindi'], ['en', 'English']];
   const vstate = { ttsOpen: '', sttOpen: '', voices: {}, msg: {}, filter: 'all', mics: [], heard: '', level: 0 };
   let connectOpen = '', brainTest = {};
-  const STEPS = ['Welcome', 'HUD', 'Brain', 'Voice', 'Permissions', 'Ready'];
+  const STEPS = ['Welcome', 'HUD', 'Voice & Listening', 'Frontline', 'Background agents', 'Permissions', 'Theme', 'Ready'];
 
   // ---------- state ----------
-  const vals = { userName: '', themeMode: 'system', liveLook: 'classic', liveAccent: 'theme', liveHud: 'original', liveBrain: 'claude-code', liveBrains: ['claude-code'], liveFrontline: 'claude-code', ttsEngine: 'kokoro', requireEndWord: false, onboarded: false, voiceMuted: false };
+  const vals = { userName: '', themeMode: 'system', liveLook: 'classic', liveAccent: 'theme', liveHud: 'original', liveBrain: 'claude-code', liveBrains: ['claude-code'], liveFrontline: 'nano', liveVoiceMode: 'own', ttsEngine: 'kokoro', requireEndWord: false, onboarded: false, voiceMuted: false };
   let loaded = false, keysSaved = {}, azureRegion = '', connect = {}, claude = {}, harnesses = [], micPerm = '', jState = 'booting', sessions = [], approvals = [], history = [], turns = [];
   let step = 0, visited = new Set([0]);
   const orbs = {};   // canvas id -> LiveOrb
@@ -260,25 +260,32 @@
     // The HUD: the orb's style, with a large live preview and its states.
     hud: () => `
       <div class="hud-grid">
-        <div class="hud-tiles">${HUDS.map((h) => tile({ on: vals.liveHud === h.id, art: `<span class="hud-art">${hudArt(h.id)}</span>`, name: h.label, hint: h.hint, data: `data-hud="${h.id}"` })).join('')}</div>
         <div class="hud-stage card">
           <canvas id="preview-orb" aria-label="Preview of the HUD" role="img"></canvas>
           <div class="state-row" id="preview-states">${['idle', 'listening', 'thinking', 'speaking', 'handoff'].map((st) => `<button type="button" data-st="${st}" class="${st === previewSt ? 'on' : ''}">${st === 'handoff' ? 'Task handed off' : st[0].toUpperCase() + st.slice(1)}</button>`).join('')}</div>
-          <div class="cap">Drawn in your accent colour; its state changes how it moves, never its colour.</div>
         </div>
+        <div class="hud-tiles">${HUDS.map((h) => tile({ on: vals.liveHud === h.id, art: `<span class="hud-art">${hudArt(h.id)}</span>`, name: h.label, hint: h.hint, data: `data-hud="${h.id}"` })).join('')}</div>
+        <div class="cap">Drawn in your accent colour; its state changes how it moves, never its colour.</div>
       </div>`,
-    brain: () => {
-      const on = new Set(vals.liveBrains || [vals.liveBrain]);
+    // Frontline: the one fast model that hears you and answers out loud.
+    frontline: () => {
       const front = FRONT.map((b) => {
         const key = 'front:' + b.id, st = brainStatus(b, key), chosen = vals.liveFrontline === b.id;
+        if (b.id === 'nano') return nanoTile(b, key, st, chosen);
         return `<div class="brain${chosen ? ' on' : ''}" data-b="${key}">
           <button type="button" class="brain-main" data-front="${b.id}" aria-pressed="${chosen}">
             <span class="brain-top">${brainMark(b)}<span class="radio" aria-hidden="true"></span></span>
-            <span class="name">${esc(b.label)}</span><span class="brain-desc">${esc(b.desc)}</span>
+            <span class="name">${esc(b.label)}${b.recommended ? '<span class="chip">RECOMMENDED</span>' : ''}</span><span class="brain-desc">${esc(b.desc)}</span>
             <span class="brain-st ${st.st}"><i></i>${esc(st.text)}</span></button>
           <span class="brain-acts"><button type="button" class="link" data-connect="${key}" aria-expanded="${connectOpen === key}">${connectOpen === key ? 'Close' : 'Set up…'}</button></span>
         </div>` + (connectOpen === key ? connectPanel(b, key) : '');
       }).join('');
+      return `<section class="msec"><h2>Frontline</h2><p class="desc">The fast model you talk to. It answers quick things itself and hands real work to your background agents.</p>
+          <div class="msec-body"><div class="brains">${front}</div></div></section>`;
+    },
+    // Background agents: the harness agents that do the work (several, one default).
+    agents: () => {
+      const on = new Set(vals.liveBrains || [vals.liveBrain]);
       const back = BRAINS.filter((b) => !b.hidden).map((b) => {
         const st = brainStatus(b), enabled = on.has(b.id), def = vals.liveBrain === b.id;
         return `<div class="brain${enabled ? ' on' : ''}${b.soon ? ' soon' : ''}" data-b="${b.id}">
@@ -290,9 +297,7 @@
           ${b.soon ? '' : `<span class="brain-acts">${enabled && !def ? `<button type="button" class="link" data-default="${b.id}">Make default</button>` : ''}<button type="button" class="link" data-connect="${b.id}" aria-expanded="${connectOpen === b.id}">${connectOpen === b.id ? 'Close' : 'Connect…'}</button></span>`}
         </div>` + (connectOpen === b.id ? connectPanel(b, b.id) : '');
       }).join('');
-      return `<section class="msec"><h2>Frontline: who talks to you</h2><p class="desc">One brain hears you and answers out loud, so it should be quick. A fast API model or local Ollama answers in about a second; it hands real work to the background.</p>
-          <div class="msec-body"><div class="brains">${front}</div></div></section>
-        <section class="msec"><h2>Background: who does the work</h2><p class="desc">The agents the frontline hands tasks to. Turn on several and mark a default; say “Gemini se karo” to pick another.</p>
+      return `<section class="msec"><h2>Background agents</h2><p class="desc">The agents that do the real work on this computer. Turn on several and mark a default; say “Gemini se karo” to pick another.</p>
           <div class="msec-body"><div class="brains">${back}</div></div></section>`;
     },
     voice: () => {
@@ -318,6 +323,31 @@
       <section style="margin-top:24px"><div class="label">Window</div><button class="btn primary" type="button" id="restart">Restart Jarvis</button>
       <button class="btn" type="button" id="redo-onboarding">Run setup again</button></section>`,
   };
+  // Gemini Nano: what this Chrome can do, and the download (it needs a click to start).
+  const nano = { state: '', progress: 0, error: '' };
+  async function nanoCheck() { nano.state = window.Nano ? await window.Nano.availability() : 'no-api'; rerenderPanes(); }
+  async function nanoDownload() {
+    nano.state = 'downloading'; nano.progress = 0; nano.error = ''; rerenderPanes();
+    try { await window.Nano.download((p) => { nano.progress = p; const bar = document.querySelector('.nano-bar i'); if (bar) bar.style.width = Math.round(p * 100) + '%'; const t = document.querySelector('.nano-pct'); if (t) t.textContent = Math.round(p * 100) + '%'; }); nano.state = 'available'; }
+    catch (e) { nano.error = String(e && e.message || e); nano.state = await window.Nano.availability(); }
+    rerenderPanes();
+  }
+  function nanoTile(b, key, st, chosen) {
+    const s = nano.state;
+    const status = { available: ['Ready on this computer', 'ok'], downloadable: ['Needs a one-time download', 'warn'], downloading: [`Downloading… ${Math.round(nano.progress * 100)}%`, 'busy'], unavailable: ['This computer can’t run it', 'bad'], 'no-api': ['Turn on Chrome’s built-in AI', 'warn'], '': ['Checking…', 'off'] }[s] || ['Checking…', 'off'];
+    const body = s === 'downloadable' ? `<button type="button" class="btn primary sm" data-nano-dl>Download Gemini Nano</button><span class="faint" style="font-size:12px">About 2 GB, once. Chrome keeps it.</span>`
+      : s === 'downloading' ? `<span class="nano-bar"><i style="width:${Math.round(nano.progress * 100)}%"></i></span><span class="nano-pct">${Math.round(nano.progress * 100)}%</span>`
+      : s === 'unavailable' ? `<span class="faint" style="font-size:12px">Needs about 22 GB free disk and a GPU with 4 GB or more. Pick Ollama or a fast API model instead.</span>`
+      : s === 'no-api' ? `<span class="faint" style="font-size:12px">In Chrome open <code>chrome://flags/#prompt-api-for-gemini-nano</code>, set it to Enabled and restart Chrome. Or pick another model.</span>`
+      : '';
+    return `<div class="brain${chosen ? ' on' : ''} nano-card" data-b="${key}">
+      <button type="button" class="brain-main" data-front="${b.id}" aria-pressed="${chosen}">
+        <span class="brain-top">${brainMark(b)}<span class="radio" aria-hidden="true"></span></span>
+        <span class="name">${esc(b.label)}<span class="chip">RECOMMENDED</span></span><span class="brain-desc">${esc(b.desc)}</span>
+        <span class="brain-st ${status[1]}"><i></i>${esc(nano.error || status[0])}</span></button>
+      ${body ? `<div class="nano-acts">${body}</div>` : ''}
+    </div>`;
+  }
   function connectPanel(b, key = b.id) {
     const f = connect[key] || {}, t = brainTest[key];
     return `<div class="connect card" data-panel="${key}">
@@ -477,6 +507,8 @@
       if (!on.has(vals.liveBrain)) patch.liveBrain = [...on][0];
       save(patch);
     }
+    else if ('nanoDl' in d) { nanoDownload(); return; }
+    else if (d.vmode) save({ liveVoiceMode: d.vmode });
     else if (d.front) { save({ liveFrontline: d.front }); if (vals.onboarded) health('Restart Jarvis to talk with the new frontline', true); }
     else if (d.default) save({ liveBrain: d.default });
     else if (d.connect) { connectOpen = connectOpen === d.connect ? '' : d.connect; }
@@ -508,11 +540,21 @@
         <div class="field"><label class="label" for="ob-name">What should I call you?</label><input id="ob-name" type="text" placeholder="Your name" value="${esc(vals.userName)}" maxlength="40" autocomplete="off"></div></div>
         <canvas id="welcome-orb" class="hero-orb" aria-hidden="true"></canvas></div>`,
     HUD: () => `<h1>How should Jarvis look?</h1><p class="lead">Pick the orb you’ll see while Jarvis listens, thinks and talks. The theme and colours are in Settings › Appearance.</p>${PANES.hud()}`,
-    Brain: () => `<h1>Who does the work?</h1><p class="lead">Jarvis hands your requests to the brains you turn on. Pick one or several and mark a default; connect any that weren’t found right here.</p>${PANES.brain()}`,
-    Voice: () => `<h1>Voice and listening</h1><p class="lead">How Jarvis sounds, how it hears you, and when it answers.</p>${PANES.voice()}${PANES.listening()}`,
+    Frontline: () => `<h1>Who do you talk to?</h1><p class="lead">Pick the fast model that answers you. Gemini Nano is built into Chrome: free, and nothing leaves this computer.</p>${PANES.frontline()}`,
+    'Background agents': () => `<h1>Who does the work?</h1><p class="lead">Pick the coding agents that do real tasks on this computer. Jarvis hands them the work and tells you how it went.</p>${PANES.agents()}`,
+    Theme: () => `<h1>Pick a look</h1><p class="lead">Optional. The default is already set; skip this if you like it.</p>${PANES.appearance()}`,
+    'Voice & Listening': () => `<h1>Voice and listening</h1><p class="lead">How Jarvis hears you and how it sounds.</p>${voiceModeHtml()}${vals.liveVoiceMode === 'ready' ? '' : PANES.listening() + PANES.voice()}`,
     Permissions: () => `<h1>Permissions</h1><p class="lead">Jarvis needs the microphone to hear you. Nothing is recorded or sent anywhere to listen.</p>${PANES.permissions()}`,
   };
-  const HINTS = { Welcome: 'Everything here can be changed later in Settings.', HUD: 'Try the states under the preview.', Brain: 'Claude Code is the best tested. Several can be on at once.', Permissions: 'You can allow it later too.' };
+  function voiceModeHtml() {
+    const m = vals.liveVoiceMode || 'own';
+    return `<section class="msec"><h2>How should Jarvis talk?</h2><p class="desc">A ready-made voice does listening, thinking and speaking in one; your own setup lets you pick each part.</p>
+      <div class="msec-body"><div class="tiles c2" style="max-width:720px">
+        ${tile({ on: m === 'ready', disabled: true, art: `<span style="font:600 15px var(--font-sans);color:var(--accent-strong)">Gemini Live · OpenAI Realtime</span>`, name: 'Ready-made voice', hint: 'One key and done. Coming in the next update.', chip: { text: 'SOON', grey: true }, data: 'data-vmode="ready"' })}
+        ${tile({ on: m !== 'ready', art: `<span style="font:600 15px var(--font-sans);color:var(--accent-strong)">Listening · Model · Voice</span>`, name: 'Own setup', hint: 'Choose how it hears, thinks and speaks. Free options built into Chrome.', data: 'data-vmode="own"' })}
+      </div></div></section>`;
+  }
+  const HINTS = { Welcome: 'Everything here can be changed later in Settings.', HUD: 'Try the states under the preview.', Frontline: 'You can change it any time in Settings.', Theme: 'Optional: Continue keeps the default.', Brain: 'Claude Code is the best tested. Several can be on at once.', Permissions: 'You can allow it later too.' };
 
   function renderOnboarding() {
     const name = STEPS[step];
@@ -525,23 +567,29 @@
     for (const id of ['welcome-orb', 'preview-orb', 'theme-orb']) orbOff(id);
     if (readyPage) { renderReady(); return; }
     orbOff('ready-orb');
-    $('ob-body').classList.toggle('wide', name === 'HUD' || name === 'Brain' || name === 'Voice');
+    $('ob-body').classList.toggle('wide', name === 'HUD' || name === 'Frontline' || name === 'Background agents' || name === 'Voice & Listening' || name === 'Theme');
     $('ob-body').innerHTML = `<div class="label" style="margin-bottom:12px">Step ${step + 1} of ${STEPS.length}${step ? ' · ' + esc(name) : ''}</div>` + STEP_BODY[name]();
     $('ob-hint').textContent = HINTS[name] || '';
     $('ob-back').hidden = step === 0;
     $('ob-next').textContent = step === 0 ? 'Let’s set it up →' : 'Continue →';
     if (name === 'Welcome') { orbOn('welcome-orb', 'idle'); const i = $('ob-name'); i.focus(); i.addEventListener('change', () => save({ userName: i.value.trim() })); }
     if (name === 'HUD') { orbOn('preview-orb', 'idle'); previewState(previewSt); }
+    if (name === 'Theme') orbOn('theme-orb', 'idle');
+    if (name === 'Frontline' && !nano.state) nanoCheck();
+    $('ob-next').textContent = step === 0 ? 'Let’s set it up →' : name === 'Theme' ? 'Keep this look →' : 'Continue →';
   }
   function renderReady() {
     $('ready-title').textContent = vals.userName ? `Ready, ${vals.userName}.` : 'Ready.';
-    const look = LOOKS.find((l) => l.id === vals.liveLook), hud = HUDS.find((h) => h.id === vals.liveHud), v = VOICES.find((x) => x.id === vals.ttsEngine);
-    $('ready-sum').innerHTML = [['Look', `${look ? look.label : ''} · ${accent().label}`], ['HUD', hud ? hud.label : ''], ['Brain', brainLabel()], ['Voice', v ? v.label : '']]
+    const look = LOOKS.find((l) => l.id === vals.liveLook), hud = HUDS.find((h) => h.id === vals.liveHud), v = TTS.find((x) => x.id === (vals.liveTts || {}).provider), f = FRONT.find((x) => x.id === vals.liveFrontline);
+    $('ready-sum').innerHTML = [['HUD', hud ? hud.label : ''], ['Talks with', f ? f.label : ''], ['Work goes to', brainLabel()], ['Voice', v ? v.label : ''], ['Look', `${look ? look.label : ''} · ${accent().label}`]]
       .map(([k, x]) => `<div class="card"><div class="label">${k}</div><div style="font-weight:600;margin-top:2px">${esc(x)}</div></div>`).join('');
     orbOn('ready-orb', 'speaking');
     clearInterval(simTimer); simTimer = setInterval(() => { const o = orbs['ready-orb']; if (o) o.voice(0.2 + Math.random() * 0.5); }, 90);
   }
-  function go(i) { step = Math.max(0, Math.min(STEPS.length - 1, i)); visited.add(step); clearInterval(simTimer); render(); }
+  function go(i) {
+    // With a ready-made voice the frontline is part of it: its step is skipped.
+    if (STEPS[i] === 'Frontline' && vals.liveVoiceMode === 'ready') i += i > step ? 1 : -1;
+    step = Math.max(0, Math.min(STEPS.length - 1, i)); visited.add(step); clearInterval(simTimer); render(); }
   $('ob-steps').addEventListener('click', (e) => { const b = e.target.closest('button[data-step]'); if (b && !b.disabled) go(+b.dataset.step); });
   $('ob-next').addEventListener('click', () => { const i = $('ob-name'); if (i) save({ userName: i.value.trim() }); go(step + 1); });
   $('ob-back').addEventListener('click', () => go(step - 1));
@@ -552,7 +600,7 @@
 
   // ---------- main window ----------
   let view = 'home', setSection = 'voice';
-  const SET_SECTIONS = [['voice', 'Voice'], ['listening', 'Listening'], ['brain', 'Brain'], ['appearance', 'Appearance'], ['hud', 'HUD'], ['permissions', 'Permissions'], ['system', 'System']];
+  const SET_SECTIONS = [['voice', 'Voice'], ['listening', 'Listening'], ['frontline', 'Frontline'], ['agents', 'Background agents'], ['appearance', 'Appearance'], ['hud', 'HUD'], ['permissions', 'Permissions'], ['system', 'System']];
   function showView(v) {
     view = v;
     document.querySelectorAll('.rail a[data-view]:not(.rail-logo)').forEach((a) => a.classList.toggle('on', a.dataset.view === v));
@@ -563,15 +611,16 @@
     if (v === 'settings') renderSettings(); else { orbOff('preview-orb'); orbOff('theme-orb'); }
   }
   document.querySelector('.rail').addEventListener('click', (e) => { const a = e.target.closest('a[data-view]'); if (!a) return; e.preventDefault(); showView(a.dataset.view); });
-  $('brain-chip').addEventListener('click', () => { setSection = 'brain'; showView('settings'); });
+  $('brain-chip').addEventListener('click', () => { setSection = 'agents'; showView('settings'); });
   function renderSettings() {
     $('set-nav').innerHTML = SET_SECTIONS.map(([id, l]) => `<button type="button" data-sec="${id}" class="${id === setSection ? 'on' : ''}">${l}</button>`).join('');
     const title = SET_SECTIONS.find((s) => s[0] === setSection)[1];
-    const lead = { voice: 'How Jarvis sounds.', listening: 'When Jarvis answers.', brain: 'Who does the work.', appearance: 'Theme, accent colour, light or dark.', hud: 'How Jarvis looks while it listens, thinks and talks.', permissions: 'What Jarvis may use on this computer.', system: 'Versions and files.' }[setSection];
+    const lead = { voice: 'How Jarvis sounds.', listening: 'When Jarvis answers.', frontline: 'The fast model you talk to.', agents: 'The agents that do the real work.', appearance: 'Theme, accent colour, light or dark.', hud: 'How Jarvis looks while it listens, thinks and talks.', permissions: 'What Jarvis may use on this computer.', system: 'Versions and files.' }[setSection];
     orbOff('preview-orb'); orbOff('theme-orb');
     $('set-pane').innerHTML = `<h2>${title}</h2><p class="lead">${lead}</p>` + PANES[setSection]();
     if (setSection === 'appearance') orbOn('theme-orb', 'idle');
     if (setSection === 'hud') { orbOn('preview-orb', 'idle'); previewState(previewSt); }
+    if (setSection === 'frontline' && !nano.state) nanoCheck();
   }
   $('set-nav').addEventListener('click', (e) => { const b = e.target.closest('button[data-sec]'); if (b) { setSection = b.dataset.sec; renderSettings(); } });
   $('set-pane').addEventListener('click', paneClick);
@@ -579,6 +628,7 @@
     if (!vals.onboarded) {
       // Keep the preview orb: redraw only the controls around it.
       if (STEPS[step] === 'HUD') { refreshHudTiles($('ob-body')); return; }
+      if (STEPS[step] === 'Theme') { refreshAppearanceControls($('ob-body')); return; }
       renderOnboarding(); return;
     }
     if (view === 'settings') { if (setSection === 'appearance') refreshAppearanceControls($('set-pane')); else if (setSection === 'hud') refreshHudTiles($('set-pane')); else renderSettings(); }

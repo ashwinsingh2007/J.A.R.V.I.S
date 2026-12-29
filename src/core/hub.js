@@ -123,6 +123,7 @@ class Hub extends EventEmitter {
     ws.on('message', (s) => {
       let msg; try { msg = JSON.parse(s); } catch { return; }
       if (msg.ch === 'audio' && msg.m && typeof msg.m.type === 'string') { this.audio.fromPage(msg.m); return; }
+      if (msg.ch === 'nano' && msg.m) { this.emit('nano', msg.m); return; }
       if (msg.ch !== 'hud' || !msg.m || typeof msg.m.type !== 'string') return;
       const m = msg.m;
       if (m.type === 'ready') {

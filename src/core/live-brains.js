@@ -20,6 +20,7 @@ const BRAINS = {
 };
 // Frontline providers. base: an OpenAI-compatible API (brainProvider 'openai' with this base and key).
 const FRONTLINE = {
+  nano: { provider: 'nano', fields: [] },
   'claude-code': { provider: 'claude-code', fields: ['command'] },
   anthropic: { provider: 'anthropic', modelKey: 'anthropicModel', keyField: 'anthropicApiKey', fields: ['anthropicApiKey', 'model'] },
   openai: { provider: 'openai', base: 'https://api.openai.com/v1', keyField: 'openaiApiKey', fields: ['openaiApiKey', 'model'] },
@@ -99,6 +100,7 @@ async function test(id, values = {}, { testKey } = {}) {
   const conn = (cfg.liveConnect && cfg.liveConnect[id]) || {};
   const pick = (k) => (values[k] !== undefined && values[k] !== '' ? values[k] : SECRET_FIELDS.has(k) || CONFIG_FIELDS.has(k) ? cfg[k] : conn[k]) || '';
   try {
+    if (front && key === 'nano') return { ok: true, message: 'Gemini Nano runs in the Jarvis window.' };
     if (front && key !== 'claude-code') {
       const models = await frontModels(key, pick, testKey);
       if (!models.ok) return models;

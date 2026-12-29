@@ -48,6 +48,7 @@ async function isJarvis(port) {
 function startJarvis(brains) {
   const { Ears, vocabulary } = require('./ears');
   const { Orchestrator } = require('./orchestrator');
+  require('./brain/nano-brain').attach(hub);
   const brain = brains.create(cfg, found);
   // The LiveKit voice (src/core/voice) joins its room from the Chrome page; without it, the classic
   // Swift ears (macOS) and speaker. Tests that script the mic (JARVIS_EARS_BIN) use the classic one.
@@ -90,7 +91,7 @@ function sidecarPath() {
 
 // ---------- the window's settings (web/live.js) ----------
 // What the window may read and change. Keys are stored encrypted (secrets.js) and never sent back.
-const LIVE_KEYS = ['onboarded', 'userName', 'themeMode', 'liveLook', 'liveAccent', 'liveHud', 'liveBrain', 'liveBrains', 'liveFrontline', 'liveQuiet', 'liveTts', 'liveStt', 'brainProvider',
+const LIVE_KEYS = ['onboarded', 'userName', 'themeMode', 'liveLook', 'liveAccent', 'liveHud', 'liveBrain', 'liveBrains', 'liveFrontline', 'liveVoiceMode', 'liveQuiet', 'liveTts', 'liveStt', 'brainProvider',
   'voiceMuted', 'voiceVolume', 'ttsEngine', 'kokoroVoice', 'kokoroSpeed', 'sttEngine', 'requireEndWord', 'model'];
 
 function liveSend() {
@@ -148,7 +149,7 @@ async function liveAction(name, msg = {}) {
     case 'live:restart': relaunch(); return;
     // Settings › System › Run setup again: onboarding from step 1, the choices made so far kept.
     case 'live:reset-setup': C.save({ onboarded: false }); Object.assign(cfg, C.load()); liveSend(); return;
-    case 'live:finish': C.save({ onboarded: true }); log('live: onboarding finished, restarting'); relaunch(); return;
+    case 'live:finish': C.save({ onboarded: true, ...(brains().frontlinePatch(C.load().liveFrontline) || {}) }); log('live: onboarding finished, restarting'); relaunch(); return;
     // The microphone is the Chrome window's own (it asks once per site); nothing to do here.
     case 'live:mic': case 'live:mic-status': hub.send('live-perm', { mic: 'page' }); return;
   }

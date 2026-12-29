@@ -29,6 +29,7 @@ function unavailable(cfg, found) {
     case 'claude-code': return !found.claude.path ? 'Claude Code, which is not installed' : !found.claude.loggedIn ? 'Claude Code, which needs you to sign in' : '';
     case 'anthropic': return cfg.anthropicApiKey ? '' : 'an Anthropic API key';
     case 'gemini': return cfg.geminiApiKey ? '' : 'a Gemini API key';
+    case 'nano': return '';
     case 'openai': { const t = require('../live-brains').oaiTarget(cfg); return !/^https?:/.test(t.url) ? 'the base URL of its API' : t.key || cfg.liveFrontline === 'custom' ? '' : 'an API key'; }
     case 'ollama': return found.ollama.running ? '' : 'Ollama, which is not running on this Mac';
     case 'reactor': return cfg.reactorAgent && require('../reactor-host').agentNames().includes(cfg.reactorAgent) ? '' : `a Reactor agent${cfg.reactorAgent ? ` named ${cfg.reactorAgent}` : ''} (add one with: jarvis agent <name> --profile <profile>)`;
@@ -40,6 +41,7 @@ function unavailable(cfg, found) {
 function choose(cfg, found) {
   const want = unavailable(cfg, found) ? 'auto' : cfg.brainProvider || 'auto';
   if (want === 'reactor') return 'reactor';
+  if (want === 'nano') return 'nano';
   if (want === 'claude-code' || (want === 'auto' && found.claude.path && found.claude.loggedIn)) {
     if (found.claude.path) return 'claude-code';
   }
@@ -66,6 +68,7 @@ function create(cfg, found, opts = {}) {
 
 function make(cfg, found, kind, opts) {
   if (kind === 'reactor') return new (require('./reactor-brain').ReactorBrain)(cfg);
+  if (kind === 'nano') return new (require('./nano-brain').NanoBrain)(cfg);
   if (kind === 'claude-code') return new ClaudeCodeBrain(cfg, found.claude.path, opts);
   if (kind === 'ollama' && found.ollama.models.length && !found.ollama.models.some((m) => m === cfg.ollamaModel || m.startsWith(cfg.ollamaModel + ':'))) {
     log(`brain: ollama model ${cfg.ollamaModel} not installed; using ${found.ollama.models[0]}`);
