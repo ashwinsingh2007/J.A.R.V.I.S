@@ -117,7 +117,7 @@
   const LANGS = [['', 'Auto'], ['hinglish', 'Hinglish'], ['hi', 'Hindi'], ['en', 'English']];
   const vstate = { ttsOpen: '', sttOpen: '', voices: {}, msg: {}, filter: 'all', mics: [], heard: '', level: 0 };
   let connectOpen = '', brainTest = {};
-  const STEPS = ['Welcome', 'Appearance', 'Brain', 'Voice & Listening', 'Permissions', 'Ready'];
+  const STEPS = ['Welcome', 'HUD', 'Brain', 'Voice', 'Permissions', 'Ready'];
 
   // ---------- state ----------
   const vals = { userName: '', themeMode: 'system', liveLook: 'classic', liveAccent: 'theme', liveHud: 'original', liveBrain: 'claude-code', liveBrains: ['claude-code'], liveFrontline: 'claude-code', ttsEngine: 'kokoro', requireEndWord: false, onboarded: false, voiceMuted: false };
@@ -166,7 +166,7 @@
     switch (id) {
       case 'original': return svg(`<g fill="none" stroke="${c}"><circle cx="50" cy="50" r="22" opacity=".5" stroke-dasharray="1 2"/><path d="M50 18a32 32 0 0 1 30 20M78 62a32 32 0 0 1-40 18M22 58a32 32 0 0 1 8-30" stroke-width="2"/><circle cx="50" cy="50" r="40" opacity=".35" stroke-dasharray="1 3"/><path d="M50 6v5M50 89v5M6 50h5M89 50h5" opacity=".8"/></g><circle cx="50" cy="50" r="7" fill="${c}" opacity=".9"/><circle cx="50" cy="50" r="3" fill="#fff"/>`);
       case 'cloud': return svg(rnd(170, (a, b) => { const r = 6 + Math.pow((a + b) / 2, 0.8) * 34, t = a * 6.283 * 7; return `<circle cx="${(50 + Math.cos(t) * r).toFixed(1)}" cy="${(50 + Math.sin(t) * r * 0.95).toFixed(1)}" r="${(0.5 + b).toFixed(2)}" fill="${c}" opacity="${(0.25 + (1 - r / 42) * 0.75).toFixed(2)}"/>`; }));
-      case 'fluid': return `<span style="width:60px;height:60px;border-radius:50%;position:relative;overflow:hidden;background:radial-gradient(circle at 30% 30%, color-mix(in srgb, ${c} 90%, #fff), transparent 55%),radial-gradient(circle at 70% 65%, color-mix(in srgb, ${c} 60%, #6040ff), transparent 60%),radial-gradient(circle at 40% 80%, color-mix(in srgb, ${c} 70%, #ff4080), transparent 55%), color-mix(in srgb, ${c} 30%, #000);filter:saturate(1.2);box-shadow:0 0 0 2px #0d0d0d,0 0 0 3px ${c}"></span>`;
+      case 'fluid': return svg(`<defs><clipPath id="fo"><circle cx="50" cy="50" r="34"/></clipPath></defs><circle cx="50" cy="50" r="34" fill="#050507"/><g clip-path="url(#fo)" fill="none" stroke-width="5" stroke-linecap="round"><path d="M14 52 C 28 30, 40 70, 52 48 S 76 36, 86 50" stroke="${c}" opacity=".9"/><path d="M14 48 C 30 64, 44 32, 58 52 S 78 60, 86 46" stroke="color-mix(in srgb, ${c} 55%, #fff)" opacity=".7"/><path d="M14 50 C 26 42, 46 58, 60 44 S 80 50, 86 52" stroke="color-mix(in srgb, ${c} 60%, #7b5cff)" opacity=".6"/></g><circle cx="50" cy="50" r="34" fill="none" stroke="${c}" stroke-opacity=".35"/>`);
       case 'gyro': return svg(`<g fill="none" stroke="${c}"><ellipse cx="50" cy="50" rx="38" ry="14" transform="rotate(25 50 50)" opacity=".8"/><ellipse cx="50" cy="50" rx="38" ry="14" transform="rotate(-35 50 50)" opacity=".6"/><ellipse cx="50" cy="50" rx="14" ry="38" opacity=".5"/></g><circle cx="50" cy="50" r="12" fill="${c}" opacity=".7"/>`);
       case 'saturn': return svg(`<circle cx="50" cy="50" r="20" fill="${c}" opacity=".75"/><ellipse cx="50" cy="52" rx="42" ry="11" fill="none" stroke="${c}" stroke-width="3" opacity=".8" transform="rotate(-14 50 50)"/>`);
       case 'nebula': return `<span style="width:70px;height:56px;border-radius:50%;background:radial-gradient(ellipse at 45% 50%, ${c}, transparent 60%),radial-gradient(ellipse at 65% 40%, color-mix(in srgb, ${c} 50%, #fff), transparent 45%);filter:blur(4px);opacity:.9"></span>`;
@@ -244,20 +244,27 @@
             <div class="msec-body"><div class="swatches">${ACCENTS.map((a) => `<button type="button" class="swatch${vals.liveAccent === a.id ? ' on' : ''}" data-accent="${a.id}" aria-label="${a.label}" title="${a.label}"><i style="background:${a.hex || 'conic-gradient(#d97757, #0a84ff, #2f9e6a, #e011b8, #d97757)'}"></i></button>`).join('')}<span class="muted" style="font-size:12px;align-self:center">${esc(accent().label)}</span></div></div></section>
           <section class="msec"><h2>Appearance</h2><p class="desc">Light or dark version of your theme. “System” switches with ${platform === 'win32' ? 'Windows' : 'macOS'}.</p>
             <div class="msec-body"><div class="choice c3">${[['system', 'System', platform === 'win32' ? 'Match Windows' : 'Match macOS'], ['light', 'Light', 'Always light'], ['dark', 'Dark', 'Always dark']].map(([v, l, h]) => `<button type="button" data-mode="${v}" aria-pressed="${vals.themeMode === v}" class="${vals.themeMode === v ? 'on' : ''}"><span class="cl">${l}${vals.themeMode === v ? '<span>✓</span>' : ''}</span><span class="ch">${h}</span></button>`).join('')}</div></div></section>
-          <section class="msec"><h2>HUD style</h2><p class="desc">How Jarvis looks while it listens, thinks and talks. Its state changes how it moves, never its colour.</p>
-            <div class="msec-body"><div class="tiles c3">${HUDS.map((h) => tile({ on: vals.liveHud === h.id, art: `<span class="hud-art">${hudArt(h.id)}</span>`, name: h.label, hint: h.hint, data: `data-hud="${h.id}"` })).join('')}</div></div></section>
         </div>
         <div class="preview">
           <div class="frame">
             <div class="p-rail sidebar"><i></i><i></i><i></i></div>
-            <div class="p-main content"><canvas id="preview-orb" aria-hidden="true"></canvas>
+            <div class="p-main content"><canvas id="theme-orb" aria-hidden="true"></canvas>
               <div class="p-line"><b>YOU</b><span>What’s running right now?</span></div>
               <div class="p-line j"><b>JARVIS</b><span style="font-family:var(--font-serif)">Two sessions. Signalyst is pushing; CareerTap is idle.</span></div>
               <div class="p-ask"><i></i></div></div>
             <div class="p-side side"><span class="p-card accent"></span><span class="p-card"></span><span class="p-card"></span></div>
           </div>
-          <div class="state-row" id="preview-states">${['idle', 'listening', 'thinking', 'speaking', 'handoff'].map((s) => `<button type="button" data-st="${s}" class="${s === 'idle' ? 'on' : ''}">${s === 'handoff' ? 'Task handed off' : s[0].toUpperCase() + s.slice(1)}</button>`).join('')}</div>
-          <div class="cap">Live preview. Colour comes from your accent; states only change how it moves.</div>
+          <div class="cap">Live preview of the theme and accent.</div>
+        </div>
+      </div>`,
+    // The HUD: the orb's style, with a large live preview and its states.
+    hud: () => `
+      <div class="hud-grid">
+        <div class="hud-tiles">${HUDS.map((h) => tile({ on: vals.liveHud === h.id, art: `<span class="hud-art">${hudArt(h.id)}</span>`, name: h.label, hint: h.hint, data: `data-hud="${h.id}"` })).join('')}</div>
+        <div class="hud-stage card">
+          <canvas id="preview-orb" aria-label="Preview of the HUD" role="img"></canvas>
+          <div class="state-row" id="preview-states">${['idle', 'listening', 'thinking', 'speaking', 'handoff'].map((st) => `<button type="button" data-st="${st}" class="${st === previewSt ? 'on' : ''}">${st === 'handoff' ? 'Task handed off' : st[0].toUpperCase() + st.slice(1)}</button>`).join('')}</div>
+          <div class="cap">Drawn in your accent colour; its state changes how it moves, never its colour.</div>
         </div>
       </div>`,
     brain: () => {
@@ -500,12 +507,12 @@
         <div style="flex:1;min-width:320px"><h1>Hi, I’m Jarvis.</h1><p class="lead">Talk to me and I’ll hand the work to the coding agents already on this computer, then tell you how it went. Let’s set me up: it takes a minute.</p>
         <div class="field"><label class="label" for="ob-name">What should I call you?</label><input id="ob-name" type="text" placeholder="Your name" value="${esc(vals.userName)}" maxlength="40" autocomplete="off"></div></div>
         <canvas id="welcome-orb" class="hero-orb" aria-hidden="true"></canvas></div>`,
-    Appearance: () => `<h1>Make it yours</h1><p class="lead">Pick a theme, an accent colour and how Jarvis looks while it listens and talks.</p>${PANES.appearance()}`,
+    HUD: () => `<h1>How should Jarvis look?</h1><p class="lead">Pick the orb you’ll see while Jarvis listens, thinks and talks. The theme and colours are in Settings › Appearance.</p>${PANES.hud()}`,
     Brain: () => `<h1>Who does the work?</h1><p class="lead">Jarvis hands your requests to the brains you turn on. Pick one or several and mark a default; connect any that weren’t found right here.</p>${PANES.brain()}`,
-    'Voice & Listening': () => `<h1>Voice and listening</h1><p class="lead">How Jarvis sounds, how it hears you, and when it answers.</p>${PANES.voice()}${PANES.listening()}`,
+    Voice: () => `<h1>Voice and listening</h1><p class="lead">How Jarvis sounds, how it hears you, and when it answers.</p>${PANES.voice()}${PANES.listening()}`,
     Permissions: () => `<h1>Permissions</h1><p class="lead">Jarvis needs the microphone to hear you. Nothing is recorded or sent anywhere to listen.</p>${PANES.permissions()}`,
   };
-  const HINTS = { Welcome: 'Everything here can be changed later in Settings.', Appearance: 'The preview on the right is live.', Brain: 'Claude Code is the best tested. Several can be on at once.', Permissions: 'You can allow it later too.' };
+  const HINTS = { Welcome: 'Everything here can be changed later in Settings.', HUD: 'Try the states under the preview.', Brain: 'Claude Code is the best tested. Several can be on at once.', Permissions: 'You can allow it later too.' };
 
   function renderOnboarding() {
     const name = STEPS[step];
@@ -515,16 +522,16 @@
     }).join('');
     const readyPage = name === 'Ready';
     $('onboarding').hidden = readyPage; $('ready').hidden = !readyPage;
-    for (const id of ['welcome-orb', 'preview-orb']) orbOff(id);
+    for (const id of ['welcome-orb', 'preview-orb', 'theme-orb']) orbOff(id);
     if (readyPage) { renderReady(); return; }
     orbOff('ready-orb');
-    $('ob-body').classList.toggle('wide', name === 'Appearance' || name === 'Brain' || name === 'Voice & Listening');
+    $('ob-body').classList.toggle('wide', name === 'HUD' || name === 'Brain' || name === 'Voice');
     $('ob-body').innerHTML = `<div class="label" style="margin-bottom:12px">Step ${step + 1} of ${STEPS.length}${step ? ' · ' + esc(name) : ''}</div>` + STEP_BODY[name]();
     $('ob-hint').textContent = HINTS[name] || '';
     $('ob-back').hidden = step === 0;
     $('ob-next').textContent = step === 0 ? 'Let’s set it up →' : 'Continue →';
     if (name === 'Welcome') { orbOn('welcome-orb', 'idle'); const i = $('ob-name'); i.focus(); i.addEventListener('change', () => save({ userName: i.value.trim() })); }
-    if (name === 'Appearance') { orbOn('preview-orb', 'idle'); previewState(previewSt); }
+    if (name === 'HUD') { orbOn('preview-orb', 'idle'); previewState(previewSt); }
   }
   function renderReady() {
     $('ready-title').textContent = vals.userName ? `Ready, ${vals.userName}.` : 'Ready.';
@@ -545,7 +552,7 @@
 
   // ---------- main window ----------
   let view = 'home', setSection = 'voice';
-  const SET_SECTIONS = [['voice', 'Voice'], ['listening', 'Listening'], ['brain', 'Brain'], ['appearance', 'Appearance'], ['permissions', 'Permissions'], ['system', 'System']];
+  const SET_SECTIONS = [['voice', 'Voice'], ['listening', 'Listening'], ['brain', 'Brain'], ['appearance', 'Appearance'], ['hud', 'HUD'], ['permissions', 'Permissions'], ['system', 'System']];
   function showView(v) {
     view = v;
     document.querySelectorAll('.rail a[data-view]:not(.rail-logo)').forEach((a) => a.classList.toggle('on', a.dataset.view === v));
@@ -553,28 +560,34 @@
     // The activity panel belongs to Home and Talk; the other pages use the full width.
     $('app').dataset.view = v;
     if (v === 'home') renderHome();
-    if (v === 'settings') renderSettings(); else orbOff('preview-orb');
+    if (v === 'settings') renderSettings(); else { orbOff('preview-orb'); orbOff('theme-orb'); }
   }
   document.querySelector('.rail').addEventListener('click', (e) => { const a = e.target.closest('a[data-view]'); if (!a) return; e.preventDefault(); showView(a.dataset.view); });
   $('brain-chip').addEventListener('click', () => { setSection = 'brain'; showView('settings'); });
   function renderSettings() {
     $('set-nav').innerHTML = SET_SECTIONS.map(([id, l]) => `<button type="button" data-sec="${id}" class="${id === setSection ? 'on' : ''}">${l}</button>`).join('');
     const title = SET_SECTIONS.find((s) => s[0] === setSection)[1];
-    const lead = { voice: 'How Jarvis sounds.', listening: 'When Jarvis answers.', brain: 'Who does the work.', appearance: 'Design theme, accent colour and HUD style.', permissions: 'What Jarvis may use on this computer.', system: 'Versions and files.' }[setSection];
-    orbOff('preview-orb');
+    const lead = { voice: 'How Jarvis sounds.', listening: 'When Jarvis answers.', brain: 'Who does the work.', appearance: 'Theme, accent colour, light or dark.', hud: 'How Jarvis looks while it listens, thinks and talks.', permissions: 'What Jarvis may use on this computer.', system: 'Versions and files.' }[setSection];
+    orbOff('preview-orb'); orbOff('theme-orb');
     $('set-pane').innerHTML = `<h2>${title}</h2><p class="lead">${lead}</p>` + PANES[setSection]();
-    if (setSection === 'appearance') { orbOn('preview-orb', 'idle'); previewState(previewSt); }
+    if (setSection === 'appearance') orbOn('theme-orb', 'idle');
+    if (setSection === 'hud') { orbOn('preview-orb', 'idle'); previewState(previewSt); }
   }
   $('set-nav').addEventListener('click', (e) => { const b = e.target.closest('button[data-sec]'); if (b) { setSection = b.dataset.sec; renderSettings(); } });
   $('set-pane').addEventListener('click', paneClick);
   function rerenderPanes() {
     if (!vals.onboarded) {
       // Keep the preview orb: redraw only the controls around it.
-      if (STEPS[step] === 'Appearance') { refreshAppearanceControls($('ob-body')); return; }
+      if (STEPS[step] === 'HUD') { refreshHudTiles($('ob-body')); return; }
       renderOnboarding(); return;
     }
-    if (view === 'settings') { if (setSection === 'appearance') refreshAppearanceControls($('set-pane')); else renderSettings(); }
+    if (view === 'settings') { if (setSection === 'appearance') refreshAppearanceControls($('set-pane')); else if (setSection === 'hud') refreshHudTiles($('set-pane')); else renderSettings(); }
     $('brain-name').textContent = brainLabel();
+  }
+  function refreshHudTiles(root) {
+    const tmp = document.createElement('div'); tmp.innerHTML = PANES.hud();
+    const fresh = tmp.querySelector('.hud-tiles'), old = root.querySelector('.hud-tiles');
+    if (fresh && old) old.replaceWith(fresh);
   }
   function refreshAppearanceControls(root) {
     const tmp = document.createElement('div'); tmp.innerHTML = PANES.appearance();

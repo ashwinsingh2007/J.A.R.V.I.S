@@ -445,3 +445,11 @@ html.offline body::before { content: 'Reconnecting to Jarvis…'; position: fixe
 .h-row .dot.working { background: var(--accent); animation: blink 1.2s infinite; } .h-row .dot.done { background: var(--success); } .h-row .dot.warn { background: #d4a55a; }
 .quick { display: flex; flex-wrap: wrap; gap: 8px; }
 @media (max-width: 1100px) { .home-grid { grid-template-columns: 1fr; } }
+
+/* The HUD picker: tiles left, a large live preview right */
+.hud-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(320px, 46%); gap: 24px; align-items: start; }
+.hud-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
+.hud-stage { position: sticky; top: 8px; padding: 16px; display: flex; flex-direction: column; align-items: center; gap: 10px; background: var(--bg); }
+.hud-stage canvas { width: 100%; aspect-ratio: 1; max-height: 56vh; }
+.hud-stage .cap { font-size: 12px; color: var(--fg-muted); text-align: center; }
+@container (max-width: 720px) { .hud-grid { grid-template-columns: 1fr; } .hud-stage { position: static; } }
