@@ -29,6 +29,7 @@ function unavailable(cfg, found) {
     case 'claude-code': return !found.claude.path ? 'Claude Code, which is not installed' : !found.claude.loggedIn ? 'Claude Code, which needs you to sign in' : '';
     case 'anthropic': return cfg.anthropicApiKey ? '' : 'an Anthropic API key';
     case 'gemini': return cfg.geminiApiKey ? '' : 'a Gemini API key';
+    case 'openai': { const t = require('../live-brains').oaiTarget(cfg); return !/^https?:/.test(t.url) ? 'the base URL of its API' : t.key || cfg.liveFrontline === 'custom' ? '' : 'an API key'; }
     case 'ollama': return found.ollama.running ? '' : 'Ollama, which is not running on this Mac';
     case 'reactor': return cfg.reactorAgent && require('../reactor-host').agentNames().includes(cfg.reactorAgent) ? '' : `a Reactor agent${cfg.reactorAgent ? ` named ${cfg.reactorAgent}` : ''} (add one with: jarvis agent <name> --profile <profile>)`;
     default: return '';
@@ -48,6 +49,7 @@ function choose(cfg, found) {
   if (want === 'gemini' || (want === 'auto' && cfg.geminiApiKey)) {
     if (cfg.geminiApiKey) return 'gemini';
   }
+  if (want === 'openai') return 'openai';
   if (want === 'ollama' || want === 'auto') return 'ollama';
   return found.claude.path ? 'claude-code' : cfg.anthropicApiKey ? 'anthropic' : cfg.geminiApiKey ? 'gemini' : 'ollama';
 }

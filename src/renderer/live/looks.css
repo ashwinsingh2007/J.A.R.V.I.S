@@ -1417,3 +1417,69 @@ html[data-mode="dark"][data-look="minimal"] {
 @media (prefers-reduced-motion: reduce) {
   html:is([data-look="neopop"], [data-look="brutalist"], [data-look="clay"]) :is(.btn.primary, .btn.soft, .btn.soft):is(:hover, :active) { transform: none; }
 }
+
+/* The old Jarvis themes (src/renderer/themes.css): Jarvis, Stark and Terminal, mapped to this window. */
+html[data-mode="dark"][data-look="jarvis"] {
+  --bg: #02050c; --bg-soft: #030914; --bg-raised: #07101f; --bg-sidebar: rgba(6, 18, 36, 0.45); --side: rgba(6, 18, 36, 0.45);
+  --bg-content: color-mix(in srgb, #02050c 88%, transparent); --glass: #030914;
+  --card: rgba(57, 195, 255, 0.06); --card-sheen: rgba(57, 195, 255, 0.05); --sheen: rgba(57, 195, 255, 0.18);
+  --fg: #cfe9ff; --fg-muted: #7fa6c4; --fg-faint: #4a6f92; --fg-doc: #cfe9ff;
+  --border: rgba(57, 195, 255, 0.22); --hover: rgba(57, 195, 255, 0.07); --selected: rgba(57, 195, 255, 0.14);
+  --lg-fill: rgba(57, 195, 255, 0.08); --lg-fill-hover: rgba(57, 195, 255, 0.14); --lg-rim: rgba(57, 195, 255, 0.2); --lg-line: rgba(57, 195, 255, 0.22);
+  --accent: #39c3ff; --accent-strong: #39c3ff; --on-accent: #04101c; --accent-soft: rgba(57, 195, 255, 0.12);
+}
+html[data-mode="dark"][data-look="jarvis"] .content { background: radial-gradient(ellipse at 50% 35%, rgba(20, 70, 130, 0.22), transparent 60%), linear-gradient(180deg, #03070f, #02050c 60%, #020409); }
+html[data-mode="light"][data-look="jarvis"] {
+  --bg: #eef4fa; --bg-soft: #ffffff; --bg-raised: #ffffff; --bg-sidebar: rgba(255, 255, 255, 0.7); --side: rgba(255, 255, 255, 0.7);
+  --bg-content: color-mix(in srgb, #eef4fa 88%, transparent); --glass: #ffffff;
+  --card: rgba(0, 112, 196, 0.06); --card-sheen: rgba(0, 112, 196, 0.05); --sheen: rgba(0, 112, 196, 0.18);
+  --fg: #0d2740; --fg-muted: #47657f; --fg-faint: #8098ad; --fg-doc: #0d2740;
+  --border: rgba(0, 112, 196, 0.22); --hover: rgba(0, 112, 196, 0.07); --selected: rgba(0, 112, 196, 0.14);
+  --lg-fill: rgba(0, 112, 196, 0.08); --lg-fill-hover: rgba(0, 112, 196, 0.14); --lg-rim: rgba(0, 112, 196, 0.2); --lg-line: rgba(0, 112, 196, 0.22);
+  --accent: #0070c4; --accent-strong: #0070c4; --on-accent: #ffffff; --accent-soft: rgba(0, 112, 196, 0.12);
+}
+html[data-mode="light"][data-look="jarvis"] .content { background: radial-gradient(ellipse at 50% 35%, rgba(0, 112, 196, 0.10), transparent 60%), linear-gradient(180deg, #f5f9fd, #eaf1f8); }
+html[data-mode="dark"][data-look="stark"] {
+  --bg: #0b0504; --bg-soft: #120705; --bg-raised: #170906; --bg-sidebar: rgba(40, 12, 6, 0.5); --side: rgba(40, 12, 6, 0.5);
+  --bg-content: color-mix(in srgb, #0b0504 88%, transparent); --glass: #120705;
+  --card: rgba(255, 178, 64, 0.06); --card-sheen: rgba(255, 178, 64, 0.05); --sheen: rgba(255, 178, 64, 0.18);
+  --fg: #ffe8cf; --fg-muted: #c9946a; --fg-faint: #84553a; --fg-doc: #ffe8cf;
+  --border: rgba(255, 178, 64, 0.22); --hover: rgba(255, 178, 64, 0.07); --selected: rgba(255, 178, 64, 0.14);
+  --lg-fill: rgba(255, 178, 64, 0.08); --lg-fill-hover: rgba(255, 178, 64, 0.14); --lg-rim: rgba(255, 178, 64, 0.2); --lg-line: rgba(255, 178, 64, 0.22);
+  --accent: #ffb240; --accent-strong: #ffb240; --on-accent: #1f0c00; --accent-soft: rgba(255, 178, 64, 0.12);
+}
+html[data-mode="dark"][data-look="stark"] .content { background: radial-gradient(ellipse at 50% 35%, rgba(170, 40, 20, 0.25), transparent 60%), linear-gradient(180deg, #120605, #0b0504 60%, #070303); }
+html[data-mode="light"][data-look="stark"] {
+  --bg: #fbf5ee; --bg-soft: #ffffff; --bg-raised: #ffffff; --bg-sidebar: rgba(255, 255, 255, 0.72); --side: rgba(255, 255, 255, 0.72);
+  --bg-content: color-mix(in srgb, #fbf5ee 88%, transparent); --glass: #ffffff;
+  --card: rgba(178, 34, 24, 0.06); --card-sheen: rgba(178, 34, 24, 0.05); --sheen: rgba(178, 34, 24, 0.18);
+  --fg: #2b0f0a; --fg-muted: #7d554a; --fg-faint: #ad8f86; --fg-doc: #2b0f0a;
+  --border: rgba(178, 34, 24, 0.22); --hover: rgba(178, 34, 24, 0.07); --selected: rgba(178, 34, 24, 0.14);
+  --lg-fill: rgba(178, 34, 24, 0.08); --lg-fill-hover: rgba(178, 34, 24, 0.14); --lg-rim: rgba(178, 34, 24, 0.2); --lg-line: rgba(178, 34, 24, 0.22);
+  --accent: #b22218; --accent-strong: #b22218; --on-accent: #ffffff; --accent-soft: rgba(178, 34, 24, 0.12);
+}
+html[data-mode="light"][data-look="stark"] .content { background: radial-gradient(ellipse at 50% 35%, rgba(178, 34, 24, 0.07), transparent 60%), linear-gradient(180deg, #fdf9f4, #f6ece1); }
+html[data-mode="dark"][data-look="terminal"] {
+  --bg: #010601; --bg-soft: #010a03; --bg-raised: #021005; --bg-sidebar: rgba(0, 20, 6, 0.55); --side: rgba(0, 20, 6, 0.55);
+  --bg-content: color-mix(in srgb, #010601 88%, transparent); --glass: #010a03;
+  --card: rgba(51, 255, 102, 0.06); --card-sheen: rgba(51, 255, 102, 0.05); --sheen: rgba(51, 255, 102, 0.18);
+  --fg: #b8ffc8; --fg-muted: #5fbf77; --fg-faint: #2f7a43; --fg-doc: #b8ffc8;
+  --border: rgba(51, 255, 102, 0.22); --hover: rgba(51, 255, 102, 0.07); --selected: rgba(51, 255, 102, 0.14);
+  --lg-fill: rgba(51, 255, 102, 0.08); --lg-fill-hover: rgba(51, 255, 102, 0.14); --lg-rim: rgba(51, 255, 102, 0.2); --lg-line: rgba(51, 255, 102, 0.22);
+  --accent: #33ff66; --accent-strong: #33ff66; --on-accent: #001a07; --accent-soft: rgba(51, 255, 102, 0.12);
+}
+html[data-mode="dark"][data-look="terminal"] .content { background: radial-gradient(ellipse at 50% 35%, rgba(20, 120, 40, 0.16), transparent 60%), linear-gradient(180deg, #020a03, #010601); }
+html[data-mode="dark"][data-look="terminal"] body::after { content: ''; position: fixed; inset: 0; pointer-events: none; z-index: 50; background: repeating-linear-gradient(180deg, rgba(0, 0, 0, 0.18) 0 1px, transparent 1px 3px); }
+html[data-mode="light"][data-look="terminal"] {
+  --bg: #f4f7ee; --bg-soft: #fbfdf7; --bg-raised: #fbfdf7; --bg-sidebar: rgba(255, 255, 250, 0.75); --side: rgba(255, 255, 250, 0.75);
+  --bg-content: color-mix(in srgb, #f4f7ee 88%, transparent); --glass: #fbfdf7;
+  --card: rgba(0, 122, 44, 0.06); --card-sheen: rgba(0, 122, 44, 0.05); --sheen: rgba(0, 122, 44, 0.18);
+  --fg: #0f2a15; --fg-muted: #48664f; --fg-faint: #8aa391; --fg-doc: #0f2a15;
+  --border: rgba(0, 122, 44, 0.22); --hover: rgba(0, 122, 44, 0.07); --selected: rgba(0, 122, 44, 0.14);
+  --lg-fill: rgba(0, 122, 44, 0.08); --lg-fill-hover: rgba(0, 122, 44, 0.14); --lg-rim: rgba(0, 122, 44, 0.2); --lg-line: rgba(0, 122, 44, 0.22);
+  --accent: #007a2c; --accent-strong: #007a2c; --on-accent: #ffffff; --accent-soft: rgba(0, 122, 44, 0.12);
+}
+html[data-mode="light"][data-look="terminal"] .content { background: radial-gradient(ellipse at 50% 35%, rgba(0, 122, 44, 0.08), transparent 60%), linear-gradient(180deg, #f8faf3, #eef3e6); }
+html[data-mode="light"][data-look="terminal"] body::after { content: ''; position: fixed; inset: 0; pointer-events: none; z-index: 50; background: repeating-linear-gradient(180deg, rgba(0, 60, 20, 0.035) 0 1px, transparent 1px 3px); }
+html[data-look="terminal"] { --font-sans: Menlo, "SF Mono", "Cascadia Mono", ui-monospace, monospace; --font-serif: Menlo, "SF Mono", "Cascadia Mono", ui-monospace, monospace; }
+html[data-mode="dark"]:is([data-look="jarvis"], [data-look="stark"], [data-look="terminal"]) h1 { text-shadow: 0 0 18px color-mix(in srgb, var(--accent) 45%, transparent); }

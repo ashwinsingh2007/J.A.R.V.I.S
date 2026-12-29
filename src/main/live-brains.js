@@ -1,7 +1,9 @@
-// Brains for the Live window: which are set up here, how each is connected, and "Test connection".
-// Several may be on at once (cfg.liveBrains), one is the default (cfg.liveBrain). DeskBridge is a
-// connection layer: through it Jarvis reaches the Claude Code, Codex and Gemini CLI sessions of every
-// computer DeskBridge has, not only this one's CLIs.
+// Brains for the Live window, in two parts:
+//  - Frontline (cfg.liveFrontline): ONE brain that talks to you, a fast API model or Claude Code. It
+//    sets brainProvider and the model.
+//  - Background (cfg.liveBrains, default cfg.liveBrain): the harness agents the frontline hands work to.
+// Each can be connected by hand (CLI path, key, endpoint) and tested. DeskBridge (a connection layer to
+// other computers' sessions) is kept here but not offered in the window for now.
 //
 // Keys and tokens are stored encrypted with the OS keychain (config.js SECRET_KEYS) and never logged.
 const { execFile } = require('child_process');
@@ -16,7 +18,38 @@ const BRAINS = {
   openclaw: { harness: 'openclaw', bin: 'openclaw', fields: ['command', 'endpoint'] },
   deskbridge: { fields: ['url', 'deskbridgeToken'] },
 };
-const SECRET_FIELDS = new Set(['geminiApiKey', 'openaiApiKey', 'deskbridgeToken']);
+// Frontline providers. base: an OpenAI-compatible API (brainProvider 'openai' with this base and key).
+const FRONTLINE = {
+  'claude-code': { provider: 'claude-code', fields: ['command'] },
+  anthropic: { provider: 'anthropic', modelKey: 'anthropicModel', keyField: 'anthropicApiKey', fields: ['anthropicApiKey', 'model'] },
+  openai: { provider: 'openai', base: 'https://api.openai.com/v1', keyField: 'openaiApiKey', fields: ['openaiApiKey', 'model'] },
+  gemini: { provider: 'gemini', modelKey: 'geminiModel', keyField: 'geminiApiKey', fields: ['geminiApiKey', 'model'] },
+  groq: { provider: 'openai', base: 'https://api.groq.com/openai/v1', keyField: 'groqApiKey', fields: ['groqApiKey', 'model'] },
+  openrouter: { provider: 'openai', base: 'https://openrouter.ai/api/v1', keyField: 'openrouterApiKey', fields: ['openrouterApiKey', 'model'] },
+  ollama: { provider: 'ollama', modelKey: 'ollamaModel', fields: ['ollamaUrl', 'model'] },
+  custom: { provider: 'openai', keyField: 'customApiKey', fields: ['customBaseUrl', 'customApiKey', 'model'] },
+};
+/** Where an OpenAI-compatible frontline sends chats (api-brain.js). */
+function oaiTarget(cfg) {
+  const f = FRONTLINE[cfg.liveFrontline];
+  if (!f || f.provider !== 'openai') return { url: 'https://api.openai.com/v1/chat/completions', key: cfg.openaiApiKey, model: cfg.openaiModel };
+  const base = (f.base || cfg.customBaseUrl || '').replace(/\/$/, '');
+  return { url: base + '/chat/completions', key: cfg[f.keyField] || '', model: cfg.openaiModel, headers: cfg.liveFrontline === 'openrouter' ? { 'HTTP-Referer': 'https://github.com/ashwinsingh2007/jarvis', 'X-Title': 'Jarvis' } : {} };
+}
+/** A short note per model, where it's known: fast, cheap, free, local/private. */
+function note(provider, id, extra = {}) {
+  const n = [];
+  if (provider === 'ollama') n.push('local/private');
+  if (provider === 'groq') n.push('very fast');
+  if (/mini|nano|flash|haiku|lite|instant|8b|small|turbo/i.test(id)) n.push('fast');
+  if (extra.free || /:free$/.test(id)) n.push('free');
+  else if (extra.price !== undefined && extra.price < 0.5) n.push('cheap');
+  if (extra.price !== undefined && !extra.free) n.push(`$${extra.price.toFixed(2)}/M in`);
+  return [...new Set(n)].join(' · ');
+}
+const SECRET_FIELDS = new Set(['geminiApiKey', 'openaiApiKey', 'deskbridgeToken', 'anthropicApiKey', 'groqApiKey', 'openrouterApiKey', 'customApiKey']);
+// Plain settings of their own, stored at the top of the config, not under liveConnect.
+const CONFIG_FIELDS = new Set(['ollamaUrl', 'customBaseUrl']);
 const DESKBRIDGE_URL = 'http://127.0.0.1:8787';
 
 /** `<command> --version`, without a shell; resolves to the first line, or rejects. */
@@ -58,12 +91,22 @@ async function deskbridgeSessions(url, token) {
  * values: { command, endpoint, url, geminiApiKey, openaiApiKey, deskbridgeToken }.
  */
 async function test(id, values = {}, { testKey } = {}) {
-  const b = BRAINS[id];
+  const front = id.startsWith('front:');
+  const key = front ? id.slice(6) : id;
+  const b = front ? FRONTLINE[key] : BRAINS[key];
   if (!b) return { ok: false, message: 'Unknown brain' };
   const cfg = C.load();
   const conn = (cfg.liveConnect && cfg.liveConnect[id]) || {};
-  const pick = (k) => (values[k] !== undefined && values[k] !== '' ? values[k] : SECRET_FIELDS.has(k) ? cfg[k] : conn[k]) || '';
+  const pick = (k) => (values[k] !== undefined && values[k] !== '' ? values[k] : SECRET_FIELDS.has(k) || CONFIG_FIELDS.has(k) ? cfg[k] : conn[k]) || '';
   try {
+    if (front && key !== 'claude-code') {
+      const models = await frontModels(key, pick, testKey);
+      if (!models.ok) return models;
+      const want = pick('model') || conn.model || '';
+      const have = models.list.some((m) => m.id === want);
+      return { ok: true, models: models.list.slice(0, 300), message: `${models.what} · ${models.list.length} model${models.list.length === 1 ? '' : 's'}${want && !have ? ` · ${want} isn't there` : ''}` };
+    }
+    if (front) { const v = await version(pick('command') || 'claude'); return { ok: true, message: `claude: ${v}` }; }
     if (id === 'deskbridge') {
       const url = pick('url') || DESKBRIDGE_URL;
       const h = await reachable(url.replace(/\/$/, '') + '/healthz').catch(() => null);
@@ -98,9 +141,42 @@ async function test(id, values = {}, { testKey } = {}) {
   }
 }
 
+/** The models a frontline provider offers, with notes. { ok, what, list: [{ id, note }] } or { ok: false, message }. */
+async function frontModels(key, pick, testKey) {
+  const f = FRONTLINE[key];
+  if (key === 'ollama') {
+    const url = (pick('ollamaUrl') || 'http://127.0.0.1:11434').replace(/\/$/, '');
+    const r = await reachable(url + '/api/tags').catch(() => null);
+    if (!r || !r.ok) return { ok: false, message: `Ollama isn't answering at ${url}. Install it from ollama.com and start it.` };
+    const list = ((await r.json()).models || []).map((m) => ({ id: m.name, note: note('ollama', m.name) }));
+    if (!list.length) return { ok: false, message: 'Ollama is running but has no models. In a terminal: ollama pull llama3.2' };
+    return { ok: true, what: 'Ollama is running', list };
+  }
+  const k = pick(f.keyField);
+  if (key === 'anthropic' || key === 'gemini') {
+    if (!k) return { ok: false, message: 'Paste an API key first.' };
+    const r = await testKey(key, k);
+    if (!r.ok) return { ok: false, message: `API key refused (${r.msg})` };
+    return { ok: true, what: 'API key works', list: (r.models || []).map((id) => ({ id, note: note(key, id) })) };
+  }
+  // OpenAI-compatible: OpenAI, Groq, OpenRouter, a custom endpoint.
+  const base = (f.base || pick('customBaseUrl') || '').replace(/\/$/, '');
+  if (!base) return { ok: false, message: 'Type the base URL first, e.g. https://api.example.com/v1' };
+  if (!k && key !== 'openrouter' && key !== 'custom') return { ok: false, message: 'Paste an API key first.' };
+  const r = await fetch(base + '/models', { headers: k ? { authorization: `Bearer ${k}` } : {}, signal: AbortSignal.timeout(12000) }).catch((e) => ({ ok: false, status: e.message }));
+  if (!r.ok) return { ok: false, message: r.status === 401 || r.status === 403 ? 'API key refused' : `No answer from ${base} (${r.status})` };
+  const data = ((await r.json()).data || []);
+  const list = data.map((m) => {
+    const price = m.pricing && m.pricing.prompt !== undefined ? Number(m.pricing.prompt) * 1e6 : undefined;
+    return { id: m.id, note: note(key, m.id, { price: Number.isFinite(price) ? price : undefined, free: price === 0 }) };
+  }).filter((m) => key !== 'openai' || /^(gpt|o\d|chatgpt)/.test(m.id));
+  return { ok: true, what: key === 'openrouter' && !k ? 'OpenRouter answers (add a key to use it)' : 'API key works', list };
+}
+
 /** Store what the connect panel typed: secrets encrypted, the rest under liveConnect[id]. */
 function save(id, values = {}) {
-  const b = BRAINS[id];
+  const front = id.startsWith('front:');
+  const b = front ? FRONTLINE[id.slice(6)] : BRAINS[id];
   if (!b) return false;
   const cfg = C.load();
   const conn = { ...(cfg.liveConnect || {}) };
@@ -109,7 +185,8 @@ function save(id, values = {}) {
   for (const f of b.fields) {
     if (!(f in values)) continue;
     const v = String(values[f] || '').trim().slice(0, 4000);
-    if (SECRET_FIELDS.has(f)) { if (v) patch[f] = v; }
+    if (SECRET_FIELDS.has(f)) { if (v) patch[f] = v; } else if (CONFIG_FIELDS.has(f)) { if (v) patch[f] = v; }
+    else if (front && f === 'model') { if (v) { mine.model = v; if (cfg.liveFrontline === id.slice(6)) Object.assign(patch, modelPatch(id.slice(6), v)); } }
     else if (v) mine[f] = v; else delete mine[f];
   }
   conn[id] = mine;
@@ -121,11 +198,25 @@ function save(id, values = {}) {
 /** What the window shows for each brain's fields: stored values, secrets only as "saved". */
 function fieldsOf(cfg) {
   const out = {};
-  for (const [id, b] of Object.entries(BRAINS)) {
+  const all = [...Object.entries(BRAINS), ...Object.entries(FRONTLINE).map(([k, v]) => ['front:' + k, v])];
+  for (const [id, b] of all) {
     const conn = (cfg.liveConnect && cfg.liveConnect[id]) || {};
-    out[id] = Object.fromEntries(b.fields.map((f) => [f, SECRET_FIELDS.has(f) ? (cfg[f] ? '•saved' : '') : conn[f] || '']));
+    out[id] = Object.fromEntries(b.fields.map((f) => [f, SECRET_FIELDS.has(f) ? (cfg[f] ? '•saved' : '') : CONFIG_FIELDS.has(f) ? cfg[f] || '' : conn[f] || '']));
   }
   return out;
 }
 
-module.exports = { BRAINS, test, save, fieldsOf, deskbridgeSessions, DESKBRIDGE_URL };
+/** The config patch for a frontline choice: the provider and its model. */
+function modelPatch(id, model) {
+  const f = FRONTLINE[id];
+  if (!f || !model || f.provider === 'claude-code') return {};
+  return { [f.modelKey || 'openaiModel']: model };
+}
+function frontlinePatch(id, cfg = C.load()) {
+  const f = FRONTLINE[id];
+  if (!f) return null;
+  const chosen = ((cfg.liveConnect || {})['front:' + id] || {}).model;
+  return { liveFrontline: id, brainProvider: f.provider, ...modelPatch(id, chosen) };
+}
+
+module.exports = { BRAINS, FRONTLINE, frontlinePatch, oaiTarget, note, test, save, fieldsOf, deskbridgeSessions, DESKBRIDGE_URL };

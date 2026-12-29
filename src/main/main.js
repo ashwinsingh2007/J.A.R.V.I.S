@@ -145,7 +145,7 @@ function liveState() {
 /** Theme for new windows; "system" resolved now (the page keeps following macOS). */
 // ---------- Jarvis Live (src/renderer/live) ----------
 // What the Live window may read and change. Keys, Telegram and the rest stay in Setup.
-const LIVE_KEYS = ['onboarded', 'userName', 'themeMode', 'liveLook', 'liveAccent', 'liveHud', 'liveBrain', 'liveBrains', 'liveQuiet', 'brainProvider',
+const LIVE_KEYS = ['onboarded', 'userName', 'themeMode', 'liveLook', 'liveAccent', 'liveHud', 'liveBrain', 'liveBrains', 'liveFrontline', 'liveQuiet', 'brainProvider',
   'voiceMuted', 'voiceVolume', 'ttsEngine', 'kokoroVoice', 'kokoroSpeed', 'sttEngine', 'requireEndWord', 'model'];
 function liveSend() {
   if (!hud) return;
@@ -177,12 +177,14 @@ async function liveAction(name, msg = {}) {
   if (name === 'live:save') {
     const patch = {};
     for (const [k, v] of Object.entries(msg.patch || {})) if (LIVE_KEYS.includes(k) && k !== 'onboarded') patch[k] = v;
-    // The brain tile picks the provider: Claude Code directly, the other harnesses through Reactor (later).
-    if (patch.liveBrain === 'claude-code') patch.brainProvider = 'claude-code';
+    // The frontline picks the provider and its model (live-brains.js).
+    if (patch.liveFrontline) Object.assign(patch, require('./live-brains').frontlinePatch(patch.liveFrontline) || {});
+    const brainChanged = 'brainProvider' in patch && patch.brainProvider !== cfg.brainProvider;
     setupSave(patch);
     Object.assign(cfg, C.load());
     if ('themeMode' in patch) nativeTheme.themeSource = cfg.themeMode;
     liveSend();
+    if (brainChanged && cfg.onboarded) hud.send('live-restart', { why: 'brain' });
     return;
   }
   // Brains: test what the connect panel typed, store it (keys encrypted, never logged).
@@ -203,6 +205,7 @@ async function liveAction(name, msg = {}) {
     return;
   }
   if (name === 'live:ui' && ['live', 'classic'].includes(msg.ui)) { C.save({ ui: msg.ui }); log(`live: switching to the ${msg.ui} window`); relaunch(); return; }
+  if (name === 'live:restart') { relaunch(); return; }
   if (name === 'live:finish') { C.save({ onboarded: true }); log('live: onboarding finished, restarting'); relaunch(); }
 }
 

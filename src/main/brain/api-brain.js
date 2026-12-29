@@ -15,7 +15,7 @@ const { Context } = require('./context');
 const MAX_ROUNDS = 8;
 const MAX_HISTORY = 40;
 // Rough history size, in tokens, that triggers a summary. Ollama runs with an 8k window.
-const ROLL_TOKENS = { anthropic: 40000, gemini: 40000, ollama: 4000 };
+const ROLL_TOKENS = { anthropic: 40000, gemini: 40000, openai: 40000, ollama: 4000 };
 const RETRY_MS = 10 * 60 * 1000;
 
 // A finished background job, handed to the brain to retell.
@@ -33,7 +33,7 @@ class ApiBrain extends EventEmitter {
       for (const ev of ['task', 'progress']) worker.on(ev, (x) => this.emit(ev, x));
       worker.on('result', (r) => this.emit('job-result', r));
     }
-    this.label = { anthropic: `anthropic api · ${cfg.anthropicModel}`, gemini: `gemini · ${cfg.geminiModel}`, ollama: `ollama · ${cfg.ollamaModel}` }[kind];
+    this.label = { anthropic: `anthropic api · ${cfg.anthropicModel}`, gemini: `gemini · ${cfg.geminiModel}`, openai: `openai · ${cfg.openaiModel}`, ollama: `ollama · ${cfg.ollamaModel}` }[kind];
     this.isBusy = false;
     this.isReady = true;
     this.abort = null;
@@ -123,9 +123,10 @@ class ApiBrain extends EventEmitter {
         { model: this.cfg.anthropicModel, max_tokens: 1024, system, messages: [{ role: 'user', content: text }] });
       return (r.content || []).filter((b) => b.type === 'text').map((b) => b.text).join('');
     }
-    if (this.kind === 'gemini') {
-      const r = await post('https://generativelanguage.googleapis.com/v1beta/openai/chat/completions', { authorization: `Bearer ${this.cfg.geminiApiKey}` },
-        { model: this.cfg.geminiModel, messages: [{ role: 'system', content: system }, { role: 'user', content: text }] });
+    if (this.kind === 'gemini' || this.kind === 'openai') {
+      const o = this.oai();
+      const r = await post(o.url, { authorization: `Bearer ${o.key}` },
+        { model: o.model, messages: [{ role: 'system', content: system }, { role: 'user', content: text }] });
       return (r.choices && r.choices[0] && r.choices[0].message && r.choices[0].message.content) || '';
     }
     const r = await post(`${this.cfg.ollamaUrl.replace(/\/$/, '')}/api/chat`, {},
@@ -164,7 +165,7 @@ class ApiBrain extends EventEmitter {
     let final = '';
     try {
       for (let round = 0; round < MAX_ROUNDS; round++) {
-        const round = { anthropic: this.anthropicRound, gemini: this.openaiRound, ollama: this.ollamaRound }[this.kind];
+        const round = { anthropic: this.anthropicRound, gemini: this.openaiRound, openai: this.openaiRound, ollama: this.ollamaRound }[this.kind];
         const { text, calls } = await round.call(this, abort.signal);
         if (text) final += (final ? ' ' : '') + text;
         this.splitter.flush(true);
@@ -290,14 +291,22 @@ class ApiBrain extends EventEmitter {
     return { text, calls };
   }
 
-  // ---------- Gemini (OpenAI-compatible chat completions) ----------
+  // ---------- Gemini and OpenAI (chat completions) ----------
+
+  /** Where an OpenAI-style chat goes: Gemini's compatible endpoint, or OpenAI's own. */
+  oai() {
+    return this.kind === 'openai'
+      ? require('../live-brains').oaiTarget(this.cfg)
+      : { url: 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions', key: this.cfg.geminiApiKey, model: this.cfg.geminiModel };
+  }
 
   async openaiRound(signal) {
-    const res = await fetch('https://generativelanguage.googleapis.com/v1beta/openai/chat/completions', {
+    const o = this.oai();
+    const res = await fetch(o.url, {
       method: 'POST',
-      headers: { 'content-type': 'application/json', authorization: `Bearer ${this.cfg.geminiApiKey}` },
+      headers: { 'content-type': 'application/json', authorization: `Bearer ${o.key}`, ...(o.headers || {}) },
       body: JSON.stringify({
-        model: this.cfg.geminiModel,
+        model: o.model,
         stream: true,
         messages: [{ role: 'system', content: systemPrompt(this.cfg, this.promptExtra(this.tools.note)) }, ...this.history],
         ...(this.tools.specs.length ? { tools: this.tools.specs.map((t) => ({ type: 'function', function: { name: t.name, description: t.description, parameters: t.schema } })) } : {}),

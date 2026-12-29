@@ -8,7 +8,7 @@ const path = require('path');
 const HOME = os.homedir();
 const STATE_DIR = process.env.JARVIS_STATE_DIR || path.join(HOME, '.jarvis');
 const CONFIG_FILE = path.join(STATE_DIR, 'config.json');
-const SECRET_KEYS = new Set(['anthropicApiKey', 'geminiApiKey', 'elevenLabsApiKey', 'telegramToken', 'openaiApiKey', 'deskbridgeToken']);
+const SECRET_KEYS = new Set(['anthropicApiKey', 'geminiApiKey', 'elevenLabsApiKey', 'telegramToken', 'openaiApiKey', 'deskbridgeToken', 'groqApiKey', 'openrouterApiKey', 'customApiKey']);
 const { SCOPED, PROFILE, assistantOf, exists } = require('./assistants');
 
 const DEFAULTS = {
@@ -25,6 +25,7 @@ const DEFAULTS = {
   liveQuiet: false,               // Live: cards only, no spoken notes when a session finishes or asks
   liveBrains: ['claude-code'],    // Live: the brains turned on (live-brains.js); liveBrain is the default
   liveConnect: {},                // Live: how each brain is reached: { gemini: { command, endpoint }, deskbridge: { url } }
+  liveFrontline: 'claude-code',    // Live: who talks to you (live-brains.js FRONTLINE)
   liveBrain: 'claude-code',       // the brain picked in onboarding: claude-code | gemini | codex | opencode | hermes | openclaw | mix
   wakeWords: ['jarvis', 'jervis', 'jarvus', 'jar vis'],
   assistant: 'jarvis',            // which assistant is in use: jarvis | friday | karen | edith | vision (assistants.js)
@@ -72,7 +73,12 @@ const DEFAULTS = {
   edgeVoice: 'en-GB-RyanNeural',
   nativeVoice: 'Daniel',
   elevenLabsApiKey: '',
-  openaiApiKey: '',               // Codex / OpenAI, set in the Live window's brain panel
+  openaiApiKey: '',               // OpenAI: the frontline GPT model, and Codex
+  openaiModel: 'gpt-5-mini',      // the model of an OpenAI-compatible frontline (OpenAI, Groq, OpenRouter, custom)
+  groqApiKey: '',
+  openrouterApiKey: '',
+  customApiKey: '',
+  customBaseUrl: '',              // a custom OpenAI-compatible endpoint, e.g. https://host/v1
   deskbridgeToken: '',            // DeskBridge OAuth access token, for listing its sessions
   elevenLabsVoiceId: 'JBFqnCBsd6RMkjVDRZzb',   // "George", British
   elevenLabsModel: 'eleven_flash_v2_5',
@@ -171,7 +177,7 @@ function load(asId) {
 }
 
 const ENUMS = {
-  brainProvider: ['auto', 'claude-code', 'anthropic', 'gemini', 'ollama', 'reactor'],
+  brainProvider: ['auto', 'claude-code', 'anthropic', 'gemini', 'openai', 'ollama', 'reactor'],
   voiceEngine: ['livekit', 'classic'],
   sttEngine: ['apple', 'elevenlabs'],
   appleSpeech: ['instant', 'accurate'],
@@ -184,10 +190,11 @@ const ENUMS = {
   theme: ['jarvis', 'terminal', 'neon', 'stark', 'minimal', 'glass', 'volt', 'midnight', 'forest', 'sunset', 'ivory', 'aurora', 'paper', 'cyberpunk', 'brutalist', 'neopop', 'clay', 'neumorphic', 'retro', 'swiss', 'material'],
   themeMode: ['dark', 'light', 'system'],
   ui: ['live', 'classic'],
-  liveLook: ['classic', 'liquid', 'neon', 'midnight', 'forest', 'paper', 'sunset', 'minimal', 'maximal', 'brutalist', 'neopop', 'neumorphic', 'clay', 'skeuo', 'retro', 'cyber', 'material', 'flat', 'swiss'],
+  liveLook: ['classic', 'liquid', 'neon', 'midnight', 'forest', 'paper', 'sunset', 'jarvis', 'stark', 'terminal', 'minimal', 'maximal', 'brutalist', 'neopop', 'neumorphic', 'clay', 'skeuo', 'retro', 'cyber', 'material', 'flat', 'swiss'],
   liveAccent: ['theme', 'clay', 'blue', 'magenta', 'indigo', 'green', 'sienna', 'coral', 'violet', 'jarvis'],
   liveHud: ['original', 'cloud', 'fluid'],
   liveBrain: ['claude-code', 'gemini', 'codex', 'opencode', 'hermes', 'openclaw', 'deskbridge'],
+  liveFrontline: ['claude-code', 'anthropic', 'openai', 'gemini', 'groq', 'openrouter', 'ollama', 'custom'],
 };
 const RANGES = {
   commandSilenceSeconds: [0.5, 15], pauseGraceSeconds: [1, 30], kokoroSpeed: [0.5, 2],
@@ -206,7 +213,7 @@ function sanitize(cfg) {
   cfg.imessageEnabled = cfg.imessageEnabled === true;
   cfg.imessageHandles = (Array.isArray(cfg.imessageHandles) ? cfg.imessageHandles : String(cfg.imessageHandles || '').split(','))
     .filter((h) => typeof h === 'string').map((h) => h.trim()).filter((h) => h && h.length <= 80).slice(0, 5);
-  for (const k of ['honorific', 'model', 'anthropicModel', 'geminiModel', 'ollamaModel', 'ollamaUrl', 'speechLocale', 'kokoroVoice', 'edgeVoice', 'nativeVoice', 'elevenLabsVoiceId', 'elevenLabsModel']) {
+  for (const k of ['honorific', 'model', 'anthropicModel', 'geminiModel', 'openaiModel', 'ollamaModel', 'ollamaUrl', 'speechLocale', 'kokoroVoice', 'edgeVoice', 'nativeVoice', 'elevenLabsVoiceId', 'elevenLabsModel']) {
     cfg[k] = typeof cfg[k] === 'string' && cfg[k].trim() ? cfg[k].trim() : DEFAULTS[k];
   }
   if (!/^https?:\/\/[^\s]+$/.test(cfg.ollamaUrl)) cfg.ollamaUrl = DEFAULTS.ollamaUrl;

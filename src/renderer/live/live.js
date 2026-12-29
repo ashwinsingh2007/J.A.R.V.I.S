@@ -22,6 +22,9 @@
     { id: 'forest', label: 'Forest', hint: 'Sage and moss', group: 'colour', light: ['#f4f6f0', '#fbfcf8', '#2f9e6a'], dark: ['#0b110d', '#17211a', '#4cc38a'] },
     { id: 'paper', label: 'Paper', hint: 'Sepia page, no glass', group: 'colour', light: ['#f7f1e3', '#fbf7ec', '#a0522d'], dark: ['#1b1814', '#27221c', '#d98a5f'] },
     { id: 'sunset', label: 'Sunset', hint: 'Peach, rose and coral', group: 'colour', light: ['#fff7f2', '#ffffff', '#ff5e62'], dark: ['#140a0b', '#241416', '#ff7a6b'] },
+    { id: 'jarvis', label: 'Jarvis', hint: 'The holographic blue of the first Jarvis', group: 'colour', light: ['#eef4fa', '#ffffff', '#0070c4'], dark: ['#02050c', '#07101f', '#39c3ff'] },
+    { id: 'stark', label: 'Stark', hint: 'Gold and red, the workshop', group: 'colour', light: ['#fbf5ee', '#ffffff', '#b22218'], dark: ['#0b0504', '#170906', '#ffb240'] },
+    { id: 'terminal', label: 'Terminal', hint: 'Green phosphor, scanlines, mono', group: 'colour', light: ['#f4f7ee', '#fbfdf7', '#007a2c'], dark: ['#010601', '#021005', '#33ff66'], shape: { radius: 4, font: 'Menlo, ui-monospace, monospace' } },
     { id: 'minimal', label: 'Minimal', hint: 'Black on white, nothing extra', group: 'style', light: ['#ffffff', '#ffffff', '#111111'], dark: ['#000000', '#000000', '#f5f5f5'], shape: { radius: 4, border: '1px solid #8884' } },
     { id: 'maximal', label: 'Maximal', hint: 'Rich gradients, big type', group: 'style', light: ['#fff4e6', '#ffffff', '#7c3aed'], dark: ['#12051f', '#22103a', '#c084fc'], shape: { radius: 18, shadow: '0 6px 0 #7c3aed55, 0 10px 24px #f59e0b44', font: 'Didot, serif' } },
     { id: 'brutalist', label: 'Brutalist', hint: 'Raw borders, hard shadows, mono', group: 'style', light: ['#f4f4f0', '#ffffff', '#ffde00'], dark: ['#0d0d0d', '#1a1a1a', '#ffde00'], shape: { radius: 0, border: '2px solid currentColor', shadow: '4px 4px 0 currentColor', font: 'ui-monospace, Menlo, monospace' } },
@@ -49,15 +52,28 @@
     { id: 'fluid', label: 'Fluid orb', hint: 'Soft colour under glass, a thin ring', ready: true },
   ];
   // logo: a mark from MeetInk's assets (simple-icons, CC0; see THIRD_PARTY_LOGOS.md), drawn in its brand colour.
+  // Background: the harness agents Jarvis hands work to (several, one default).
   const BRAINS = [
-    { id: 'claude-code', label: 'Claude Code', logo: 'claude', brand: '#D97757', harness: 'claude-code', fields: ['command'] },
-    { id: 'gemini', label: 'Gemini CLI', logo: 'gemini', brand: '#8E75B2', harness: 'gemini', fields: ['command', 'geminiApiKey'] },
-    { id: 'codex', label: 'Codex', logo: 'openai', brand: 'var(--fg)', harness: 'codex', fields: ['command', 'openaiApiKey'] },
-    { id: 'opencode', label: 'OpenCode', mono: 'OC', harness: 'opencode', fields: ['command', 'endpoint'] },
-    { id: 'hermes', label: 'Hermes Agent', mono: 'H', harness: 'hermes', fields: ['command', 'endpoint'] },
-    { id: 'openclaw', label: 'OpenClaw', mono: 'OW', harness: 'openclaw', fields: ['command', 'endpoint'] },
-    { id: 'deskbridge', label: 'DeskBridge', icon: 'bridge', hint: 'Sessions on all your computers', fields: ['url', 'deskbridgeToken'] },
-    { id: 'jarvis', label: 'Jarvis Agent', mono: 'J', soon: true, hint: 'Our own agent' },
+    { id: 'claude-code', label: 'Claude Code', logo: 'claude', brand: '#D97757', harness: 'claude-code', desc: 'Anthropic’s coding agent, in your terminal', fields: ['command'] },
+    { id: 'codex', label: 'Codex', logo: 'openai', brand: 'var(--fg)', harness: 'codex', desc: 'OpenAI’s coding agent for the terminal', fields: ['command', 'openaiApiKey'] },
+    { id: 'gemini', label: 'Gemini CLI', logo: 'gemini', brand: '#8E75B2', harness: 'gemini', desc: 'Google’s open-source terminal agent', fields: ['command', 'geminiApiKey'] },
+    { id: 'opencode', label: 'OpenCode', mono: 'OC', harness: 'opencode', desc: 'Open-source terminal coding agent, any model', fields: ['command', 'endpoint'] },
+    { id: 'hermes', label: 'Hermes Agent', mono: 'H', harness: 'hermes', desc: 'Nous Research’s agent that learns your ways', fields: ['command', 'endpoint'] },
+    { id: 'openclaw', label: 'OpenClaw', mono: 'OW', harness: 'openclaw', desc: 'Open-source personal assistant on your machine', fields: ['command', 'endpoint'] },
+    { id: 'jarvis', label: 'Jarvis Agent', mono: 'J', soon: true, desc: 'Our own agent' },
+    // Shown, not wired yet: DeskBridge, to reach sessions on your other computers.
+    { id: 'deskbridge', label: 'DeskBridge', icon: 'bridge', soon: true, desc: 'Sessions on your other computers', fields: ['url', 'deskbridgeToken'] },
+  ];
+  // Frontline: the one brain that talks to you. A fast API model, local Ollama, or Claude Code.
+  const FRONT = [
+    { id: 'claude-code', label: 'Claude Code', logo: 'claude', brand: '#D97757', desc: 'The agent itself answers. Slower, does the most.', fields: ['command'] },
+    { id: 'anthropic', label: 'Anthropic API', logo: 'anthropic', brand: 'var(--fg)', desc: 'Claude models by key. Haiku is fast.', fields: ['anthropicApiKey', 'model'] },
+    { id: 'openai', label: 'OpenAI API', logo: 'openai', brand: 'var(--fg)', desc: 'GPT models by key. Mini models are fast.', fields: ['openaiApiKey', 'model'] },
+    { id: 'gemini', label: 'Google Gemini API', logo: 'gemini', brand: '#8E75B2', desc: 'Gemini by key. Flash is fast, has a free tier.', fields: ['geminiApiKey', 'model'] },
+    { id: 'groq', label: 'Groq', mono: 'GQ', desc: 'Open models on very fast hardware.', fields: ['groqApiKey', 'model'] },
+    { id: 'openrouter', label: 'OpenRouter', mono: 'OR', desc: 'One key, hundreds of models.', fields: ['openrouterApiKey', 'model'] },
+    { id: 'ollama', label: 'Ollama', logo: 'ollama', brand: 'var(--fg)', desc: 'Local models. Private, no key.', fields: ['ollamaUrl', 'model'] },
+    { id: 'custom', label: 'OpenAI-compatible', icon: 'plug', desc: 'Any endpoint: a base URL and a key.', fields: ['customBaseUrl', 'customApiKey', 'model'] },
   ];
   const FIELD = {
     command: { label: 'CLI path or command', ph: 'e.g. /opt/homebrew/bin/gemini' },
@@ -66,6 +82,13 @@
     geminiApiKey: { label: 'Gemini API key', ph: 'AIza…', secret: true },
     openaiApiKey: { label: 'OpenAI API key', ph: 'sk-…', secret: true },
     deskbridgeToken: { label: 'DeskBridge token', ph: 'Paste an access token', secret: true },
+    anthropicApiKey: { label: 'Anthropic API key', ph: 'sk-ant-…', secret: true },
+    groqApiKey: { label: 'Groq API key', ph: 'gsk_…', secret: true },
+    openrouterApiKey: { label: 'OpenRouter API key', ph: 'sk-or-…', secret: true },
+    customApiKey: { label: 'API key (if it needs one)', ph: 'key', secret: true },
+    customBaseUrl: { label: 'Base URL', ph: 'https://host/v1' },
+    ollamaUrl: { label: 'Ollama URL', ph: 'http://127.0.0.1:11434' },
+    model: { label: 'Model', ph: 'Test to load the list, or type one' },
   };
   const VOICES = [
     { id: 'kokoro', label: 'Kokoro', hint: 'Natural voice, on this computer' },
@@ -77,7 +100,7 @@
   const STEPS = ['Welcome', 'Appearance', 'Brain', 'Voice & Listening', 'Permissions', 'Ready'];
 
   // ---------- state ----------
-  const vals = { userName: '', themeMode: 'system', liveLook: 'classic', liveAccent: 'theme', liveHud: 'original', liveBrain: 'claude-code', liveBrains: ['claude-code'], ttsEngine: 'kokoro', requireEndWord: false, onboarded: false, voiceMuted: false };
+  const vals = { userName: '', themeMode: 'system', liveLook: 'classic', liveAccent: 'theme', liveHud: 'original', liveBrain: 'claude-code', liveBrains: ['claude-code'], liveFrontline: 'claude-code', ttsEngine: 'kokoro', requireEndWord: false, onboarded: false, voiceMuted: false };
   let loaded = false, connect = {}, claude = {}, harnesses = [], micPerm = '', jState = 'booting', sessions = [], approvals = [], history = [], turns = [];
   let step = 0, visited = new Set([0]);
   const orbs = {};   // canvas id -> LiveOrb
@@ -154,12 +177,18 @@
     return harnesses.find((h) => String(h.id || '').toLowerCase().includes(b.harness || '~')) || null;
   }
   /** One line of connection status per brain: a test result beats detection. */
-  function brainStatus(b) {
+  function brainStatus(b, key = b.id) {
     if (b.soon) return { text: 'Coming soon', st: 'off' };
-    const t = brainTest[b.id];
+    const t = brainTest[key];
     if (t && t.busy) return { text: 'Testing…', st: 'busy' };
     if (t) return { text: t.message, st: t.ok ? (t.partial ? 'warn' : 'ok') : 'bad' };
     if (b.id === 'deskbridge') return { text: 'Not checked yet', st: 'off' };
+    if (key.startsWith('front:') && b.id !== 'claude-code') {
+      const f = connect[key] || {}, keyed = b.fields.some((x) => FIELD[x] && FIELD[x].secret && f[x] === '•saved');
+      if (b.id === 'ollama') return { text: 'Local: test to list models', st: 'off' };
+      if (b.id === 'custom') return f.customBaseUrl ? { text: f.customBaseUrl, st: 'warn' } : { text: 'Not set up', st: 'off' };
+      return keyed ? { text: `Key saved${f.model ? ' · ' + f.model : ''}`, st: 'ok' } : { text: 'Needs a key', st: 'off' };
+    }
     const h = harnessOf(b);
     if (!h) return { text: loaded ? 'Not found' : 'Checking…', st: 'off' };
     if (!h.installed) return { text: 'Not found: connect it by hand', st: 'bad' };
@@ -169,6 +198,7 @@
   const brainLabel = () => { const on = vals.liveBrains || [vals.liveBrain]; const d = (BRAINS.find((b) => b.id === vals.liveBrain) || BRAINS[0]).label; return on.length > 1 ? `${d} +${on.length - 1}` : d; };
   function brainMark(b, size = 28) {
     if (b.logo) return `<span class="logo-mark" style="width:${size}px;height:${size}px;background:${b.brand};-webkit-mask-image:url(logos/${b.logo}.svg);mask-image:url(logos/${b.logo}.svg)" role="img" aria-label="${esc(b.label)} logo"></span>`;
+    if (b.icon === 'plug') return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="1.8" aria-hidden="true"><path d="M9 2v6M15 2v6M7 8h10v4a5 5 0 0 1-10 0zM12 17v5"/></svg>`;
     if (b.icon === 'bridge') return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="1.8" aria-hidden="true"><path d="M2 16h20M5 16V9M19 16V9M5 9c3 4 11 4 14 0M9 16v-4M15 16v-4"/></svg>`;
     return `<span class="mono">${esc(b.mono)}</span>`;
   }
@@ -210,19 +240,31 @@
       </div>`,
     brain: () => {
       const on = new Set(vals.liveBrains || [vals.liveBrain]);
-      const cards = BRAINS.map((b) => {
+      const front = FRONT.map((b) => {
+        const key = 'front:' + b.id, st = brainStatus(b, key), chosen = vals.liveFrontline === b.id;
+        return `<div class="brain${chosen ? ' on' : ''}" data-b="${key}">
+          <button type="button" class="brain-main" data-front="${b.id}" aria-pressed="${chosen}">
+            <span class="brain-top">${brainMark(b)}<span class="radio" aria-hidden="true"></span></span>
+            <span class="name">${esc(b.label)}</span><span class="brain-desc">${esc(b.desc)}</span>
+            <span class="brain-st ${st.st}"><i></i>${esc(st.text)}</span></button>
+          <span class="brain-acts"><button type="button" class="link" data-connect="${key}" aria-expanded="${connectOpen === key}">${connectOpen === key ? 'Close' : 'Set up…'}</button></span>
+        </div>` + (connectOpen === key ? connectPanel(b, key) : '');
+      }).join('');
+      const back = BRAINS.filter((b) => !b.hidden).map((b) => {
         const st = brainStatus(b), enabled = on.has(b.id), def = vals.liveBrain === b.id;
-        const card = `<div class="brain${enabled ? ' on' : ''}${b.soon ? ' soon' : ''}" data-b="${b.id}">
+        return `<div class="brain${enabled ? ' on' : ''}${b.soon ? ' soon' : ''}" data-b="${b.id}">
           <button type="button" class="brain-main" data-brain="${b.id}" ${b.soon ? 'disabled' : ''} aria-pressed="${enabled}">
             <span class="brain-top">${brainMark(b)}${b.soon ? '' : `<span class="check" aria-hidden="true">${enabled ? '✓' : ''}</span>`}</span>
-            <span class="name">${esc(b.label)}${b.soon ? '<span class="chip grey">SOON</span>' : ''}${def && enabled ? '<span class="chip">DEFAULT</span>' : ''}</span>
+            <span class="name">${esc(b.label)}${b.soon ? '<span class="chip grey">COMING SOON</span>' : ''}${def && enabled ? '<span class="chip">DEFAULT</span>' : ''}</span>
+            <span class="brain-desc">${esc(b.desc)}</span>
             <span class="brain-st ${st.st}"><i></i>${esc(st.text)}</span></button>
           ${b.soon ? '' : `<span class="brain-acts">${enabled && !def ? `<button type="button" class="link" data-default="${b.id}">Make default</button>` : ''}<button type="button" class="link" data-connect="${b.id}" aria-expanded="${connectOpen === b.id}">${connectOpen === b.id ? 'Close' : 'Connect…'}</button></span>`}
-        </div>`;
-        return card + (connectOpen === b.id ? connectPanel(b) : '');
+        </div>` + (connectOpen === b.id ? connectPanel(b, b.id) : '');
       }).join('');
-      return `<section><div class="brains">${cards}</div></section>
-        <p class="muted" style="margin-top:14px;font-size:12.5px">Turn on as many as you like. Jarvis uses the default, and another when you name it (“Gemini se karo”). DeskBridge adds the sessions on your other computers.</p>`;
+      return `<section class="msec"><h2>Frontline: who talks to you</h2><p class="desc">One brain hears you and answers out loud, so it should be quick. A fast API model or local Ollama answers in about a second; it hands real work to the background.</p>
+          <div class="msec-body"><div class="brains">${front}</div></div></section>
+        <section class="msec"><h2>Background: who does the work</h2><p class="desc">The agents the frontline hands tasks to. Turn on several and mark a default; say “Gemini se karo” to pick another.</p>
+          <div class="msec-body"><div class="brains">${back}</div></div></section>`;
     },
     voice: () => `<section><div class="label">Jarvis’s voice</div><div class="tiles c4">${VOICES.map((v) => tile({ on: vals.ttsEngine === v.id, art: waveArt(v.id), name: v.label, hint: v.hint, data: `data-tts="${v.id}"` })).join('')}</div></section>`,
     listening: () => `<section><div class="label">When to answer</div><div class="tiles c2" style="max-width:560px">
@@ -233,30 +275,39 @@
       ${tile({ on: micPerm === 'granted', art: micArt(), name: 'Microphone', hint: micPerm === 'granted' ? 'Allowed' : micPerm === 'denied' ? 'Blocked: allow it in System Settings → Privacy' : 'Needed to hear you', chip: micPerm === 'granted' ? null : { text: 'ALLOW' }, data: 'data-perm="mic"' })}
       ${tile({ on: !!claude.loggedIn, art: `<span class="mono">CC</span>`, name: 'Claude Code', hint: claude.loggedIn ? 'Signed in on this computer' : claude.installed ? 'Run “claude” once in a terminal to sign in' : 'Not installed', data: 'data-noop' })}</div></section>`,
     system: () => `<dl class="kv"><dt>Platform</dt><dd>${esc(platform)}</dd><dt>Claude Code</dt><dd>${esc(claude.version || 'not found')}</dd><dt>Settings file</dt><dd>~/.jarvis/config.json</dd><dt>Log</dt><dd>~/.jarvis/jarvis.log</dd></dl>
-      <section style="margin-top:24px"><div class="label">Window</div><button class="btn soft" type="button" id="to-classic">Switch to the classic HUD</button>
+      <section style="margin-top:24px"><div class="label">Window</div><button class="btn primary" type="button" id="restart">Restart Jarvis</button> <button class="btn soft" type="button" id="to-classic">Switch to the classic HUD</button>
       <button class="btn" type="button" id="redo-onboarding">Run setup again</button></section>`,
   };
-  function connectPanel(b) {
-    const f = connect[b.id] || {}, t = brainTest[b.id];
-    return `<div class="connect card" data-panel="${b.id}">
+  function connectPanel(b, key = b.id) {
+    const f = connect[key] || {}, t = brainTest[key];
+    return `<div class="connect card" data-panel="${key}">
       <div class="connect-fields">${(b.fields || []).map((k) => { const d = FIELD[k], saved = f[k] === '•saved';
+        if (k === 'model') return `<label class="cf"><span class="label">${esc(d.label)}</span>${modelField(key, f.model)}</label>`;
         return `<label class="cf"><span class="label">${esc(d.label)}</span><input data-field="${k}" type="${d.secret ? 'password' : 'text'}" autocomplete="off" spellcheck="false" placeholder="${esc(saved ? 'Saved in your keychain' : d.ph)}" value="${d.secret ? '' : esc(f[k] || '')}"></label>`; }).join('')}</div>
-      <div class="connect-acts"><button type="button" class="btn primary" data-test="${b.id}">Test connection</button><button type="button" class="btn soft" data-save="${b.id}">Save</button>
+      <div class="connect-acts"><button type="button" class="btn primary" data-test="${key}">Test connection</button><button type="button" class="btn soft" data-save="${key}">Save</button>
         <span class="connect-msg ${t ? (t.busy ? '' : t.ok ? 'ok' : 'bad') : ''}">${t ? esc(t.busy ? 'Testing…' : t.message) : 'Keys are stored in your keychain and never logged.'}</span></div>
       ${t && t.sessions && t.sessions.length ? `<div class="connect-sessions">${t.sessions.slice(0, 12).map((x) => `<span class="chip grey">${esc(typeof x === 'string' ? x : x.name || x.title || x.id || '')}</span>`).join('')}</div>` : ''}
     </div>`;
   }
   /** A test result: only that brain's status line and message change, so typed fields stay. */
   function brainNews(id) {
-    const b = BRAINS.find((x) => x.id === id); if (!b) return;
-    const st = brainStatus(b), t = brainTest[id] || {};
+    const b = id.startsWith('front:') ? FRONT.find((x) => 'front:' + x.id === id) : BRAINS.find((x) => x.id === id); if (!b) return;
+    const st = brainStatus(b, id), t = brainTest[id] || {};
+    if (t.models) document.querySelectorAll(`[data-panel="${id}"] [data-field=model]`).forEach((el) => { const cur = el.value || (connect[id] || {}).model; el.outerHTML = modelField(id, cur); });
     document.querySelectorAll(`[data-b="${id}"] .brain-st`).forEach((el) => { el.className = 'brain-st ' + st.st; el.innerHTML = `<i></i>${esc(st.text)}`; });
     document.querySelectorAll(`[data-panel="${id}"] .connect-msg`).forEach((el) => { el.className = 'connect-msg ' + (t.busy ? '' : t.ok ? 'ok' : 'bad'); el.textContent = t.busy ? 'Testing…' : t.message || ''; });
     if (t.sessions && t.sessions.length) document.querySelectorAll(`[data-panel="${id}"]`).forEach((p) => { let box = p.querySelector('.connect-sessions'); if (!box) { box = document.createElement('div'); box.className = 'connect-sessions'; p.append(box); } box.innerHTML = t.sessions.slice(0, 12).map((x) => `<span class="chip grey">${esc(typeof x === 'string' ? x : x.name || x.title || x.id || '')}</span>`).join(''); });
   }
+  /** The model: a list once Test has loaded one (with notes), else a text field. */
+  function modelField(key, current) {
+    const t = brainTest[key], list = t && t.models;
+    if (!list || !list.length) return `<input data-field="model" type="text" autocomplete="off" spellcheck="false" placeholder="${esc(FIELD.model.ph)}" value="${esc(current || '')}">`;
+    const ids = list.map((m) => m.id);
+    return `<select data-field="model">${current && !ids.includes(current) ? `<option value="${esc(current)}">${esc(current)}</option>` : ''}${list.map((m) => `<option value="${esc(m.id)}" ${m.id === current ? 'selected' : ''}>${esc(m.id)}${m.note ? ' — ' + esc(m.note) : ''}</option>`).join('')}</select>`;
+  }
   function panelValues(id) {
     const out = {}, panel = document.querySelector(`[data-panel="${id}"]`);
-    if (panel) panel.querySelectorAll('input[data-field]').forEach((i) => { if (i.value.trim()) out[i.dataset.field] = i.value.trim(); });
+    if (panel) panel.querySelectorAll('input[data-field], select[data-field]').forEach((i) => { if (i.value.trim()) out[i.dataset.field] = i.value.trim(); });
     return out;
   }
   function waveArt(id) {
@@ -285,6 +336,7 @@
       if (!on.has(vals.liveBrain)) patch.liveBrain = [...on][0];
       save(patch);
     }
+    else if (d.front) { save({ liveFrontline: d.front }); if (vals.onboarded) health('Restart Jarvis to talk with the new frontline', true); }
     else if (d.default) save({ liveBrain: d.default });
     else if (d.connect) { connectOpen = connectOpen === d.connect ? '' : d.connect; }
     else if (d.test) { brainTest[d.test] = { busy: true }; act('live:brain-test', { id: d.test, values: panelValues(d.test) }); brainNews(d.test); return; }
@@ -293,6 +345,7 @@
     else if (d.endword) save({ requireEndWord: d.endword === '1' });
     else if (d.perm === 'mic') { act('live:mic'); return; }
     else if (d.st) { previewState(d.st); return; }
+    else if (b.id === 'restart') { act('live:restart'); return; }
     else if (b.id === 'to-classic') { act('live:ui', { ui: 'classic' }); return; }
     else if (b.id === 'redo-onboarding') { vals.onboarded = false; step = 0; render(); return; }
     else return;
@@ -487,6 +540,7 @@
         }
         case 'reactor': if (Array.isArray(e.harnesses)) { harnesses = e.harnesses; if (loaded) rerenderPanes(); } break;
         case 'live-brain': brainTest[e.id] = e; brainNews(e.id); break;
+        case 'live-restart': health('Restart Jarvis to use the new brain (Settings → System)', true); break;
         case 'live-perm': micPerm = e.mic || ''; rerenderPanes(); break;
         case 'state': setState(e.state); break;
         case 'transcript':
