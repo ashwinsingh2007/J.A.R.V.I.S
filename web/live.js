@@ -983,6 +983,36 @@
     if (e.target.matches('input[data-vfilter-text]')) { vstate.filterText = e.target.value; const q = e.target.value.toLowerCase(); e.target.closest('[data-vpanel]').querySelectorAll('.voice-row').forEach((r) => { r.hidden = q && !r.textContent.toLowerCase().includes(q) && !(r.dataset.lang || '').includes(q); }); return; }
     if (e.target.matches('input[data-vspeed]')) { const l = document.getElementById('spd-v'); if (l) l.textContent = e.target.value + '×'; } });
 
+  // ---------- System: this computer, live (read by the server every 3 s while the page shows) ----------
+  let sys = null, sysTimer = null;
+  const gb = (b) => (b / 1e9).toFixed(b >= 1e11 ? 0 : 1) + ' GB';
+  const dur = (s) => { const d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60); return d ? `${d}d ${h}h` : h ? `${h}h ${m}m` : `${m}m`; };
+  function ring(pct, tone) {
+    const r = 34, c = 2 * Math.PI * r, p = Math.max(0, Math.min(100, pct || 0));
+    return `<svg class="sys-ring ${tone || ''}" viewBox="0 0 84 84" aria-hidden="true"><circle cx="42" cy="42" r="${r}" class="track"/><circle cx="42" cy="42" r="${r}" class="val" stroke-dasharray="${(c * p / 100).toFixed(1)} ${c.toFixed(1)}"/></svg>`;
+  }
+  function sysCard(title, big, sub, pct, tone) {
+    return `<div class="sys-card card">${pct !== undefined ? `<div class="sys-dial">${ring(pct, tone)}<b>${pct === null ? '…' : Math.round(pct) + '%'}</b></div>` : ''}<div class="sys-txt"><div class="label">${esc(title)}</div><div class="sys-big">${esc(big)}</div><div class="sys-sub">${esc(sub)}</div></div></div>`;
+  }
+  function renderSys() {
+    const g = $('sys-grid'); if (!g) return;
+    if (!sys) { g.innerHTML = '<p class="faint">Reading this computer…</p>'; return; }
+    const m = sys.mem, d = sys.disk, b = sys.battery, n = sys.net;
+    const memPct = m ? m.used / m.total * 100 : null, diskPct = d ? (1 - d.free / d.total) * 100 : null;
+    const tone = (p, warn, bad) => (p >= bad ? 'bad' : p >= warn ? 'warn' : '');
+    g.innerHTML = [
+      sysCard('CPU', sys.cpu === null ? 'Measuring…' : `${sys.cpu}% busy`, `${sys.cores} cores · load ${sys.load.toFixed(1)}`, sys.cpu, tone(sys.cpu, 70, 90)),
+      sysCard('Memory', m ? `${gb(m.used)} used` : '—', m ? `${gb(m.total - m.used)} free of ${gb(m.total)}` : '', memPct, tone(memPct, 80, 92)),
+      sysCard('Disk', d ? `${gb(d.free)} free` : '—', d ? `of ${gb(d.total)}` : '', diskPct, tone(diskPct, 85, 95)),
+      b ? sysCard('Battery', `${b.pct}% · ${b.state}`, b.remaining ? `${b.remaining} ${b.state === 'charging' ? 'to full' : 'left'}` : b.ac ? 'On power adapter' : 'On battery', b.pct, b.pct <= 15 && b.state !== 'charging' ? 'bad' : b.pct <= 30 ? 'warn' : 'ok')
+        : sysCard('Battery', 'No battery', 'Desktop computer'),
+      sysCard('Network', n.online ? 'Online' : 'Offline', [n.wifi ? (n.wifi.name ? `Wi-Fi: ${n.wifi.name}` : 'Wi-Fi connected (macOS hides the name)') : 'Wired or no Wi-Fi', n.ip].filter(Boolean).join(' · ')),
+      sysCard('Uptime', dur(sys.uptime), 'since the last restart'),
+      sysCard('System', sys.os, sys.chip),
+      sysCard('Machine', sys.model, sys.modelId),
+    ].join('');
+    $('sys-live').classList.toggle('off', !n);
+  }
   // ---------- main window ----------
   let view = 'home', setSection = 'voice';
   const SET_SECTIONS = [['voice', 'Voice'], ['listening', 'Listening'], ['frontline', 'Speech brain'], ['agents', 'Harness agents'], ['appearance', 'Appearance'], ['hud', 'HUD'], ['permissions', 'Permissions'], ['system', 'System']];
@@ -990,7 +1020,9 @@
     stopPreview();
     view = v;
     document.querySelectorAll('.rail a[data-view]:not(.rail-logo)').forEach((a) => a.classList.toggle('on', a.dataset.view === v));
-    for (const id of ['home', 'talk', 'sessions', 'history', 'settings']) $('v-' + id).hidden = id !== v;
+    for (const id of ['home', 'talk', 'sessions', 'history', 'system', 'settings']) $('v-' + id).hidden = id !== v;
+    clearInterval(sysTimer); sysTimer = null;
+    if (v === 'system') { renderSys(); act('live:sysinfo'); sysTimer = setInterval(() => act('live:sysinfo'), 3000); }
     // The activity panel belongs to Home and Talk; the other pages use the full width.
     $('app').dataset.view = v;
     if (v === 'home') renderHome();
@@ -1244,6 +1276,7 @@
           break;
         }
         case 'reactor': if (Array.isArray(e.harnesses)) { harnesses = e.harnesses; if (loaded) rerenderPanes(); } break;
+        case 'sysinfo': sys = e; if (view === 'system') renderSys(); break;
         case 'live-brain': brainTest[e.id] = e; brainNews(e.id); if (modal && modal.kind === 'model') renderModal(); { const fb = FRONT.find((x) => 'front:' + x.id === e.id); if (fb && e.models) document.querySelectorAll(`[data-b="${e.id}"] .sel-sum`).forEach((el) => { el.outerHTML = modelSum(fb); }); } break;
         case 'live-restart': health('Restart Jarvis to use the new speech brain (Settings → System)', true); break;
         case 'live-voices': vstate.voices[e.provider] = e.voices || vstate.voices[e.provider] || []; vstate.msg['tts:' + e.provider] = { ok: e.ok, message: e.message }; rerenderPanes(); break;
@@ -1305,4 +1338,27 @@
   post({ type: 'ready' });
   act('live:get');
   micStatus();
+  // ---------- Install as an app (own Dock icon) ----------
+  let installEvt = null;
+  addEventListener('beforeinstallprompt', (e) => {
+    e.preventDefault(); installEvt = e;
+    if (localStorage.getItem('jarvis-install-no')) return;
+    $('install-bar').hidden = false;
+  });
+  $('install-yes').addEventListener('click', async () => {
+    $('install-bar').hidden = true; if (!installEvt) return;
+    installEvt.prompt(); const r = await installEvt.userChoice.catch(() => ({})); installEvt = null;
+    if (r.outcome === 'accepted') health('Jarvis is installed: it opens as its own app from now on', true);
+  });
+  $('install-no').addEventListener('click', () => { $('install-bar').hidden = true; localStorage.setItem('jarvis-install-no', '1'); });
+  // ---------- The window's title bar takes the app's own background (theme, light or dark) ----------
+  function syncTitleColor() {
+    const el = document.getElementById('theme-color'); if (!el) return;
+    const c = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim();
+    if (c && el.content !== c) el.content = c;
+  }
+  new MutationObserver(() => requestAnimationFrame(syncTitleColor)).observe(document.documentElement, { attributes: true, subtree: false });
+  new MutationObserver(() => requestAnimationFrame(syncTitleColor)).observe(document.body, { attributes: true, attributeFilter: ['class', 'data-theme', 'data-look', 'style'] });
+  matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => setTimeout(syncTitleColor, 50));
+  setTimeout(syncTitleColor, 300);
 })();

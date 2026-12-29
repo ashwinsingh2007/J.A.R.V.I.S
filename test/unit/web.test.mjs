@@ -64,6 +64,19 @@ test('the hub serves the web app and its vendor files, never files outside web/'
   hub.close();
 });
 
+test('the page carries the token for this computer\'s own address only (the installed app opens at /)', async () => {
+  const hub = new Hub({ port: 0 });
+  const port = await hub.listen();
+  const page = (host) => new Promise((resolve, reject) => {
+    http.get({ host: '127.0.0.1', port, path: '/', headers: { Host: host } }, (res) => { let b = ''; res.on('data', (d) => { b += d; }); res.on('end', () => resolve(b)); }).on('error', reject);
+  });
+  const tokenIn = (html) => (html.match(/<meta name="jarvis-token" content="([^"]*)">/) || [])[1];
+  assert.equal(tokenIn(await page(`127.0.0.1:${port}`)), hub.token);
+  assert.equal(tokenIn(await page(`localhost:${port}`)), hub.token);
+  assert.equal(tokenIn(await page(`evil.example:${port}`)), '');
+  hub.close();
+});
+
 test('the WebSocket needs the token and the page\'s own origin', async () => {
   const hub = new Hub({ port: 0 });
   const port = await hub.listen();

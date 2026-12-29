@@ -34,6 +34,29 @@ function find() {
   return candidates().find((c) => { try { return fs.statSync(c.bin).isFile(); } catch { return false; } }) || null;
 }
 
+/**
+ * Jarvis installed as a Chrome app (from the page's Install offer) has its own Dock and taskbar icon.
+ * Chrome names an installed app by its manifest id (here the start URL): the first 16 bytes of its
+ * SHA-256, in hex, with 0-f written as a-p.
+ */
+function appId(port) {
+  const hex = require('crypto').createHash('sha256').update(`http://127.0.0.1:${port}/`).digest('hex').slice(0, 32);
+  return [...hex].map((c) => String.fromCharCode(97 + parseInt(c, 16))).join('');
+}
+function chromeData() {
+  const home = require('os').homedir();
+  if (process.platform === 'darwin') return path.join(home, 'Library/Application Support/Google/Chrome');
+  if (process.platform === 'win32') return path.join(process.env.LOCALAPPDATA || '', 'Google/Chrome/User Data');
+  return path.join(home, '.config/google-chrome');
+}
+/** The Chrome profile that has Jarvis installed as an app, or null. */
+function installedProfile(id) {
+  const root = chromeData();
+  let dirs = [];
+  try { dirs = fs.readdirSync(root).filter((d) => d === 'Default' || /^Profile \d+$/.test(d)); } catch { return null; }
+  return dirs.find((d) => { try { return fs.statSync(path.join(root, d, 'Web Applications', 'Manifest Resources', id)).isDirectory(); } catch { return false; } }) || null;
+}
+
 function open(url) {
   if (process.env.JARVIS_NO_BROWSER) { log(`window: not opened (JARVIS_NO_BROWSER); ${url.replace(/t=[^&]+/, 't=…')}`); return null; }
   const b = find();
@@ -44,11 +67,18 @@ function open(url) {
     return { kind: 'default' };
   }
   log(`window: opening in ${b.kind} app mode`);
-  const args = [`--app=${url}`, '--window-size=1280,860', '--no-first-run', '--no-default-browser-check'];
+  const port = Number((url.match(/:(\d+)\//) || [])[1]);
+  const id = b.kind === 'chrome' && port ? appId(port) : '';
+  const profile = id ? installedProfile(id) : null;
+  const args = profile
+    // The installed app: its own window and Dock icon, opened at the URL with the token.
+    ? [`--profile-directory=${profile}`, `--app-id=${id}`, `--app-launch-url-for-shortcuts-menu-item=${url}`, '--no-first-run', '--no-default-browser-check']
+    : [`--app=${url}`, '--window-size=1280,860', '--no-first-run', '--no-default-browser-check'];
+  if (profile) log(`window: opening the installed Jarvis app (${profile})`);
   const child = spawn(b.bin, args, { detached: true, stdio: 'ignore', windowsHide: false });
   child.on('error', (e) => log(`window: ${b.kind} failed to start: ${e.message}`));
   child.unref();
   return b;
 }
 
-module.exports = { find, open, candidates };
+module.exports = { find, open, candidates, appId, installedProfile };

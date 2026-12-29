@@ -102,7 +102,16 @@ class Hub extends EventEmitter {
     }
     fs.readFile(file, (err, data) => {
       if (err) return deny(404, 'not found');
-      res.writeHead(200, { 'content-type': TYPES[path.extname(file)] || 'application/octet-stream', 'cache-control': 'no-cache', 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer' });
+      // The page itself carries the token, so the installed app (opened at / from the Dock or Spotlight,
+      // with no ?t=) can connect. Only for this computer's own addresses: a page another site loads
+      // through DNS rebinding has a different Host and gets none, and other sites can't read it.
+      if (file.endsWith(path.sep + 'index.html')) {
+        const host = String(req.headers.host || '');
+        const mine = host === `127.0.0.1:${this.port}` || host === `localhost:${this.port}`;
+        data = Buffer.from(String(data).replace('<meta name="jarvis-token" content="">', `<meta name="jarvis-token" content="${mine ? this.token : ''}">`));
+        res.setHeader('cache-control', 'no-store');
+      }
+      res.writeHead(200, { 'content-type': TYPES[path.extname(file)] || 'application/octet-stream', 'cache-control': res.getHeader('cache-control') || 'no-cache', 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer' });
       res.end(data);
     });
   }

@@ -8,13 +8,15 @@
 (function () {
   'use strict';
   const q = new URLSearchParams(location.search);
-  if (q.get('t')) { sessionStorage.setItem('jarvis-token', q.get('t')); history.replaceState(null, '', location.pathname + (q.get('platform') ? `?platform=${q.get('platform')}` : '')); }
-  const token = sessionStorage.getItem('jarvis-token') || '';
+  if (q.get('t')) { sessionStorage.setItem('jarvis-token', q.get('t')); try { localStorage.setItem('jarvis-token', q.get('t')); } catch {} history.replaceState(null, '', location.pathname + (q.get('platform') ? `?platform=${q.get('platform')}` : '')); }
+  // The installed app opens at / from the Dock: it keeps the token from its first launch.
+  const meta = document.querySelector('meta[name=jarvis-token]');
+  const token = (meta && meta.content) || sessionStorage.getItem('jarvis-token') || (() => { try { return localStorage.getItem('jarvis-token'); } catch { return ''; } })() || '';
   const audioListeners = [];
-  let ws = null, queue = [], tries = 0;
+  let ws = null, queue = [], tries = 0, opened = false;
   function connect() {
     ws = new WebSocket(`ws://${location.host}/ws?t=${encodeURIComponent(token)}`);
-    ws.onopen = () => { tries = 0; const q2 = queue; queue = []; q2.forEach((m) => ws.send(m)); document.documentElement.classList.remove('offline'); };
+    ws.onopen = () => { tries = 0; opened = true; document.documentElement.classList.remove('no-server'); const q2 = queue; queue = []; q2.forEach((m) => ws.send(m)); document.documentElement.classList.remove('offline'); };
     ws.onmessage = (ev) => {
       let msg; try { msg = JSON.parse(ev.data); } catch { return; }
       if (msg.ch === 'hud' && window.hud) window.hud.event(msg.e);
@@ -39,6 +41,16 @@
   window.__nanoSend = (m) => send({ ch: 'nano', m });
   window.nanoHost = { on: (fn) => nanoListeners.push(fn) };
   connect();
+  // Never a silent 'Starting…': after 8 s without the server, say so (and keep trying).
+  setTimeout(() => {
+    if (opened) return;
+    document.documentElement.classList.add('no-server');
+    const bar = document.createElement('div');
+    bar.className = 'no-server-bar';
+    bar.innerHTML = '<b>Can’t reach Jarvis.</b> The Jarvis server isn’t answering on this computer. Start it with <code>npm start</code> in the Jarvis folder (or run <code>jarvis</code>); this window connects by itself once it’s up.';
+    const put = () => { document.body.append(bar); const t = setInterval(() => { if (opened) { bar.remove(); clearInterval(t); } }, 1000); };
+    if (document.body) put(); else addEventListener('DOMContentLoaded', put);
+  }, 8000);
   // Jarvis is made for Chrome (and Edge): its built-in speech and AI live there.
   if (!/Chrome\/|Edg\//.test(navigator.userAgent) || /OPR\//.test(navigator.userAgent)) addEventListener('DOMContentLoaded', () => {
     const bar = document.createElement('div');
