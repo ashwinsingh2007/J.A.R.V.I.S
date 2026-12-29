@@ -92,7 +92,7 @@ function sidecarPath() {
 // ---------- the window's settings (web/live.js) ----------
 // What the window may read and change. Keys are stored encrypted (secrets.js) and never sent back.
 const LIVE_KEYS = ['onboarded', 'userName', 'themeMode', 'liveLook', 'liveAccent', 'liveHud', 'liveBrain', 'liveBrains', 'liveFrontline', 'liveFrontlineChosen', 'liveVoiceMode', 'liveQuiet', 'liveTts', 'liveStt', 'liveRealtime', 'brainProvider', 'reactorAgent', 'reactorModel', 'anthropicModel', 'geminiModel', 'openaiModel',
-  'voiceMuted', 'wakeOff', 'voiceVolume', 'ollamaModel', 'ttsEngine', 'kokoroVoice', 'kokoroSpeed', 'sttEngine', 'requireEndWord', 'model'];
+  'voiceMuted', 'wakeOff', 'liveTalk', 'hudChat', 'voiceVolume', 'ollamaModel', 'ttsEngine', 'kokoroVoice', 'kokoroSpeed', 'sttEngine', 'requireEndWord', 'model'];
 
 function liveSend() {
   const c = C.load();

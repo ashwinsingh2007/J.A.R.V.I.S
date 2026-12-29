@@ -15,8 +15,9 @@
   const NAME = '(?:jarvis|jarvi[sz]h?|jarwis|jervis|jarves|jarvice|jarbis|jaarvis|javis|charvis|travis|garvis|jarvees|जार्विस|जारविस|जार्वीस)';
   const WAKE = new RegExp(`(?:^|\\b|\\s)(?:(?:hey|hi|hello|ok|okay|oye|arre)\\s+)?${NAME}(?:\\s*,)?(?:\\s+(?:wake\\s*up|uth\\s*jao|are\\s+you\\s+there|you\\s+there))?[\\s,.!?]*`, 'i');
 
-  const W = { onWake() {}, onCommand() {}, onState() {}, onBargeIn() {}, onEnd() {}, speaking: () => false, saying: '' };
-  let cfg = { on: false, lang: '', gain: 1 };
+  const W = { onWake() {}, onCommand() {}, onState() {}, onBargeIn() {}, onEnd() {}, onInterim() {}, onDictated() {}, speaking: () => false, saying: '' };
+  let cfg = { wake: false, live: false, lang: '', gain: 1 };
+  let dictating = false;   // the Mic button: one message, then back to what it was
   let stream = null, ctx = null, gainNode = null, analyser = null, dest = null, rec = null, running = false;
   let state = 'off', error = '', awaitUntil = 0, restarts = 0, levelTimer = null, lastHeard = '', hadError = false, bargedIn = false;
   // Conversation: after a request Jarvis keeps listening without the name, while it answers and for
@@ -26,13 +27,13 @@
   let convUntil = 0;
   const inConversation = () => convUntil > Date.now();
   function command(text) { awaitUntil = 0; convUntil = Infinity; set('awake'); W.onCommand(text); }
-  function endConversation() { convUntil = 0; awaitUntil = 0; if (state === 'awake') set('listening'); }
-  setInterval(() => { if (state === 'awake' && !inConversation() && awaitUntil < Date.now()) { convUntil = 0; awaitUntil = 0; set('listening'); W.onEnd(); } }, 500);
+  function endConversation() { convUntil = 0; awaitUntil = 0; if (state === 'awake') set(cfg.live ? 'live' : 'listening'); }
+  setInterval(() => { if (!cfg.live && state === 'awake' && !inConversation() && awaitUntil < Date.now()) { convUntil = 0; awaitUntil = 0; set('listening'); W.onEnd(); } }, 500);
 
   // What Jarvis is saying right now (live.js sets it): words heard that are only that are its own voice.
   const norm = (t) => String(t).toLowerCase().replace(/[^\p{L}\p{N} ]/gu, '').replace(/\s+/g, ' ').trim();
   function isEcho(t) { const n = norm(t); return !!(W.saying && n && norm(W.saying).includes(n) && !WAKE.test(t)); }
-  const emit = (extra = {}) => W.onState({ state, error, heard: lastHeard, ...extra });
+  const emit = (extra = {}) => W.onState({ state, error, heard: lastHeard, live: cfg.live, dictating, ...extra });
   const set = (s, err = '') => { state = s; error = err; emit(); };
 
   /** The mic, once: kept open while listening is on. */
@@ -71,23 +72,25 @@
     rec = new SR();
     rec.lang = cfg.lang || navigator.language || 'en-GB';
     rec.continuous = true; rec.interimResults = true; rec.maxAlternatives = 3;
-    rec.onstart = () => { console.info('[wake] listening in', rec.lang); restarts = 0; if (state !== 'awake') set('listening'); };
+    rec.onstart = () => { console.info('[wake] listening in', rec.lang); restarts = 0; if (state !== 'awake') set(cfg.live ? 'live' : dictating ? 'dictating' : 'listening'); };
     rec.onresult = (e) => {
       for (let i = e.resultIndex; i < e.results.length; i++) {
         const r = e.results[i];
         const alts = [...r].map((a) => a.transcript.trim()).filter(Boolean);
         if (!alts.length || isEcho(alts[0])) continue;   // its own voice, heard back
         lastHeard = alts[0];
-        const talking = inConversation() || awaitUntil > Date.now();
+        const talking = cfg.live || dictating || inConversation() || awaitUntil > Date.now();
         // Barge-in: the person speaks while Jarvis talks (two words, or the name) -> Jarvis stops at once.
         if (W.speaking() && !bargedIn && (WAKE.test(alts[0]) || alts[0].split(/\s+/).length >= 2)) { bargedIn = true; W.onBargeIn(); }
         if (!r.isFinal) {
+          if (dictating) W.onInterim(alts[0]);
           if (!talking && alts.some((t) => WAKE.test(t))) { awaitUntil = Date.now() + 8000; set('awake'); W.onWake(); }
           emit(); continue;
         }
         bargedIn = false;
         const said = alts[0];
-        if (talking && STOP.test(said.replace(WAKE, '').trim())) { endConversation(); W.onEnd(); continue; }
+        if (dictating) { dictating = false; W.onDictated(said); apply(); continue; }
+        if (talking && STOP.test(said.replace(WAKE, '').trim())) { if (cfg.live) { W.onBargeIn(); continue; } endConversation(); W.onEnd(); continue; }
         const hit = alts.find((t) => WAKE.test(t));
         if (hit) {
           const rest = hit.slice(hit.search(WAKE)).replace(WAKE, '').trim();
@@ -129,14 +132,24 @@
     closeMic(); set('off');
   }
 
+  /** Runs while something needs it: the wake word, Live, or a Mic dictation. */
+  function apply() {
+    if (gainNode) gainNode.gain.value = cfg.gain || 1;
+    const need = cfg.wake || cfg.live || dictating;
+    if (!need) { if (running) stop(); return; }
+    if (!running) { start(); return; }
+    if (state !== 'awake' && state !== 'error' && state !== 'starting') set(cfg.live ? 'live' : dictating ? 'dictating' : 'listening');
+  }
   W.configure = (c) => {
     const was = { ...cfg };
     cfg = { ...cfg, ...c };
-    if (gainNode) gainNode.gain.value = cfg.gain || 1;
-    if (!cfg.on) { if (running) stop(); return; }
+    if (!cfg.live && was.live) endConversation();
     if (running && was.lang !== cfg.lang && rec) { try { rec.stop(); } catch {} }   // onend starts it again in the new language
-    if (!running) start();
+    apply();
   };
+  /** The Mic button: listen for one message (on), or stop listening (off). */
+  W.dictate = (on) => { dictating = !!on; apply(); emit(); };
+  W.dictating = () => dictating;
   W.state = () => ({ state, error });
   /** Jarvis answered: keep listening for a follow-up, without the name, for a while. */
   W.converse = (ms = CONVERSE_MS) => { if (running && convUntil) { convUntil = Date.now() + ms; set('awake'); } };

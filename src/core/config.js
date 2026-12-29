@@ -86,7 +86,9 @@ const DEFAULTS = {
   humeApiKey: '',
   liveTts: { provider: 'chrome', voice: '', speed: 1, lang: '' },
   liveStt: { provider: 'chrome', lang: 'en-IN', mic: '', gain: 1 },
-  wakeOff: false,                 // Listening: Built-in, the window's wake word is switched off (the pill's ✕)
+  wakeOff: false,
+  liveTalk: false,
+  hudChat: true,                  // Jarvis with chat (the conversation shows) or without (just the orb)                // the Live button: a conversation that stays on until it is turned off                 // Listening: Built-in, the window's wake word is switched off (the pill's ✕)
   liveRealtime: { provider: 'gemini-live', agent: '' },  // with liveVoiceMode 'ready'              // a custom OpenAI-compatible endpoint, e.g. https://host/v1
   deskbridgeToken: '',            // DeskBridge OAuth access token, for listing its sessions
   elevenLabsVoiceId: 'JBFqnCBsd6RMkjVDRZzb',   // "George", British

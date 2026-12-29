@@ -298,10 +298,13 @@
       <div class="hud-grid">
         <div class="hud-stage card">
           <canvas id="preview-orb" aria-label="Preview of the HUD" role="img"></canvas>
+          ${vals.hudChat !== false ? '<div class="hp-chat" aria-hidden="true"><p><b>You</b> What’s running right now?</p><p><b>Jarvis</b> Two agents at work: the site is deploying, the app is idle.</p></div>' : ''}
           <div class="state-row" id="preview-states">${['idle', 'listening', 'thinking', 'speaking', 'handoff'].map((st) => `<button type="button" data-st="${st}" class="${st === previewSt ? 'on' : ''}">${st === 'handoff' ? 'Task handed off' : st[0].toUpperCase() + st.slice(1)}</button>`).join('')}</div>
         </div>
         <div class="hud-tiles">${HUDS.map((h) => tile({ on: vals.liveHud === h.id, art: `<span class="hud-art">${hudArt(h.id)}</span>`, name: h.label, hint: h.hint, data: `data-hud="${h.id}"` })).join('')}</div>
         <div class="cap">Drawn in your accent colour; its state changes how it moves, never its colour.</div>
+        <div class="hud-chat-opt"><span class="label">Conversation</span><span class="seg"><button type="button" data-hud-chat="1" class="${vals.hudChat !== false ? 'on' : ''}">Jarvis with chat</button><button type="button" data-hud-chat="0" class="${vals.hudChat === false ? 'on' : ''}">Jarvis without chat</button></span>
+          <span class="faint">${vals.hudChat !== false ? 'The orb and the conversation as you talk.' : 'Just the orb; typing a message shows the chat again.'}</span></div>
       </div>`,
     // The Brain: the one model that hears you and answers out loud.
     frontline: () => {
@@ -359,7 +362,8 @@
     _answerUnused: () => `<section class="msec"><h2>When to answer</h2><div class="msec-body"><div class="tiles c2" style="max-width:560px">
       ${tile({ on: !vals.requireEndWord, art: earArt(false), name: 'When I pause', hint: 'Answer as soon as you stop talking', data: 'data-endword="0"' })}
       ${tile({ on: !!vals.requireEndWord, art: earArt(true), name: 'When I say “over”', hint: 'Wait for the end word, for long thoughts', data: 'data-endword="1"' })}</div></div></section>
-      <section class="msec"><h2>Wake word</h2><div class="tiles c2" style="max-width:560px">${tile({ on: true, art: `<span style="font:600 22px var(--font-serif);color:var(--accent-strong)">“Jarvis”</span>`, name: 'Say “Jarvis, wake up”', hint: 'Speech is heard on this computer (Whisper)', data: 'data-noop' })}</div></section>`,
+      <section class="msec"><h2>Wake word</h2><p class="desc">Optional. The Mic and Live buttons in the input bar work without it.</p>
+        <label class="switch-row"><input type="checkbox" id="wake-word" ${vals.wakeOff ? '' : 'checked'}><span><b>Start a conversation by saying “Jarvis”</b><br><span class="faint">Jarvis listens for its name in the background while the window is open.</span></span></label></section>`,
     permissions: () => `<section><div class="tiles c3" style="max-width:760px">
       ${tile({ on: micPerm === 'granted', art: micArt(), name: 'Microphone', hint: micPerm === 'granted' ? 'Allowed' : micPerm === 'denied' ? 'Blocked: click the icon left of the window title and allow the mic' : 'Needed to hear you', chip: micPerm === 'granted' ? null : { text: 'ALLOW' }, data: 'data-perm="mic"' })}
       ${tile({ on: !!claude.loggedIn, art: `<span class="mono">CC</span>`, name: 'Claude Code', hint: claude.loggedIn ? 'Signed in on this computer' : claude.installed ? 'Run “claude” once in a terminal to sign in' : 'Not installed', data: 'data-noop' })}</div></section>`,
@@ -859,6 +863,7 @@
       act('live:model', { id: key, model: d.pickModel });
       rerenderPanes(); return;
     }
+    else if (d.hudChat !== undefined) { setChat(d.hudChat === '1'); }
     else if ('nanoDl' in d) { nanoDownload(); return; }
     else if ('orConnect' in d) { act('live:openrouter-connect'); brainTest['front:openrouter'] = { busy: true }; brainNews('front:openrouter'); return; }
     else if (d.oll) { oll.msg = d.oll === 'test' ? { message: 'Testing…' } : null; act('live:ollama', { op: d.oll, model: d.oll === 'test' ? (document.querySelector('select[data-oll-model]') || {}).value : d.model }); if (d.oll === 'pull') oll.pull = { model: d.model, completed: 0, total: 0, status: 'starting' }; }
@@ -978,6 +983,7 @@
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') document.querySelectorAll('.lp-pop').forEach((x) => { x.hidden = true; }); });
   document.addEventListener('toggle', (e) => { if (e.target.matches && e.target.matches('details.more-prov')) vstate.moreOpen[e.target.dataset.more] = e.target.open; }, true);
   document.addEventListener('change', (e) => {
+    if (e.target.id === 'wake-word') save({ wakeOff: !e.target.checked });
     if (e.target.id === 'autostart') { autostart.message = e.target.checked ? 'Turning it on…' : 'Turning it off…'; act('live:autostart', { on: e.target.checked }); }
     if (e.target.matches('select[data-oll-model]')) save({ ollamaModel: e.target.value, liveFrontline: 'ollama' });
     if (e.target.matches('select[data-vmic]')) { save({ liveStt: { ...(vals.liveStt || {}), mic: e.target.value } }); act('live:voice-save', { values: { stt: vals.liveStt } }); }
@@ -1132,15 +1138,14 @@
 
   // ---------- Voice in the window (Listening: Built-in): wake word -> request -> reply read aloud ----------
   let voiceTurn = false, spokenUpTo = 0, lastReply = '', wakeState = { state: 'off' };
-  function wakeOn() {
-    const t = vals.liveStt || {};
-    return !!vals.onboarded && vals.liveVoiceMode !== 'ready' && (t.provider || 'chrome') === 'chrome' && !vals.voiceMuted && !vals.wakeOff;
-  }
+  const voiceReady = () => !!vals.onboarded && vals.liveVoiceMode !== 'ready';
+  function wakeOn() { return voiceReady() && !vals.wakeOff && !vals.voiceMuted; }
   function wakeConfig() {
     if (!window.Wake) return;
     const t = vals.liveStt || {};
     const lang = t.lang === 'hinglish' ? 'en-IN' : t.lang || navigator.language || 'en-GB';
-    Wake.configure({ on: wakeOn(), lang, gain: +t.gain || 1 });
+    Wake.configure({ wake: wakeOn(), live: voiceReady() && !!vals.liveTalk, lang, gain: +t.gain || 1 });
+    renderVoiceButtons();
   }
   /** Says a line with the chosen voice (Built-in), or nothing when another engine speaks. */
   function sayLocal(text) {
@@ -1173,6 +1178,9 @@
     // The person talks over Jarvis: it stops speaking now, and the rest of that answer stays on screen.
     Wake.onBargeIn = () => { voiceTurn = false; try { speechSynthesis.cancel(); } catch {} if (window.Wake) Wake.saying = ''; setState('listening'); };
     Wake.onEnd = () => { if (jState === 'listening') setState('idle'); };
+    // The Mic button: words appear in the box as they are heard; the message goes when he stops talking.
+    Wake.onInterim = (text) => { $('ask-input').value = text; };
+    Wake.onDictated = (text) => { $('ask-input').value = ''; if (text) { showView('talk'); post({ type: 'text', text }); } renderVoiceButtons(); };
     Wake.onCommand = (text) => {
       try { speechSynthesis.cancel(); } catch {}
       voiceTurn = true; spokenUpTo = 0; lastReply = '';
@@ -1184,13 +1192,14 @@
       renderWakePill(w);
       if (w.state !== was) homeStatus();
       if (w.state !== was && w.state === 'error') health(w.error, true);
+      renderVoiceButtons();
     };
   }
   function renderWakePill(w) {
     const el = $('wake-pill'); if (!el) return;
     el.hidden = w.state === 'off';
     el.dataset.state = w.state;
-    const txt = { starting: 'Starting the mic…', listening: 'Listening for “Jarvis”', awake: jState === 'thinking' ? 'Thinking… (you can talk over me)' : jState === 'speaking' ? 'Talk any time to interrupt' : 'Listening… no need to say “Jarvis”', error: w.error || 'Listening stopped' }[w.state] || '';
+    const txt = { live: 'Live · just talk', dictating: 'Listening… stop talking to send', starting: 'Starting the mic…', listening: 'Listening for “Jarvis”', awake: jState === 'thinking' ? 'Thinking… (you can talk over me)' : jState === 'speaking' ? 'Talk any time to interrupt' : 'Listening… no need to say “Jarvis”', error: w.error || 'Listening stopped' }[w.state] || '';
     const label = el.querySelector('.wp-txt'); if (label && label.textContent !== txt) label.textContent = txt;
     const heard = el.querySelector('.wp-heard'); if (heard) { const h = w.heard && w.state !== 'error' ? `“${w.heard.slice(-60)}”` : ''; if (heard.textContent !== h) heard.textContent = h; heard.hidden = !h; }
     if (w.level !== undefined) el.querySelectorAll('.wp-meter i').forEach((b, i) => { b.style.transform = `scaleY(${Math.max(0.15, Math.min(1, w.level * 1.6 - i * 0.12))})`; });
@@ -1205,14 +1214,28 @@
     $('status').innerHTML = esc(STATUS[jState] || '');
     $('m-st').textContent = (STATUS[jState] || '').replace(/ —.*/, '');
     homeStatus(); if (orbs['home-orb']) orbs['home-orb'].setState(jState); renderWakePill(wakeState);
-    const off = jState === 'muted';
-    $('mic-btn').classList.toggle('off', off);
-    $('mic-btn').setAttribute('aria-label', off ? 'Turn the microphone on' : 'Turn the microphone off');
   }
-  $('mic-btn').addEventListener('click', () => act('mute'));
+  // The input bar's voice buttons: Mic (one message, like dictation) and Live (talk until it is turned off).
+  function renderVoiceButtons() {
+    const mic = $('mic-btn'), live = $('live-btn'); if (!mic || !live || !window.Wake) return;
+    const d = Wake.dictating(), l = !!vals.liveTalk;
+    mic.classList.toggle('on', d); mic.setAttribute('aria-pressed', String(d));
+    mic.setAttribute('aria-label', d ? 'Stop and send' : 'Dictate one message'); mic.title = d ? 'Stop and send' : 'Dictate one message';
+    live.classList.toggle('on', l); live.setAttribute('aria-pressed', String(l));
+    live.setAttribute('aria-label', l ? 'Turn Live off' : 'Talk live'); live.title = l ? 'Live is on: just talk. Click to turn it off.' : 'Talk live: a conversation until you turn it off';
+    $('ask-input').placeholder = d ? 'Listening… stop talking to send' : l ? 'Live: just talk, or type' : 'Message Jarvis, or just talk…';
+  }
+  $('mic-btn').addEventListener('click', () => {
+    if (!window.Wake) return;
+    if (Wake.dictating()) { const t = $('ask-input').value.trim(); Wake.dictate(false); $('ask-input').value = ''; if (t) post({ type: 'text', text: t }); }
+    else { try { speechSynthesis.cancel(); } catch {} $('ask-input').value = ''; Wake.dictate(true); }
+    renderVoiceButtons();
+  });
+  $('live-btn').addEventListener('click', () => { save({ liveTalk: !vals.liveTalk }); if (!vals.liveTalk) { try { speechSynthesis.cancel(); } catch {} } });
   $('ask').addEventListener('submit', (e) => {
     e.preventDefault();
     const i = $('ask-input'), t = i.value.trim(); if (!t) return;
+    if (!chatShown()) setChat(true);   // typing shows the chat again
     post({ type: 'text', text: t }); i.value = '';
   });
   $('c-plus').addEventListener('click', () => act('live:pick'));
@@ -1229,12 +1252,28 @@
     if (!m) { m = addMsg({ role: 'jarvis', text: '' }); openId = m.id; }
     return m;
   }
-  function setMode(mode) {
+  // Jarvis with or without chat (vals.hudChat): without, the Talk view stays the orb; typing shows the chat.
+  const chatShown = () => vals.hudChat !== false;
+  function setChat(on) {
+    if (vals.hudChat !== on) save({ hudChat: on });
+    setMode(on ? (msgs.length ? 'chat' : 'hud') : 'hud', true);
+    renderChatToggle();
+  }
+  function renderChatToggle() {
+    const b = $('chat-toggle'); if (!b) return;
+    const on = chatShown();
+    b.setAttribute('aria-pressed', String(on)); b.classList.toggle('on', on);
+    b.querySelector('span').textContent = on ? 'Hide chat' : 'Show chat';
+    $('v-talk').classList.toggle('no-chat', !on);
+  }
+  function setMode(mode, force) {
+    if (mode === 'chat' && !force && !chatShown()) return;   // the person chose Jarvis without chat
     const v = $('v-talk'); if (v.dataset.mode === mode) return;
     v.dataset.mode = mode;
     if (mode === 'chat') { orbOn('mini-orb', jState); } else orbOff('mini-orb');
   }
-  $('mascot').addEventListener('click', () => setMode('hud'));
+  $('mascot').addEventListener('click', () => setChat(false));
+  $('chat-toggle').addEventListener('click', () => setChat(!chatShown()));
   function cardHTML(c, i, m) {
     return `<div class="tcard"><div class="tcard-h"><strong>${esc(window.CanvasRender.summary(c))}</strong><button type="button" class="link" data-open="${m.id}:${i}">Open</button></div><div class="tcard-b" data-cv="${m.id}:${i}"></div></div>`;
   }
@@ -1427,7 +1466,7 @@
           const wasOnboarded = vals.onboarded;
           Object.assign(vals, e.values || {}); claude = e.claude || {}; connect = e.connect || {}; keysSaved = e.keys || {}; azureRegion = e.azureSpeechRegion || ''; sysInfo = e.system || {};
           if (first || wasOnboarded !== vals.onboarded) render(); else { applyTheme(); rerenderPanes(); }
-          wakeConfig();
+          wakeConfig(); renderChatToggle();
           if (first) act('live:autostart');
           break;
         }
