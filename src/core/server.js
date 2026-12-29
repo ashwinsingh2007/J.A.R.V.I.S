@@ -310,6 +310,8 @@ const RX_OPS = {
 /** The jarvis command's requests besides 'say'. */
 const TERMINAL_OPS = {
   hud: () => { require('./chrome-app').open(hub.url); return { ok: true, text: 'Window open.' }; },
+  // After the web app's files change: the open windows load them again.
+  reload: () => { hub.reload(); return { ok: true, text: 'Window reloaded.' }; },
   listen: () => { orch.listen(); return { ok: true, text: 'Listening. Say the wake word when you need me.' }; },
   mute: () => { orch.setStandby(true); return { ok: true, text: 'Standby: the mic is off.' }; },
   stop: () => { orch.interrupt(); return { ok: true, text: 'Stopped.' }; },

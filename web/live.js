@@ -544,12 +544,15 @@
   document.addEventListener('input', (e) => { if (e.target.matches('input[data-vspeed]')) { const l = document.getElementById('spd-v'); if (l) l.textContent = e.target.value + '×'; } });
 
   // ---------- main window ----------
-  let view = 'talk', setSection = 'voice';
+  let view = 'home', setSection = 'voice';
   const SET_SECTIONS = [['voice', 'Voice'], ['listening', 'Listening'], ['brain', 'Brain'], ['appearance', 'Appearance'], ['permissions', 'Permissions'], ['system', 'System']];
   function showView(v) {
     view = v;
-    document.querySelectorAll('.rail a[data-view]').forEach((a) => a.classList.toggle('on', a.dataset.view === v));
-    for (const id of ['talk', 'sessions', 'history', 'settings']) $('v-' + id).hidden = id !== v;
+    document.querySelectorAll('.rail a[data-view]:not(.rail-logo)').forEach((a) => a.classList.toggle('on', a.dataset.view === v));
+    for (const id of ['home', 'talk', 'sessions', 'history', 'settings']) $('v-' + id).hidden = id !== v;
+    // The activity panel belongs to Home and Talk; the other pages use the full width.
+    $('app').dataset.view = v;
+    if (v === 'home') renderHome();
     if (v === 'settings') renderSettings(); else orbOff('preview-orb');
   }
   document.querySelector('.rail').addEventListener('click', (e) => { const a = e.target.closest('a[data-view]'); if (!a) return; e.preventDefault(); showView(a.dataset.view); });
@@ -696,8 +699,10 @@
     $('running').innerHTML = recent.length ? recent.map(row).join('') : '<div class="empty-note">No sessions running.</div>';
     $('sess-list').innerHTML = sessions.length ? sessions.map((s) => `<div class="card run"><span class="dot ${s.status === 'working' ? 'working' : 'idle'}"></span><div><div class="nm">${esc(s.name || 'session')}</div><div class="sub">${esc([s.status, s.cwd, s.ago].filter(Boolean).join(' · '))}</div></div></div>`).join('') : '<div class="empty-note">No Claude Code sessions found on this computer.</div>';
     for (const id of ['orb', 'mini-orb', 'panel-orb']) if (orbs[id]) orbs[id].handoff(working.length > 0);
+    if (view === 'home') renderHome();
   }
   function renderApprovals() {
+    if (view === 'home') setTimeout(renderHome, 0);
     $('needs-label').textContent = approvals.length ? `Needs you · ${approvals.length}` : 'Needs you';
     $('needs').innerHTML = approvals.length ? approvals.map((a, i) => `<div class="appr card"><div class="label" style="letter-spacing:.06em">${esc((a.agent || 'An agent') + (a.harness ? ' · ' + a.harness : ''))}</div><div class="t">${esc(a.title || 'Allow this?')}</div>${a.detail ? `<div class="d">${esc(a.detail)}</div>` : ''}<div class="acts"><button class="btn primary" type="button" data-i="${i}" data-allow="1">Allow</button><button class="btn soft" type="button" data-i="${i}" data-allow="0">Not now</button></div></div>`).join('') : '<div class="empty-note">Nothing waiting for you.</div>';
   }
@@ -718,6 +723,33 @@
     }
     $('hist-list').innerHTML = history.length ? history.slice().reverse().map((h) => `<div class="card"><div class="faint" style="font-size:11.5px">${esc(h.t ? new Date(h.t).toLocaleString() : '')}</div><div style="margin-top:4px"><strong>You:</strong> ${esc(h.you)}</div><div style="margin-top:4px;font-family:var(--font-serif);color:var(--fg-doc)">${esc(unmd(h.jarvis))}</div></div>`).join('') : '<div class="empty-note">Nothing yet.</div>';
   }
+  /** Home: what needs you, what runs, recent results (canvases, finished sessions, last answers). */
+  function renderHome() {
+    if (!$('v-home')) return;
+    const d = new Date();
+    $('home-date').textContent = d.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' });
+    const h = d.getHours(), part = h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening';
+    $('home-greet').textContent = vals.userName ? `${part}, ${vals.userName}` : part;
+    $('h-needs-n').textContent = approvals.length || '';
+    $('h-needs').innerHTML = approvals.length ? approvals.map((a, i) => `<div class="h-row"><span class="dot warn"></span><div><strong>${esc(a.title || 'Allow this?')}</strong><span>${esc((a.agent || 'An agent') + (a.detail ? ' · ' + a.detail : ''))}</span></div><button class="btn primary sm" type="button" data-hi="${i}" data-allow="1">Allow</button><button class="btn soft sm" type="button" data-hi="${i}" data-allow="0">Not now</button></div>`).join('') : '<div class="empty-note">Nothing waiting for you.</div>';
+    const working = sessions.filter((x) => x.status === 'working');
+    $('h-run-n').textContent = working.length || '';
+    $('h-run').innerHTML = working.length ? working.slice(0, 6).map((x) => `<div class="h-row"><span class="dot working"></span><div><strong>${esc(x.name || 'session')}</strong><span>${esc(x.summary || x.task || 'Working')}</span></div></div>`).join('') : '<div class="empty-note">No agents working right now.</div>';
+    const recent = [
+      ...canvases.slice(-6).map((c) => ({ at: c.at || 0, html: `<div class="h-row"><span class="dot done"></span><div><strong>${esc(window.CanvasRender.summary(c))}</strong><span>${esc(c.ask || 'A canvas')}</span></div><button class="btn soft sm" type="button" data-hc="${esc(c.id)}">Open</button></div>` })),
+      ...sessions.filter((x) => x.status !== 'working').slice(0, 4).map((x) => ({ at: 0, html: `<div class="h-row"><span class="dot idle"></span><div><strong>${esc(x.name)}</strong><span>${esc('Finished' + (x.ago ? ' · ' + x.ago : ''))}</span></div></div>` })),
+    ].sort((a, b) => b.at - a.at).slice(0, 6);
+    $('h-recent').innerHTML = recent.length ? recent.map((r) => r.html).join('') : '<div class="empty-note">Results from Jarvis and your agents show here.</div>';
+  }
+  $('v-home').addEventListener('click', (e) => {
+    const b = e.target.closest('button'); if (!b) return;
+    const d = b.dataset;
+    if (d.go) { if (d.sec) setSection = d.sec; showView(d.go); }
+    else if (d.ask) { showView('talk'); post({ type: 'text', text: d.ask }); }
+    else if ('newconv' in d) { act('new'); health('Started a new conversation', false); }
+    else if (d.hi !== undefined) { const a = approvals[+d.hi]; if (a) { act('reactor-approve', { id: a.id, job: a.job, allow: d.allow === '1' }); approvals = approvals.filter((x) => x !== a); renderApprovals(); renderHome(); } }
+    else if (d.hc) { const c = canvases.find((x) => x.id === d.hc); if (c) { showView('talk'); setMode('chat'); openCanvas(c, true); } }
+  });
   function greet() {
     const h = new Date().getHours(), part = h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening';
     $('greet').textContent = vals.userName ? `${part}, ${vals.userName}` : part;
@@ -745,6 +777,7 @@
     if ($('v-talk').dataset.mode === 'chat') orbOn('mini-orb', jState);
     greet(); $('brain-name').textContent = brainLabel();
     renderSessions(); renderApprovals(); renderHistory(); renderThread();
+    showView(view);
     if (view === 'settings') renderSettings();
   }
 

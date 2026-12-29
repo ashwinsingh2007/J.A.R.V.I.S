@@ -48,19 +48,38 @@
 <div id="app" hidden>
   <nav class="rail sidebar" aria-label="Main">
     <div class="drag" style="align-self:stretch"></div>
-    <div class="logo" aria-hidden="true">J</div>
-    <a href="#talk" data-view="talk" aria-label="Talk" title="Talk" class="on"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></a>
-    <a href="#sessions" data-view="sessions" aria-label="Sessions" title="Sessions"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="4" width="18" height="14" rx="2"/><path d="M7 9l3 3-3 3M13 15h4"/></svg><span class="badge" id="n-sessions" hidden></span></a>
-    <a href="#history" data-view="history" aria-label="History" title="History"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></a>
+    <a href="#home" class="logo rail-logo" data-view="home" aria-label="Home" data-tip="Home">J</a>
+    <a href="#home" data-view="home" aria-label="Home" data-tip="Home"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11l8-7 8 7v9h-5v-6h-6v6H4z"/></svg></a>
+    <a href="#talk" data-view="talk" aria-label="Talk to Jarvis" data-tip="Talk to Jarvis"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></a>
+    <a href="#sessions" data-view="sessions" aria-label="Sessions" data-tip="Sessions: agents and tasks"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="14" rx="2"/><path d="M7 9l3 3-3 3M13 15h4"/></svg><span class="badge" id="n-sessions" hidden></span></a>
+    <a href="#history" data-view="history" aria-label="History" data-tip="History"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></a>
     <div class="grow"></div>
-    <a href="#settings" data-view="settings" aria-label="Settings" title="Settings"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg></a>
+    <a href="#settings" data-view="settings" aria-label="Settings" data-tip="Settings"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1 1.55V21a2 2 0 1 1-4 0v-.09a1.7 1.7 0 0 0-1.1-1.55 1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.7 1.7 0 0 0 .34-1.87 1.7 1.7 0 0 0-1.55-1H3a2 2 0 1 1 0-4h.09A1.7 1.7 0 0 0 4.6 9a1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.7 1.7 0 0 0 1.87.34H9a1.7 1.7 0 0 0 1-1.55V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1 1.55 1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.7 1.7 0 0 0-.34 1.87V9a1.7 1.7 0 0 0 1.55 1H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.55 1z"/></svg></a>
   </nav>
 
   <div class="center content">
     <div class="drag"></div>
+    <!-- Home: a dashboard. What is running, what needs you, recent results, quick actions. -->
+    <section class="view" id="v-home">
+      <div class="v-head"><div><div class="label" id="home-date"></div><h1 id="home-greet">Hello</h1></div>
+        <button class="btn primary" type="button" data-go="talk">Talk to Jarvis</button></div>
+      <div class="home-grid">
+        <section class="card hcard-d" aria-label="Needs you"><div class="hc-h"><span class="label">Needs you</span><span class="hc-n" id="h-needs-n"></span></div><div id="h-needs"></div></section>
+        <section class="card hcard-d" aria-label="Running now"><div class="hc-h"><span class="label">Running now</span><span class="hc-n" id="h-run-n"></span></div><div id="h-run"></div></section>
+        <section class="card hcard-d wide" aria-label="Recent results"><div class="hc-h"><span class="label">Recent results</span><button type="button" class="link" data-go="history">All history</button></div><div id="h-recent"></div></section>
+        <section class="card hcard-d" aria-label="Quick actions"><div class="hc-h"><span class="label">Quick actions</span></div>
+          <div class="quick">
+            <button type="button" class="btn soft" data-ask="What is running right now?">What’s running?</button>
+            <button type="button" class="btn soft" data-ask="Give me a short briefing for today.">Brief me</button>
+            <button type="button" class="btn soft" data-ask="Summarise what my agents finished today.">What got done today?</button>
+            <button type="button" class="btn soft" data-newconv>New conversation</button>
+            <button type="button" class="btn soft" data-go="settings" data-sec="brain">Brains</button>
+          </div></section>
+      </div>
+    </section>
     <!-- Talk: the big HUD with the last turns, or (chat mode, once you talk) a Muse-style thread with the
          HUD as a small avatar at the top. Visuals show inline as cards; any card opens full size in the canvas. -->
-    <section class="view talk" id="v-talk" data-mode="hud">
+    <section class="view talk" id="v-talk" data-mode="hud" hidden>
       <div class="v-head">
         <div><div class="label" id="greet">Hello</div><h1>Talk to Jarvis</h1></div>
         <button class="btn soft brain-chip" id="brain-chip" type="button">Brain: <strong id="brain-name">Claude Code</strong></button>
