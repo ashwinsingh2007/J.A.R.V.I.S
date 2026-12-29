@@ -73,6 +73,7 @@ class Hub extends EventEmitter {
     this.ready = false;
     this.wantPort = port;
     this.audio = new PageAudio(this);
+    this.routes = {};          // path -> (req, res, url): pages the server adds (the OpenRouter sign-in comes back to one)
   }
 
   /** Starts listening; resolves to the port. */
@@ -89,6 +90,7 @@ class Hub extends EventEmitter {
   serve(req, res) {
     const u = new URL(req.url, 'http://x');
     const deny = (code, text) => { res.writeHead(code, { 'content-type': 'text/plain' }); res.end(text); };
+    if (this.routes[u.pathname]) return this.routes[u.pathname](req, res, u);
     if (u.pathname === '/health') { res.writeHead(200, { 'content-type': 'application/json' }); res.end('{"jarvis":true}'); return; }
     // Pages and files: the web app itself needs no token (it has no data); the socket does.
     let file;

@@ -24,6 +24,7 @@ const DEFAULTS = {
   liveBrains: ['claude-code'],    // Live: the brains turned on (live-brains.js); liveBrain is the default
   liveConnect: {},                // Live: how each brain is reached: { gemini: { command, endpoint }, deskbridge: { url } }
   liveFrontline: 'nano',          // who talks to you (live-brains.js FRONTLINE): Chrome's Gemini Nano first
+  liveFrontlineChosen: false,     // the person picked the speech brain themselves (else the first that works is used)
   liveVoiceMode: 'own',           // voice: 'ready' (Gemini Live / OpenAI Realtime) or 'own' (listening, frontline, voice)
   liveBrain: 'claude-code',       // the brain picked in onboarding: claude-code | gemini | codex | opencode | hermes | openclaw | mix
   wakeWords: ['jarvis', 'jervis', 'jarvus', 'jar vis'],

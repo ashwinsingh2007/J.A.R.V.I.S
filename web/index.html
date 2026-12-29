@@ -73,7 +73,7 @@
             <button type="button" class="btn soft" data-ask="Give me a short briefing for today.">Brief me</button>
             <button type="button" class="btn soft" data-ask="Summarise what my agents finished today.">What got done today?</button>
             <button type="button" class="btn soft" data-newconv>New conversation</button>
-            <button type="button" class="btn soft" data-go="settings" data-sec="agents">Agents</button>
+            <button type="button" class="btn soft" data-go="settings" data-sec="agents">Harness agents</button>
           </div></section>
       </div>
     </section>
@@ -130,6 +130,14 @@
   </aside>
 </div>
 
+<!-- Settings for one provider (Listening, Voice, Brain, Harness agents): a modal over the untouched grid. -->
+<div class="modal-back" id="modal" hidden>
+  <div class="modal card" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <header><span id="modal-mark"></span><strong id="modal-title"></strong><button type="button" class="btn sm" id="modal-x" aria-label="Close">✕</button></header>
+    <div class="modal-body" id="modal-body"></div>
+    <footer><button type="button" class="btn primary" id="modal-done">Done</button></footer>
+  </div>
+</div>
 <script src="bridge.js"></script>
 <script src="vendor/three.min.js"></script>
 <script src="vendor/livekit-client.umd.js"></script>

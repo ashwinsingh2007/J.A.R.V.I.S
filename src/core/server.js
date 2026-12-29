@@ -91,7 +91,7 @@ function sidecarPath() {
 
 // ---------- the window's settings (web/live.js) ----------
 // What the window may read and change. Keys are stored encrypted (secrets.js) and never sent back.
-const LIVE_KEYS = ['onboarded', 'userName', 'themeMode', 'liveLook', 'liveAccent', 'liveHud', 'liveBrain', 'liveBrains', 'liveFrontline', 'liveVoiceMode', 'liveQuiet', 'liveTts', 'liveStt', 'liveRealtime', 'brainProvider', 'reactorAgent',
+const LIVE_KEYS = ['onboarded', 'userName', 'themeMode', 'liveLook', 'liveAccent', 'liveHud', 'liveBrain', 'liveBrains', 'liveFrontline', 'liveFrontlineChosen', 'liveVoiceMode', 'liveQuiet', 'liveTts', 'liveStt', 'liveRealtime', 'brainProvider', 'reactorAgent',
   'voiceMuted', 'voiceVolume', 'ollamaModel', 'ttsEngine', 'kokoroVoice', 'kokoroSpeed', 'sttEngine', 'requireEndWord', 'model'];
 
 function liveSend() {
@@ -164,6 +164,42 @@ async function ollamaAction(msg) {
   } catch (e) { send({ op: msg.op, error: e.message }); }
 }
 
+/**
+ * OpenRouter's one-click key (OAuth with PKCE): the window opens OpenRouter's page; after the person
+ * approves, OpenRouter sends them back to /openrouter/callback with a code, which we exchange (with our
+ * secret verifier) for a key. The key is stored encrypted and never shown.
+ */
+let orPending = null;
+function openrouterConnect() {
+  const crypto = require('crypto');
+  const b64 = (b) => b.toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  const verifier = b64(crypto.randomBytes(32));
+  orPending = { verifier, at: Date.now() };
+  const cb = `http://localhost:${hub.port}/openrouter/callback`;
+  hub.routes['/openrouter/callback'] = openrouterCallback;
+  hub.send('live-openrouter', { url: `https://openrouter.ai/auth?callback_url=${encodeURIComponent(cb)}&code_challenge=${b64(crypto.createHash('sha256').update(verifier).digest())}&code_challenge_method=S256` });
+}
+async function openrouterCallback(req, res, u) {
+  const page = (title, text) => { res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }); res.end(`<!doctype html><meta charset="utf-8"><title>${title}</title><body style="font:15px system-ui;padding:48px;text-align:center"><h2>${title}</h2><p>${text}</p><p>You can close this tab and go back to Jarvis.</p></body>`); };
+  const code = u.searchParams.get('code');
+  if (!code || !orPending || Date.now() - orPending.at > 15 * 60000) return page('Nothing to connect', 'Start again from Jarvis: Brain › OpenRouter › Connect.');
+  const { verifier } = orPending; orPending = null;
+  try {
+    const r = await fetch('https://openrouter.ai/api/v1/auth/keys', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ code, code_verifier: verifier, code_challenge_method: 'S256' }), signal: AbortSignal.timeout(15000) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok || !j.key) throw new Error(j.error && j.error.message || `HTTP ${r.status}`);
+    C.save({ openrouterApiKey: j.key });
+    Object.assign(cfg, C.load());
+    liveSend();
+    hub.send('live-brain', { id: 'front:openrouter', ok: true, message: 'Connected to OpenRouter. The key is saved; press Test to load its models.' });
+    log('openrouter: connected (key saved)');
+    page('Connected to OpenRouter', 'Jarvis has its key now.');
+  } catch (e) {
+    hub.send('live-brain', { id: 'front:openrouter', ok: false, message: `OpenRouter didn’t give a key: ${e.message}` });
+    page('Couldn’t connect', `OpenRouter said: ${String(e.message).replace(/[<&>]/g, '')}`);
+  }
+}
+
 /** Store a patch: known keys only, junk clamped, an empty secret keeps the stored one. */
 function setupSave(patch) {
   if (!patch || typeof patch !== 'object') return false;
@@ -205,6 +241,7 @@ async function liveAction(name, msg = {}) {
     case 'live:file': return openFile(msg);
     case 'live:pick': { const paths2 = await pickFiles(); if (paths2.length) hub.send('live-picked', { paths: paths2 }); return; }
     case 'live:ollama': return ollamaAction(msg);
+    case 'live:openrouter-connect': return openrouterConnect();
     case 'live:restart': relaunch(); return;
     // Settings › System › Run setup again: onboarding from step 1, the choices made so far kept.
     case 'live:reset-setup': C.save({ onboarded: false }); Object.assign(cfg, C.load()); liveSend(); return;

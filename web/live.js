@@ -146,9 +146,9 @@
   const chromeTag = (t) => (t === 'hinglish' ? 'en-IN' : t || defaultLang());
   const vstate = { moreOpen: {}, modePicked: false, rtOpen: '', ttsOpen: '', sttOpen: '', voices: {}, msg: {}, filter: 'all', mics: [], heard: '', level: 0 };
   let connectOpen = '', brainTest = {};
-  const STEPS = ['Welcome', 'HUD', 'Voice & Listening', 'Brain', 'Agents', 'Permissions', 'Theme', 'Ready'];
+  const STEPS = ['Welcome', 'HUD', 'Voice & Listening', 'Speech brain', 'Harness agents', 'Permissions', 'Theme', 'Ready'];
   // A ready-made voice hears, thinks and speaks in one: no Brain step, and no Listening or Voice screens.
-  const skipped = (name) => vals.liveVoiceMode === 'ready' && name === 'Brain';
+  const skipped = (name) => vals.liveVoiceMode === 'ready' && name === 'Speech brain';
   // Voice & Listening has screens of its own, one at a time: the mode, then (own setup) listening, then voice.
   let sub = 0;
   const SUBS = ['Voice mode', 'Listening', 'Voice'];
@@ -156,7 +156,7 @@
   const activeSteps = () => STEPS.filter((n) => !skipped(n));
 
   // ---------- state ----------
-  const vals = { userName: '', themeMode: 'system', liveLook: 'classic', liveAccent: 'theme', liveHud: 'original', liveBrain: 'claude-code', liveBrains: ['claude-code'], liveFrontline: 'nano', liveVoiceMode: 'own', ttsEngine: 'kokoro', requireEndWord: false, onboarded: false, voiceMuted: false };
+  const vals = { userName: '', themeMode: 'system', liveLook: 'classic', liveAccent: 'theme', liveHud: 'original', liveBrain: 'claude-code', liveBrains: ['claude-code'], liveFrontline: 'nano', liveFrontlineChosen: false, liveVoiceMode: 'own', ttsEngine: 'kokoro', requireEndWord: false, onboarded: false, voiceMuted: false };
   let loaded = false, sysInfo = {}, keysSaved = {}, azureRegion = '', connect = {}, claude = {}, harnesses = [], micPerm = '', jState = 'booting', sessions = [], approvals = [], history = [], turns = [];
   let step = 0, visited = new Set([0]);
   const orbs = {};   // canvas id -> LiveOrb
@@ -315,9 +315,9 @@
             <span class="name">${esc(b.label)}${b.recommended ? '<span class="chip">RECOMMENDED</span>' : ''}</span><span class="brain-desc">${esc(b.desc)}</span>
             <span class="brain-st ${st.st}"><i></i>${esc(st.text)}</span></button>
           <span class="brain-acts"><button type="button" class="link" data-connect="${key}" aria-expanded="${connectOpen === key}">${connectOpen === key ? 'Close' : 'Set up…'}</button></span>
-        </div>` + (connectOpen === key ? connectPanel(b, key) : '');
+        </div>`;
       }).join('');
-      return `<section class="msec"><h2>Brain</h2><p class="desc">The model Jarvis thinks and talks with. It answers quick things itself and hands real work to your agents.</p>
+      return `<section class="msec"><h2>Speech brain</h2><p class="desc">The model Jarvis thinks and talks with. It answers quick things itself and hands real work to your agents.</p>
           <div class="msec-body"><div class="brains">${front}</div></div></section>`;
     },
     // Background agents: the harness agents that do the work (several, one default).
@@ -332,9 +332,9 @@
             <span class="brain-desc">${esc(b.desc)}</span>
             <span class="brain-st ${st.st}"><i></i>${esc(st.text)}</span></button>
           ${b.soon ? '' : `<span class="brain-acts">${enabled && !def ? `<button type="button" class="link" data-default="${b.id}">Make default</button>` : ''}<button type="button" class="link" data-connect="${b.id}" aria-expanded="${connectOpen === b.id}">${connectOpen === b.id ? 'Close' : 'Connect…'}</button></span>`}
-        </div>` + (connectOpen === b.id ? connectPanel(b, b.id) : '');
+        </div>`;
       }).join('');
-      return `<section class="msec"><h2>Agents</h2><p class="desc">Do the real work in the background on this computer. Turn on several and mark a default; or name one to use it (“use Gemini for this”).</p>
+      return `<section class="msec"><h2>Harness agents</h2><p class="desc">Full agents with their own loop and tools, on this computer. Turn on several and mark a default; or name one to use it (“use Gemini for this”).</p>
           <div class="msec-body"><div class="brains">${back}</div></div></section>`;
     },
     voice: () => {
@@ -352,7 +352,7 @@
     stt: () => {
       const t = vals.liveStt || {};
       return `<section class="msec"><h2>Listening</h2><p class="desc">Who turns your speech into words. Test it with your mic: say something in your language.</p>
-        <div class="msec-body">${providerGrid(STT, 'stt', t.provider || 'chrome', ['chrome', 'deepgram', 'elevenlabs', 'openai'])}${sttPanel(STT.find((p) => p.id === (t.provider || 'chrome')) || STT[0])}</div></section>`;
+        <div class="msec-body">${providerGrid(STT, 'stt', t.provider || 'chrome', STT.map((x) => x.id))}</div></section>`;
     },
     listening: () => `${PANES.stt()}${vals.onboarded ? answerHtml() : ''}`,
     _answerUnused: () => `<section class="msec"><h2>When to answer</h2><div class="msec-body"><div class="tiles c2" style="max-width:560px">
@@ -369,7 +369,24 @@
   // Gemini Nano: what this Chrome can do, and the download (it needs a click to start).
   const nano = { state: '', progress: 0, error: '', startedAt: 0, stuck: false };
   const NANO_DISK_GB = 22;
-  async function nanoCheck() { nano.state = window.Nano ? await window.Nano.availability() : 'no-api'; rerenderPanes(); nanoBadge(); }
+  async function nanoCheck() { nano.state = window.Nano ? await window.Nano.availability() : 'no-api'; autoPickBrain(); rerenderPanes(); nanoBadge(); }
+  /** Is this speech brain set up here (so it can be preselected)? */
+  function frontReady(b) {
+    if (b.id === 'nano') return nanoUsable();
+    if (b.id === 'ollama') return oll.running && oll.models.length > 0;
+    if (b.id === 'claude-code') return !!claude.loggedIn;
+    if (b.harness) { const h = harnessOf(b); return !!(h && h.installed && h.signedIn !== false); }
+    const f = connect['front:' + b.id] || {};
+    return (b.fields || []).some((x) => FIELD[x] && FIELD[x].secret && f[x] === '•saved') || (b.id === 'custom' && !!f.customBaseUrl);
+  }
+  /** Until the person picks one, the speech brain is the first that works here (Nano only when it is ready). */
+  function autoPickBrain() {
+    if (vals.liveFrontlineChosen || !nano.state) return;
+    const cur = FRONT.find((b) => b.id === vals.liveFrontline);
+    if (cur && frontReady(cur)) return;
+    const first = FRONT.find((b) => frontReady(b));
+    if (first && first.id !== vals.liveFrontline) save({ liveFrontline: first.id });
+  }
   // While it downloads: watch it (Chrome keeps downloading even if you move on), and call it stuck when
   // nothing has arrived after half a minute.
   let nanoWatch = null;
@@ -403,33 +420,50 @@
   /** A small line under the activity panel while Nano downloads, wherever you are. */
   function nanoBadge() {
     const el = document.getElementById('bgtask'); if (!el) return;
-    const on = nano.state === 'downloading';
+    const on = nano.state === 'downloading' && !!nano.startedAt && !nanoBlocker();
     el.hidden = !on;
     if (on) el.innerHTML = nano.stuck ? `<i class="warn"></i>Gemini Nano download stuck at 0%` : `<i></i>Gemini Nano downloading · ${Math.round(nano.progress * 100)}%<span class="bt-bar"><b style="width:${Math.round(nano.progress * 100)}%"></b></span>`;
   }
+  /** Gemini Nano's state in words: [text, dot]. Downloading shows only when this window started it. */
+  function nanoStatus() {
+    const s2 = nano.state, block = nanoBlocker(), started = !!nano.startedAt;
+    if (s2 === 'available') return ['Ready on this computer', 'ok'];
+    if (s2 === 'unavailable') return ['This computer can’t run it', 'bad'];
+    if (s2 === 'no-api') return ['Turn on Chrome’s built-in AI', 'warn'];
+    if (block && (s2 === 'downloadable' || s2 === 'downloading')) return [`Needs ${NANO_DISK_GB} GB free (you have ${sysInfo.freeDiskGb} GB)`, 'bad'];
+    if (s2 === 'downloading' && started) return nano.stuck ? ['Stuck at 0%', 'bad'] : [`Downloading… ${Math.round(nano.progress * 100)}%`, 'busy'];
+    if (s2 === 'downloading' || s2 === 'downloadable') return ['Needs a one-time download', 'warn'];
+    return ['Checking…', 'off'];
+  }
+  const nanoUsable = () => nano.state === 'available';
+  /** What the Nano modal shows: why, or the download and its progress. */
+  function nanoBody() {
+    const s2 = nano.state, block = nanoBlocker(), started = !!nano.startedAt;
+    let body;
+    if (s2 === 'available') body = '<p>Gemini Nano is on this computer. Jarvis talks with it, free and private.</p>';
+    else if (s2 === 'unavailable') body = '<p>This computer can’t run Gemini Nano: it needs a GPU with more than 4 GB of memory, or 16 GB of RAM and 4 cores. Pick another speech brain.</p>';
+    else if (s2 === 'no-api') body = '<p>Chrome’s built-in AI is off. In Chrome open <code>chrome://flags/#prompt-api-for-gemini-nano</code>, set it to Enabled, and restart Chrome. Or pick another speech brain.</p>';
+    else if (block) body = `<p class="nano-warn">${esc(block)}</p><button type="button" class="btn soft sm" data-nano-dl>Try anyway</button>`;
+    else if (started && s2 === 'downloading') body = nano.stuck ? `<p class="nano-warn">Stuck at 0%: Chrome hasn’t started the download. Open <code>chrome://on-device-internals</code> in a Chrome tab to see the model status, or pick another speech brain meanwhile.</p><button type="button" class="btn soft sm" data-nano-dl>Try again</button>`
+      : `<div class="nano-acts"><span class="nano-bar"><i style="width:${Math.round(nano.progress * 100)}%"></i></span><span class="nano-pct">${Math.round(nano.progress * 100)}%</span></div><p class="faint">You can close this and carry on; it keeps downloading.</p>`;
+    else body = '<p>Gemini Nano is built into Chrome: free, and nothing leaves this computer. It downloads once (a few GB) and Chrome keeps it.</p><button type="button" class="btn primary" data-nano-dl>Download Gemini Nano</button>';
+    return `<div class="connect" data-panel="front:nano">${body}</div>`;
+  }
   function nanoTile(b, key, st, chosen) {
-    const s = nano.state;
-    const status = { available: ['Ready on this computer', 'ok'], downloadable: [nanoBlocker() ? 'Not enough free disk to download' : 'Needs a one-time download', nanoBlocker() ? 'bad' : 'warn'], downloading: [nano.stuck ? 'Stuck at 0%' : `Downloading… ${Math.round(nano.progress * 100)}%`, nano.stuck ? 'bad' : 'busy'], unavailable: ['This computer can’t run it', 'bad'], 'no-api': ['Turn on Chrome’s built-in AI', 'warn'], '': ['Checking…', 'off'] }[s] || ['Checking…', 'off'];
-    const block = nanoBlocker();
-    const body = s === 'downloadable' ? (block ? `<span class="nano-warn">${esc(block)}</span><button type="button" class="btn soft sm" data-nano-dl>Try anyway</button>` : `<button type="button" class="btn primary sm" data-nano-dl>Download Gemini Nano</button><span class="faint" style="font-size:12px">A few GB, once. Chrome keeps it; you can carry on while it downloads.</span>`)
-      : s === 'downloading' && nano.stuck ? `<span class="nano-warn">${esc(block || 'Stuck at 0%: Chrome hasn’t started the download. Open chrome://on-device-internals in a Chrome tab to see the model status and what it is waiting for, or pick another brain meanwhile.')}</span><button type="button" class="btn soft sm" data-nano-dl>Try again</button>`
-      : s === 'downloading' ? `<span class="nano-bar"><i style="width:${Math.round(nano.progress * 100)}%"></i></span><span class="nano-pct">${Math.round(nano.progress * 100)}%</span><span class="faint" style="font-size:12px">You can carry on; it keeps downloading.</span>`
-      : s === 'unavailable' ? `<span class="faint" style="font-size:12px">Needs about 22 GB free disk and a GPU with 4 GB or more. Pick Ollama or a fast API model instead.</span>`
-      : s === 'no-api' ? `<span class="faint" style="font-size:12px">In Chrome open <code>chrome://flags/#prompt-api-for-gemini-nano</code>, set it to Enabled and restart Chrome. Or pick another model.</span>`
-      : '';
-    return `<div class="brain${chosen ? ' on' : ''} nano-card" data-b="${key}">
+    const [text, dot] = nanoStatus();
+    return `<div class="brain${chosen ? ' on' : ''}" data-b="${key}">
       <button type="button" class="brain-main" data-front="${b.id}" aria-pressed="${chosen}">
         <span class="brain-top">${brainMark(b)}<span class="radio" aria-hidden="true"></span></span>
         <span class="name">${esc(b.label)}<span class="chip">RECOMMENDED</span></span><span class="brain-desc">${esc(b.desc)}</span>
-        <span class="brain-st ${status[1]}"><i></i>${esc(nano.error || status[0])}</span></button>
-      ${body ? `<div class="nano-acts">${body}</div>` : ''}
+        <span class="brain-st ${dot}"><i></i>${esc(nano.error || text)}</span></button>
+      <span class="brain-acts"><button type="button" class="link" data-connect="front:nano">${nanoUsable() ? 'Details…' : 'Set up…'}</button></span>
     </div>`;
   }
   // Ollama: installed? running? models; start it; pull a small model with progress; test it.
   const oll = { checked: false, installed: false, running: false, models: [], pull: null, msg: null };
   const OLL_PICKS = [['llama3.2:3b', 'Llama 3.2 3B', '2.0 GB'], ['gemma3:4b', 'Gemma 3 4B', '3.3 GB'], ['qwen2.5:3b', 'Qwen 2.5 3B', '1.9 GB']];
   const OLL_DL = { darwin: 'https://ollama.com/download/mac', win32: 'https://ollama.com/download/windows', linux: 'https://ollama.com/download/linux' };
-  function ollamaTile(b, key, chosen) {
+  function ollamaBody() {
     let body;
     if (!oll.checked) body = '<span class="faint" style="font-size:12px">Checking…</span>';
     else if (!oll.installed) body = `<a class="btn primary sm" href="${OLL_DL[platform] || 'https://ollama.com/download'}" target="_blank" rel="noreferrer">Download Ollama</a><button type="button" class="btn soft sm" data-oll="status">I installed it</button>`;
@@ -441,16 +475,35 @@
         + (pull ? `<span class="nano-bar"><i style="width:${pull.total ? Math.round(pull.completed / pull.total * 100) : 0}%"></i></span><span class="nano-pct">${esc(pull.model)} · ${pull.total ? Math.round(pull.completed / pull.total * 100) + '%' : esc(pull.status || 'starting')}</span>`
           : `<span class="oll-picks">${OLL_PICKS.filter(([id]) => !oll.models.some((m) => m.name === id)).map(([id, n, gb]) => `<button type="button" class="btn soft sm" data-oll="pull" data-model="${id}">Get ${n} · ${gb}</button>`).join('')}</span>`);
     }
-    return `<div class="brain${chosen ? ' on' : ''} nano-card" data-b="${key}">
+    return `<div class="connect" data-panel="front:ollama"><div class="nano-acts">${body}</div>${oll.msg ? `<p class="connect-msg">${esc(oll.msg.message)}</p>` : ''}</div>`;
+  }
+  function ollamaTile(b, key, chosen) {
+    return `<div class="brain${chosen ? ' on' : ''}" data-b="${key}">
       <button type="button" class="brain-main" data-front="${b.id}" aria-pressed="${chosen}">
         <span class="brain-top">${brainMark(b)}<span class="radio" aria-hidden="true"></span></span>
         <span class="name">${esc(b.label)}</span><span class="brain-desc">${esc(b.desc)}</span>
-        <span class="brain-st ${oll.running ? 'ok' : oll.installed ? 'warn' : 'off'}"><i></i>${esc(oll.msg ? oll.msg.message : !oll.checked ? 'Checking…' : !oll.installed ? 'Not installed' : !oll.running ? 'Installed, not running' : `Running · ${oll.models.length} model${oll.models.length === 1 ? '' : 's'}`)}</span></button>
-      <div class="nano-acts">${body}</div></div>`;
+        <span class="brain-st ${oll.running ? 'ok' : oll.installed ? 'warn' : 'off'}"><i></i>${esc(!oll.checked ? 'Checking…' : !oll.installed ? 'Not installed' : !oll.running ? 'Installed, not running' : `Running · ${oll.models.length} model${oll.models.length === 1 ? '' : 's'}`)}</span></button>
+      <span class="brain-acts"><button type="button" class="link" data-connect="front:ollama">Set up…</button></span>
+    </div>`;
+  }
+  // Getting a key, for the Brain step (MeetInk's pattern): where to get it, the steps, then paste and Test.
+  // OpenRouter connects in one click (OAuth with PKCE): the key comes back to Jarvis by itself.
+  const KEYHELP = {
+    gemini: { url: 'https://aistudio.google.com/api-keys', label: 'Get a free key', steps: ['Open Google AI Studio and sign in with any Google account. No card needed.', 'Click <b>Create API key</b> (pick or create any project).', 'Copy the key (it starts with <code>AIza</code>), paste it below and press Test.'], note: 'On the free tier Google may use what you send to improve its models.' },
+    openai: { url: 'https://platform.openai.com/api-keys', label: 'Get a key', steps: ['Open OpenAI’s API keys page and sign in.', 'Click <b>Create new secret key</b>.', 'Copy it (it starts with <code>sk-</code>), paste it below and press Test.'], note: 'Paid by use: add credit under Billing first.' },
+    anthropic: { url: 'https://console.anthropic.com/settings/keys', label: 'Get a key', steps: ['Open the Anthropic Console and sign in.', 'Click <b>Create Key</b>.', 'Copy it (it starts with <code>sk-ant-</code>), paste it below and press Test.'], note: 'Paid by use: add credit under Billing first.' },
+    groq: { url: 'https://console.groq.com/keys', label: 'Get a free key', steps: ['Open the Groq console and sign in.', 'Click <b>Create API Key</b>.', 'Copy it (it starts with <code>gsk_</code>), paste it below and press Test.'], note: 'Free tier with rate limits.' },
+    openrouter: { url: 'https://openrouter.ai/settings/keys', label: 'Get a key', oauth: true, steps: ['Press <b>Connect OpenRouter</b>, sign in and approve: the key comes back here by itself.', 'Or open the keys page, create a key and paste it below.'], note: 'Many models; some are free.' },
+  };
+  function keyHelp(b) {
+    const h = KEYHELP[b.id]; if (!h) return '';
+    return `<div class="keyhelp">
+      <div class="kh-acts">${h.oauth ? '<button type="button" class="btn primary sm" data-or-connect>Connect OpenRouter</button>' : ''}<a class="btn ${h.oauth ? 'soft' : 'primary'} sm" href="${h.url}" target="_blank" rel="noreferrer">${h.label} ↗</a></div>
+      <ol>${h.steps.map((x) => `<li>${x}</li>`).join('')}</ol>${h.note ? `<p class="faint">${esc(h.note)}</p>` : ''}</div>`;
   }
   function connectPanel(b, key = b.id) {
     const f = connect[key] || {}, t = brainTest[key];
-    return `<div class="connect card" data-panel="${key}">
+    return `<div class="connect card" data-panel="${key}">${key.startsWith('front:') ? keyHelp(b) : ''}
       <div class="connect-fields">${(b.fields || []).map((k) => { const d = FIELD[k], saved = f[k] === '•saved';
         if (k === 'model') return `<label class="cf"><span class="label">${esc(d.label)}</span>${modelField(key, f.model)}</label>`;
         return `<label class="cf"><span class="label">${esc(d.label)}</span><input data-field="${k}" type="${d.secret ? 'password' : 'text'}" autocomplete="off" spellcheck="false" placeholder="${esc(saved ? 'Saved in your keychain' : d.ph)}" value="${d.secret ? '' : esc(f[k] || '')}"></label>`; }).join('')}</div>
@@ -487,9 +540,40 @@
   }
   function voiceTts(t) {
     return `<section class="msec"><h2>Jarvis’s voice</h2><p class="desc">Who speaks the answers. Chrome’s voices are free; others need a key. Play the voices and choose.</p>
-        <div class="msec-body">${providerGrid(TTS, 'tts', t.provider || 'chrome', ['chrome', 'elevenlabs', 'openai', 'deepgram'])}${ttsPanel(TTS.find((p) => p.id === (t.provider || 'chrome')) || TTS[0])}</div></section>`;
+        <div class="msec-body">${providerGrid(TTS, 'tts', t.provider || 'chrome', TTS.map((x) => x.id))}</div></section>`;
   }
   /** The main providers in a fixed grid, the rest under "More providers" (open when one of them is chosen). */
+  // ---------- the settings modal ----------
+  let modal = null;   // { kind: 'stt' | 'tts' | 'rt' | 'front' | 'agent', id }
+  function modalFor(kind, id) {
+    if (kind === 'stt') { const p = STT.find((x) => x.id === id); return p && { title: `${p.label} · Listening`, mark: brainMark(p), body: sttPanel(p) }; }
+    if (kind === 'tts') { const p = TTS.find((x) => x.id === id); return p && { title: `${p.label} · Voice`, mark: brainMark(p), body: ttsPanel(p) }; }
+    if (kind === 'rt') { const p = REALTIME.find((x) => x.id === id); return p && { title: `${p.label} · Ready-made voice`, mark: brainMark(p), body: rtPanel(p) }; }
+    if (kind === 'front') { const b = FRONT.find((x) => x.id === id); return b && { title: `${b.label} · Speech brain`, mark: brainMark(b), body: id === 'nano' ? nanoBody() : id === 'ollama' ? ollamaBody() : connectPanel(b, 'front:' + b.id) }; }
+    if (kind === 'agent') { const b = BRAINS.find((x) => x.id === id); return b && { title: `${b.label} · Harness agent`, mark: brainMark(b), body: connectPanel(b, b.id) }; }
+    return null;
+  }
+  function openModal(kind, id) { modal = { kind, id }; renderModal(); $('modal').hidden = false; setTimeout(() => { const f = $('modal-body').querySelector('input:not([type=range]), button'); if (f) f.focus(); }, 30); }
+  function renderModal() {
+    if (!modal) return;
+    const m = modalFor(modal.kind, modal.id); if (!m) return closeModal();
+    $('modal-title').textContent = m.title; $('modal-mark').innerHTML = m.mark;
+    const keep = $('modal-body').querySelector('.voice-list'), top = keep ? keep.scrollTop : 0;
+    $('modal-body').innerHTML = m.body;
+    const vl = $('modal-body').querySelector('.voice-list'); if (vl) vl.scrollTop = top;
+  }
+  function closeModal() { modal = null; $('modal').hidden = true; $('modal-body').innerHTML = ''; try { speechSynthesis.cancel(); } catch {} }
+  $('modal-x').addEventListener('click', closeModal);
+  $('modal-done').addEventListener('click', () => {
+    // Done saves what was typed: keys, endpoints (Brain and agents), then closes.
+    const panel = $('modal-body').querySelector('[data-panel]');
+    if (panel) { const id = panel.dataset.panel, v = panelValues(id); if (Object.keys(v).length) act('live:brain-save', { id, values: v }); }
+    const vp = $('modal-body').querySelector('[data-vpanel]');
+    if (vp) { const v = vValues(vp); if (Object.keys(v).length) act('live:voice-save', { values: v }); }
+    closeModal();
+  });
+  $('modal').addEventListener('click', (e) => { if (e.target === $('modal')) closeModal(); });
+  addEventListener('keydown', (e) => { if (e.key === 'Escape' && modal && !document.querySelector('.lp-pop:not([hidden])')) closeModal(); });
   function providerGrid(list, kind, current, main) {
     const top = list.filter((p) => main.includes(p.id)), more = list.filter((p) => !main.includes(p.id));
     const open = vstate.moreOpen[kind] || more.some((p) => p.id === current);
@@ -506,7 +590,20 @@
         <span class="brain-top">${brainMark(p)}<span class="radio" aria-hidden="true"></span></span>
         <span class="name">${esc(p.label)}${chip}</span><span class="brain-desc">${esc(p.desc)}</span>
         <span class="brain-st ${st.st}"><i></i>${esc(st.text)}</span></button>
+      ${chosen && (kind === 'stt' || kind === 'tts') ? `<span class="sel-sum"><span>${esc(selSummary(kind, p))}</span><button type="button" class="link" data-change="${kind}:${p.id}">Change</button></span>` : ''}
     </div>`;
+  }
+  /** What the chosen provider is set to, in a line: language and mic, or voice and language. */
+  function selSummary(kind, p) {
+    if (kind === 'stt') {
+      const t = vals.liveStt || {};
+      const lang = t.lang || (p.id === 'chrome' ? defaultLang() : '');
+      const mic = vstate.mics.find((d) => d.deviceId === (t.mic || '')) || vstate.mics.find((d) => d.deviceId === 'default');
+      return `${langName(lang)} · ${mic && mic.label ? mic.label.replace(/^Default - /, '') : 'Default mic'}`;
+    }
+    const t = vals.liveTts || {};
+    const v = (vstate.voices[p.id] || []).find((x) => x.id === t.voice);
+    return v ? `${v.name} · ${langName(String(v.lang || '').split(/[,\s]/)[0]) || v.lang}` : t.voice ? t.voice : 'Default voice · press Change to pick one';
   }
   function rtPanel(p) {
     const m = vstate.msg['rt:' + p.id];
@@ -592,6 +689,9 @@
     const list = (await chromeVoices()).map((v) => ({ id: v.voiceURI, name: v.name, lang: v.lang, note: v.localService ? 'on this computer' : 'online' }));
     list.sort((a, b) => (b.lang.startsWith(mine) - a.lang.startsWith(mine)) || a.lang.localeCompare(b.lang) || a.name.localeCompare(b.name));
     vstate.voices.chrome = list;
+    // Built-in with no voice picked yet: the first in the person's language, so it says which.
+    const tt = vals.liveTts || {};
+    if ((tt.provider || 'chrome') === 'chrome' && !tt.voice && list[0]) { save({ liveTts: { ...tt, provider: 'chrome', voice: list[0].id } }); act('live:voice-save', { values: { tts: vals.liveTts } }); }
     vstate.msg['tts:chrome'] = { ok: list.length > 0, message: list.length ? `${list.length} voices` : 'No voices found in this browser.' };
     rerenderPanes();
   }
@@ -635,13 +735,14 @@
     }
     if (d.prov) {
       const [kind, id] = d.prov.split(':');
-      if (kind === 'rt') { save({ liveRealtime: { ...(vals.liveRealtime || {}), provider: id } }); act('live:voice-save', { values: { realtime: vals.liveRealtime } }); return true; }
-      if (kind === 'tts') { save({ liveTts: { ...(vals.liveTts || {}), provider: id } }); if (id === 'chrome' && !vstate.voices.chrome) chromeListVoices(); }
-      else { vstate.heard = ''; save({ liveStt: { ...(vals.liveStt || {}), provider: id, lang: id === 'chrome' ? defaultLang() : '' } }); listMics().then(rerenderPanes); }
+      if (kind === 'rt') { save({ liveRealtime: { ...(vals.liveRealtime || {}), provider: id } }); act('live:voice-save', { values: { realtime: vals.liveRealtime } }); openModal('rt', id); return true; }
+      if (kind === 'tts') { save({ liveTts: { ...(vals.liveTts || {}), provider: id } }); openModal('tts', id); if (id === 'chrome' && !vstate.voices.chrome) chromeListVoices(); }
+      else { vstate.heard = ''; save({ liveStt: { ...(vals.liveStt || {}), provider: id, lang: id === 'chrome' ? defaultLang() : '' } }); openModal('stt', id); listMics().then(rerenderPanes); }
       act('live:voice-save', { values: kind === 'tts' ? { tts: vals.liveTts } : { stt: vals.liveStt } });
       return true;
     }
     if (d.vopen) { const [kind, id] = d.vopen.split(':'); if (kind === 'rt') { vstate.rtOpen = vstate.rtOpen === id ? '' : id; return true; } if (kind === 'tts') vstate.ttsOpen = vstate.ttsOpen === id ? '' : id; else { vstate.sttOpen = vstate.sttOpen === id ? '' : id; listMics().then(rerenderPanes); } return true; }
+    if (d.change) { const [kind, id] = d.change.split(':'); openModal(kind, id); return 'keep'; }
     if (d.vload === 'chrome') { chromeListVoices(); return 'keep'; }
     if (d.vload) { vstate.msg['tts:' + d.vload] = { ok: true, message: 'Loading voices…' }; act('live:voices', { provider: d.vload, values: vValues(panel) }); const vv = vValues(panel); if (Object.keys(vv).length) act('live:voice-save', { values: vv }); return true; }
     if (d.rttest) { const agent = (panel.querySelector('input[data-vagent]') || {}).value || ''; vstate.msg['rt:' + d.rttest] = { ok: true, message: 'Testing…' }; save({ liveRealtime: { provider: d.rttest, agent } }); act('live:voice-save', { values: { ...vValues(panel), realtime: { provider: d.rttest, agent } } }); act('live:realtime-test', { provider: d.rttest, values: vValues(panel) }); return true; }
@@ -692,11 +793,12 @@
       save(patch);
     }
     else if ('nanoDl' in d) { nanoDownload(); return; }
+    else if ('orConnect' in d) { act('live:openrouter-connect'); brainTest['front:openrouter'] = { busy: true }; brainNews('front:openrouter'); return; }
     else if (d.oll) { oll.msg = d.oll === 'test' ? { message: 'Testing…' } : null; act('live:ollama', { op: d.oll, model: d.oll === 'test' ? (document.querySelector('select[data-oll-model]') || {}).value : d.model }); if (d.oll === 'pull') oll.pull = { model: d.model, completed: 0, total: 0, status: 'starting' }; }
     else if (d.vmode) { save({ liveVoiceMode: d.vmode }); }
-    else if (d.front) { save({ liveFrontline: d.front }); if (vals.onboarded) health('Restart Jarvis to use the new brain', true); }
+    else if (d.front) { save({ liveFrontline: d.front, liveFrontlineChosen: true }); const fb = FRONT.find((x) => x.id === d.front); if (fb && !frontReady(fb)) openModal('front', fb.id); if (vals.onboarded) health('Restart Jarvis to use the new speech brain', true); }
     else if (d.default) save({ liveBrain: d.default });
-    else if (d.connect) { connectOpen = connectOpen === d.connect ? '' : d.connect; }
+    else if (d.connect) { openModal(d.connect.startsWith('front:') ? 'front' : 'agent', d.connect.replace(/^front:/, '')); return; }
     else if (d.test) { brainTest[d.test] = { busy: true }; act('live:brain-test', { id: d.test, values: panelValues(d.test) }); brainNews(d.test); return; }
     else if (d.save) { act('live:brain-save', { id: d.save, values: panelValues(d.save) }); brainTest[d.save] = { busy: true }; act('live:brain-test', { id: d.save, values: {} }); }
     else if (d.tts) save({ ttsEngine: d.tts });
@@ -725,13 +827,13 @@
         <div class="field"><label class="label" for="ob-name">What should I call you?</label><input id="ob-name" type="text" placeholder="Your name" value="${esc(vals.userName)}" maxlength="40" autocomplete="off"></div></div>
         <canvas id="welcome-orb" class="hero-orb" aria-hidden="true"></canvas></div>`,
     HUD: () => `<h1>How should Jarvis look?</h1><p class="lead">Pick the orb you’ll see while Jarvis listens, thinks and talks. The theme and colours are in Settings › Appearance.</p>${PANES.hud()}`,
-    Brain: () => `<h1>Brain</h1><p class="lead">The model Jarvis thinks and talks with. Gemini Nano is built into Chrome: free, and nothing leaves this computer.</p>${PANES.frontline()}`,
-    Agents: () => `<h1>Agents</h1><p class="lead">Do the real work in the background: Claude Code, Codex, Gemini CLI and more. Jarvis hands them tasks and tells you how it went.</p>${PANES.agents()}`,
+    'Speech brain': () => `<h1>Speech brain</h1><p class="lead">The model Jarvis thinks and talks with. Gemini Nano is built into Chrome: free, and nothing leaves this computer.</p>${PANES.frontline()}`,
+    'Harness agents': () => `<h1>Harness agents</h1><p class="lead">Full agents with their own loop and tools that do the real work. Jarvis hands them tasks and tells you how it went.</p>${PANES.agents()}`,
     Theme: () => `<h1>Pick a look</h1><p class="lead">Optional. The default is already set; skip this if you like it.</p>${PANES.appearance()}`,
     'Voice & Listening': () => `<div class="sub-ind" aria-label="Screen ${sub + 1} of ${subCount()}">${Array.from({ length: subCount() }, (_, i) => `<i class="${i === sub ? 'on' : i < sub ? 'done' : ''}"></i>`).join('')}<span>${sub + 1} / ${subCount()}</span></div>` + STEP_BODY[SUBS[Math.min(sub, subCount() - 1)]](),
     'Voice mode': () => `<h1>How should Jarvis talk?</h1><p class="lead">A ready-made voice does everything in one. Your own setup lets you pick how Jarvis hears and sounds, with free options built into Chrome.</p>${voiceModeHtml()}`,
-    Listening: () => `<h1>How should Jarvis hear you?</h1><p class="lead">Chrome’s own speech recognition is free. Others need a key.</p>${PANES.listening()}`,
-    Voice: () => `<h1>How should Jarvis sound?</h1><p class="lead">Chrome’s voices are free. Play any voice before you choose.</p>${voiceTts(vals.liveTts || {})}`,
+    Listening: () => { if (!vstate.mics.length && !vstate.micsAsked) { vstate.micsAsked = true; listMics().then(rerenderPanes); } return `<h1>How should Jarvis hear you?</h1><p class="lead">Chrome’s own speech recognition is free. Others need a key.</p>${PANES.listening()}`; },
+    Voice: () => { if (!vstate.voices.chrome && !vstate.chromeAsked) { vstate.chromeAsked = true; setTimeout(chromeListVoices, 0); } return `<h1>How should Jarvis sound?</h1><p class="lead">Chrome’s voices are free. Play any voice before you choose.</p>${voiceTts(vals.liveTts || {})}`; },
     Permissions: () => `<h1>Permissions</h1><p class="lead">Jarvis needs the microphone to hear you. Nothing is recorded or sent anywhere to listen.</p>${PANES.permissions()}`,
   };
   /** The voice step: first only the two choices; after one is picked, its details under a switch. */
@@ -746,9 +848,9 @@
     </div>`;
     if (m !== 'ready') return big;
     return big + `<section class="msec"><h2>Ready-made voice</h2><p class="desc">It still hands real work to your agents.</p>
-      <div class="msec-body"><div class="brains">${REALTIME.map((p) => providerTile(p, 'rt', (rt.provider || 'gemini-live') === p.id)).join('')}</div>${rtPanel(REALTIME.find((p) => p.id === (rt.provider || 'gemini-live')) || REALTIME[0])}</div></section>`;
+      <div class="msec-body"><div class="brains">${REALTIME.map((p) => providerTile(p, 'rt', (rt.provider || 'gemini-live') === p.id)).join('')}</div></div></section>`;
   }
-  const HINTS = { Welcome: 'Everything here can be changed later in Settings.', HUD: 'Try the states under the preview.', Brain: 'You can change it any time in Settings.', Theme: 'Optional: Continue keeps the default.', Agents: 'Claude Code is the best tested. Several can be on at once.', Permissions: 'You can allow it later too.' };
+  const HINTS = { Welcome: 'Everything here can be changed later in Settings.', HUD: 'Try the states under the preview.', 'Speech brain': 'You can change it any time in Settings.', Theme: 'Optional: Continue keeps the default.', 'Harness agents': 'Claude Code is the best tested. Several can be on at once.', Permissions: 'You can allow it later too.' };
 
   function renderOnboarding() {
     const name = STEPS[step];
@@ -771,13 +873,13 @@
     if (name === 'Welcome') { orbOn('welcome-orb', 'idle'); const i = $('ob-name'); i.focus(); i.addEventListener('change', () => save({ userName: i.value.trim() })); }
     if (name === 'HUD') { orbOn('preview-orb', 'idle'); previewState(previewSt); }
     if (name === 'Theme') orbOn('theme-orb', 'idle');
-    if (name === 'Brain') { if (!nano.state) nanoCheck(); if (!oll.checked) act('live:ollama', { op: 'status' }); }
+    if (name === 'Speech brain') { if (!nano.state) nanoCheck(); if (!oll.checked) act('live:ollama', { op: 'status' }); }
     $('ob-next').textContent = step === 0 ? 'Let’s set it up →' : name === 'Theme' ? 'Keep this look →' : 'Continue →';
   }
   function renderReady() {
     $('ready-title').textContent = vals.userName ? `Ready, ${vals.userName}.` : 'Ready.';
     const look = LOOKS.find((l) => l.id === vals.liveLook), hud = HUDS.find((h) => h.id === vals.liveHud), v = TTS.find((x) => x.id === (vals.liveTts || {}).provider), f = FRONT.find((x) => x.id === vals.liveFrontline);
-    $('ready-sum').innerHTML = [['HUD', hud ? hud.label : ''], ['Brain', f ? f.label : ''], ['Agents', brainLabel()], ['Voice', v ? v.label : ''], ['Look', `${look ? look.label : ''} · ${accent().label}`]]
+    $('ready-sum').innerHTML = [['HUD', hud ? hud.label : ''], ['Speech brain', f ? f.label : ''], ['Harness agents', brainLabel()], ['Voice', v ? v.label : ''], ['Look', `${look ? look.label : ''} · ${accent().label}`]]
       .map(([k, x]) => `<div class="card"><div class="label">${k}</div><div style="font-weight:600;margin-top:2px">${esc(x)}</div></div>`).join('');
     orbOn('ready-orb', 'speaking');
     clearInterval(simTimer); simTimer = setInterval(() => { const o = orbs['ready-orb']; if (o) o.voice(0.2 + Math.random() * 0.5); }, 90);
@@ -804,6 +906,7 @@
   $('ready-back').addEventListener('click', () => go(step - 1));
   $('ready-go').addEventListener('click', () => { $('ready-go').disabled = true; $('ready-go').textContent = 'Starting…'; act('live:finish'); });
   $('ob-body').addEventListener('click', paneClick);
+  $('modal-body').addEventListener('click', paneClick);
   document.addEventListener('click', (e) => { if (!e.target.closest('[data-lp]')) document.querySelectorAll('.lp-pop').forEach((x) => { x.hidden = true; }); });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') document.querySelectorAll('.lp-pop').forEach((x) => { x.hidden = true; }); });
   document.addEventListener('toggle', (e) => { if (e.target.matches && e.target.matches('details.more-prov')) vstate.moreOpen[e.target.dataset.more] = e.target.open; }, true);
@@ -818,7 +921,7 @@
 
   // ---------- main window ----------
   let view = 'home', setSection = 'voice';
-  const SET_SECTIONS = [['voice', 'Voice'], ['listening', 'Listening'], ['frontline', 'Brain'], ['agents', 'Agents'], ['appearance', 'Appearance'], ['hud', 'HUD'], ['permissions', 'Permissions'], ['system', 'System']];
+  const SET_SECTIONS = [['voice', 'Voice'], ['listening', 'Listening'], ['frontline', 'Speech brain'], ['agents', 'Harness agents'], ['appearance', 'Appearance'], ['hud', 'HUD'], ['permissions', 'Permissions'], ['system', 'System']];
   function showView(v) {
     view = v;
     document.querySelectorAll('.rail a[data-view]:not(.rail-logo)').forEach((a) => a.classList.toggle('on', a.dataset.view === v));
@@ -833,7 +936,7 @@
   function renderSettings() {
     $('set-nav').innerHTML = SET_SECTIONS.map(([id, l]) => `<button type="button" data-sec="${id}" class="${id === setSection ? 'on' : ''}">${l}</button>`).join('');
     const title = SET_SECTIONS.find((s) => s[0] === setSection)[1];
-    const lead = { voice: 'How Jarvis sounds.', listening: 'When Jarvis answers.', frontline: 'The model Jarvis thinks and talks with.', agents: 'Do the real work in the background: Claude Code, Codex…', appearance: 'Theme, accent colour, light or dark.', hud: 'How Jarvis looks while it listens, thinks and talks.', permissions: 'What Jarvis may use on this computer.', system: 'Versions and files.' }[setSection];
+    const lead = { voice: 'How Jarvis sounds.', listening: 'When Jarvis answers.', frontline: 'The model Jarvis thinks and talks with.', agents: 'Full agents with their own loop and tools that do the real work.', appearance: 'Theme, accent colour, light or dark.', hud: 'How Jarvis looks while it listens, thinks and talks.', permissions: 'What Jarvis may use on this computer.', system: 'Versions and files.' }[setSection];
     orbOff('preview-orb'); orbOff('theme-orb');
     $('set-pane').innerHTML = `<h2>${title}</h2><p class="lead">${lead}</p>` + PANES[setSection]();
     if (setSection === 'appearance') orbOn('theme-orb', 'idle');
@@ -843,6 +946,7 @@
   $('set-nav').addEventListener('click', (e) => { const b = e.target.closest('button[data-sec]'); if (b) { setSection = b.dataset.sec; renderSettings(); } });
   $('set-pane').addEventListener('click', paneClick);
   function rerenderPanes() {
+    if (modal) renderModal();
     if (!vals.onboarded) {
       // Keep the preview orb: redraw only the controls around it.
       if (STEPS[step] === 'HUD') { refreshHudTiles($('ob-body')); return; }
@@ -1076,7 +1180,7 @@
         }
         case 'reactor': if (Array.isArray(e.harnesses)) { harnesses = e.harnesses; if (loaded) rerenderPanes(); } break;
         case 'live-brain': brainTest[e.id] = e; brainNews(e.id); break;
-        case 'live-restart': health('Restart Jarvis to use the new brain (Settings → System)', true); break;
+        case 'live-restart': health('Restart Jarvis to use the new speech brain (Settings → System)', true); break;
         case 'live-voices': vstate.voices[e.provider] = e.voices || vstate.voices[e.provider] || []; vstate.msg['tts:' + e.provider] = { ok: e.ok, message: e.message }; rerenderPanes(); break;
         case 'live-preview': {
           document.querySelectorAll('button[data-vplay]').forEach((x) => { x.textContent = '▶'; });
@@ -1084,11 +1188,12 @@
           break;
         }
         case 'live-ollama':
-          if (e.op === 'status') { Object.assign(oll, { checked: true, installed: e.installed, running: e.running, models: e.models || [], pull: null }); if (e.error) oll.msg = { message: e.error }; }
+          if (e.op === 'status') { Object.assign(oll, { checked: true, installed: e.installed, running: e.running, models: e.models || [], pull: null }); if (e.error) oll.msg = { message: e.error }; autoPickBrain(); }
           else if (e.op === 'pull') { if (e.error) { oll.pull = null; oll.msg = { message: e.error }; } else oll.pull = { model: e.model, completed: e.completed, total: e.total, status: e.status }; }
           else if (e.op === 'test') oll.msg = { message: e.message };
           else if (e.error) oll.msg = { message: e.error };
           rerenderPanes(); break;
+        case 'live-openrouter': if (e.url) window.open(e.url, '_blank', 'noopener'); break;
         case 'live-realtime': vstate.msg['rt:' + e.provider] = { ok: e.ok, message: e.message }; rerenderPanes(); break;
         case 'live-heard': vstate.heard = e.ok ? e.text : ''; vstate.msg['stt:' + e.provider] = { ok: e.ok, message: e.ok ? 'Heard you:' : e.message }; rerenderPanes(); break;
         case 'live-perm': micPerm = e.mic || ''; rerenderPanes(); break;
