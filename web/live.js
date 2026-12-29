@@ -1151,7 +1151,7 @@
     if (v) { u.voice = v; u.lang = v.lang; }
     u.rate = +t.speed || 1;
     u.onstart = () => { setState('speaking'); if (window.Wake) Wake.saying = text; };
-    u.onend = () => { if (window.Wake && Wake.saying === text) Wake.saying = ''; if (!speechSynthesis.speaking && !speechSynthesis.pending) setState('idle'); };
+    u.onend = () => { if (window.Wake && Wake.saying === text) Wake.saying = ''; if (!speechSynthesis.speaking && !speechSynthesis.pending) { setState('idle'); if (window.Wake && !voiceTurn) Wake.converse(); } };
     speechSynthesis.speak(u);
   }
   /** A spoken turn's reply: each finished sentence is read as it arrives; the rest when the turn ends. */
@@ -1165,10 +1165,14 @@
       spokenUpTo += cut;
       if (say) sayLocal(say);
     }
-    if (end) { voiceTurn = false; spokenUpTo = 0; lastReply = ''; }
+    if (end) { voiceTurn = false; spokenUpTo = 0; lastReply = ''; if (window.Wake && !speechSynthesis.speaking && !speechSynthesis.pending) Wake.converse(); }
   }
   if (window.Wake) {
+    Wake.speaking = () => !!(window.speechSynthesis && (speechSynthesis.speaking || speechSynthesis.pending));
     Wake.onWake = () => { try { speechSynthesis.cancel(); } catch {} setState('listening'); sayLocal('Yes?'); };
+    // The person talks over Jarvis: it stops speaking now, and the rest of that answer stays on screen.
+    Wake.onBargeIn = () => { voiceTurn = false; try { speechSynthesis.cancel(); } catch {} if (window.Wake) Wake.saying = ''; setState('listening'); };
+    Wake.onEnd = () => { if (jState === 'listening') setState('idle'); };
     Wake.onCommand = (text) => {
       try { speechSynthesis.cancel(); } catch {}
       voiceTurn = true; spokenUpTo = 0; lastReply = '';
@@ -1186,7 +1190,7 @@
     const el = $('wake-pill'); if (!el) return;
     el.hidden = w.state === 'off';
     el.dataset.state = w.state;
-    const txt = { starting: 'Starting the mic…', listening: 'Listening for “Jarvis”', awake: 'Yes? Go ahead…', error: w.error || 'Listening stopped' }[w.state] || '';
+    const txt = { starting: 'Starting the mic…', listening: 'Listening for “Jarvis”', awake: jState === 'thinking' ? 'Thinking… (you can talk over me)' : jState === 'speaking' ? 'Talk any time to interrupt' : 'Listening… no need to say “Jarvis”', error: w.error || 'Listening stopped' }[w.state] || '';
     const label = el.querySelector('.wp-txt'); if (label && label.textContent !== txt) label.textContent = txt;
     const heard = el.querySelector('.wp-heard'); if (heard) { const h = w.heard && w.state !== 'error' ? `“${w.heard.slice(-60)}”` : ''; if (heard.textContent !== h) heard.textContent = h; heard.hidden = !h; }
     if (w.level !== undefined) el.querySelectorAll('.wp-meter i').forEach((b, i) => { b.style.transform = `scaleY(${Math.max(0.15, Math.min(1, w.level * 1.6 - i * 0.12))})`; });
@@ -1200,7 +1204,7 @@
     for (const id of ['orb', 'mini-orb', 'panel-orb']) if (orbs[id]) orbs[id].setState(jState);
     $('status').innerHTML = esc(STATUS[jState] || '');
     $('m-st').textContent = (STATUS[jState] || '').replace(/ —.*/, '');
-    homeStatus(); if (orbs['home-orb']) orbs['home-orb'].setState(jState);
+    homeStatus(); if (orbs['home-orb']) orbs['home-orb'].setState(jState); renderWakePill(wakeState);
     const off = jState === 'muted';
     $('mic-btn').classList.toggle('off', off);
     $('mic-btn').setAttribute('aria-label', off ? 'Turn the microphone on' : 'Turn the microphone off');

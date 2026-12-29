@@ -15,10 +15,19 @@
   const NAME = '(?:jarvis|jarvi[sz]h?|jarwis|jervis|jarves|jarvice|jarbis|jaarvis|javis|charvis|travis|garvis|jarvees|जार्विस|जारविस|जार्वीस)';
   const WAKE = new RegExp(`(?:^|\\b|\\s)(?:(?:hey|hi|hello|ok|okay|oye|arre)\\s+)?${NAME}(?:\\s*,)?(?:\\s+(?:wake\\s*up|uth\\s*jao|are\\s+you\\s+there|you\\s+there))?[\\s,.!?]*`, 'i');
 
-  const W = { onWake() {}, onCommand() {}, onState() {}, saying: '' };
+  const W = { onWake() {}, onCommand() {}, onState() {}, onBargeIn() {}, onEnd() {}, speaking: () => false, saying: '' };
   let cfg = { on: false, lang: '', gain: 1 };
   let stream = null, ctx = null, gainNode = null, analyser = null, dest = null, rec = null, running = false;
-  let state = 'off', error = '', awaitUntil = 0, restarts = 0, levelTimer = null, lastHeard = '';
+  let state = 'off', error = '', awaitUntil = 0, restarts = 0, levelTimer = null, lastHeard = '', hadError = false, bargedIn = false;
+  // Conversation: after a request Jarvis keeps listening without the name, while it answers and for
+  // CONVERSE_MS after; silence or "that's all" / "stop" ends it.
+  const CONVERSE_MS = 18000;
+  const STOP = /^(?:that'?s (?:all|it)|that is all|stop(?: it)?|bas(?: karo)?|ok(?:ay)? thanks?|thanks?(?: you)?|never ?mind|go to sleep|sleep|chup|ruko|bye)[.!]?$/i;
+  let convUntil = 0;
+  const inConversation = () => convUntil > Date.now();
+  function command(text) { awaitUntil = 0; convUntil = Infinity; set('awake'); W.onCommand(text); }
+  function endConversation() { convUntil = 0; awaitUntil = 0; if (state === 'awake') set('listening'); }
+  setInterval(() => { if (state === 'awake' && !inConversation() && awaitUntil < Date.now()) { convUntil = 0; awaitUntil = 0; set('listening'); W.onEnd(); } }, 500);
 
   // What Jarvis is saying right now (live.js sets it): words heard that are only that are its own voice.
   const norm = (t) => String(t).toLowerCase().replace(/[^\p{L}\p{N} ]/gu, '').replace(/\s+/g, ' ').trim();
@@ -67,29 +76,37 @@
       for (let i = e.resultIndex; i < e.results.length; i++) {
         const r = e.results[i];
         const alts = [...r].map((a) => a.transcript.trim()).filter(Boolean);
-        if (alts.length && isEcho(alts[0])) continue;   // its own voice, heard back
-        lastHeard = alts[0] || lastHeard;
-        if (!r.isFinal) { if (!awaitUntil && alts.some((t) => WAKE.test(t))) { awaitUntil = Date.now() + 8000; set('awake'); W.onWake(); } emit(); continue; }
+        if (!alts.length || isEcho(alts[0])) continue;   // its own voice, heard back
+        lastHeard = alts[0];
+        const talking = inConversation() || awaitUntil > Date.now();
+        // Barge-in: the person speaks while Jarvis talks (two words, or the name) -> Jarvis stops at once.
+        if (W.speaking() && !bargedIn && (WAKE.test(alts[0]) || alts[0].split(/\s+/).length >= 2)) { bargedIn = true; W.onBargeIn(); }
+        if (!r.isFinal) {
+          if (!talking && alts.some((t) => WAKE.test(t))) { awaitUntil = Date.now() + 8000; set('awake'); W.onWake(); }
+          emit(); continue;
+        }
+        bargedIn = false;
+        const said = alts[0];
+        if (talking && STOP.test(said.replace(WAKE, '').trim())) { endConversation(); W.onEnd(); continue; }
         const hit = alts.find((t) => WAKE.test(t));
         if (hit) {
           const rest = hit.slice(hit.search(WAKE)).replace(WAKE, '').trim();
-          if (rest.split(/\s+/).filter(Boolean).length >= 2 || (rest && !/^(please|sir|yaar|ji)$/i.test(rest))) { awaitUntil = 0; set('listening'); W.onCommand(rest); }
-          else { if (!awaitUntil) W.onWake(); awaitUntil = Date.now() + 8000; set('awake'); }
-        } else if (awaitUntil && Date.now() < awaitUntil && alts[0]) {
-          awaitUntil = 0; set('listening'); W.onCommand(alts[0]);
-        }
+          if (rest && !/^(please|sir|yaar|ji)$/i.test(rest)) command(rest);
+          else { if (!talking) W.onWake(); awaitUntil = Date.now() + 8000; set('awake'); }
+        } else if (talking) command(said);
       }
-      if (awaitUntil && Date.now() > awaitUntil) { awaitUntil = 0; set('listening'); }
     };
     rec.onerror = (e) => {
       console.warn('[wake] recognition error:', e.error, e.message || '');
       if (e.error === 'no-speech' || e.error === 'aborted') return;
+      hadError = true;
       if (e.error === 'not-allowed' || e.error === 'service-not-allowed') { running = false; set('error', 'The mic is blocked for Jarvis. Allow it in Settings › Permissions.'); return; }
       if (e.error === 'network') set('error', 'Chrome’s speech service can’t be reached (offline?). Retrying…');
       else if (e.error === 'language-not-supported') { running = false; set('error', `Chrome can’t listen in ${rec.lang}. Pick another language in Settings › Listening.`); }
     };
     // Chrome ends a session after a while or a silence: start again (with a short back-off after errors).
-    rec.onend = () => { rec = null; if (!running) return; setTimeout(startRec, Math.min(5000, 250 * 2 ** restarts++)); };
+    // No deaf gap: straight back after a normal end; a short back-off only after errors.
+    rec.onend = () => { rec = null; if (!running) return; setTimeout(startRec, hadError ? Math.min(5000, 250 * 2 ** restarts++) : 0); hadError = false; };
     try {
       const track = dest && dest.stream.getAudioTracks()[0];
       try { if (track) rec.start(track); else rec.start(); } catch { rec.start(); }
@@ -121,6 +138,10 @@
     if (!running) start();
   };
   W.state = () => ({ state, error });
+  /** Jarvis answered: keep listening for a follow-up, without the name, for a while. */
+  W.converse = (ms = CONVERSE_MS) => { if (running && convUntil) { convUntil = Date.now() + ms; set('awake'); } };
+  W.hold = () => { if (running && convUntil) convUntil = Infinity; };
+  W.end = endConversation;
   W.WAKE = WAKE;
   window.Wake = W;
 })();
