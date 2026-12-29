@@ -99,28 +99,28 @@
     { id: 'chrome', label: 'Chrome built-in voices', logo: 'googlechrome', brand: 'var(--fg)', desc: 'Free, no key. The voices your computer and Chrome have.', free: true },
     { id: 'kokoro-web', label: 'Kokoro in Chrome', logo: 'huggingface', brand: '#FFD21E', desc: 'A natural voice that runs in the window. Downloads once.', soon: true },
     { id: 'elevenlabs', label: 'ElevenLabs', logo: 'elevenlabs', brand: 'var(--fg)', desc: 'Most natural; your own cloned voices too', key: 'elevenLabsApiKey' },
-    { id: 'openai', label: 'OpenAI', logo: 'openai', brand: 'var(--fg)', desc: 'Steerable voices that speak Hindi too', key: 'openaiApiKey' },
+    { id: 'openai', label: 'OpenAI', logo: 'openai', brand: 'var(--fg)', desc: 'Steerable voices in many languages', key: 'openaiApiKey' },
     { id: 'deepgram', label: 'Deepgram Aura', logo: 'deepgram', brand: 'var(--fg)', desc: 'Fast, clear English voices', key: 'deepgramApiKey' },
     { id: 'cartesia', label: 'Cartesia', mono: 'CA', desc: 'Very low delay, made for live voice', key: 'cartesiaApiKey' },
     { id: 'fish', label: 'Fish Audio', mono: 'FA', desc: 'Expressive voices, a big library, clones', key: 'fishApiKey' },
-    { id: 'google', label: 'Google Cloud TTS', logo: 'googlecloud', brand: '#4285F4', desc: 'Paid. Many Indian English and Hindi voices', key: 'googleCloudApiKey' },
-    { id: 'azure', label: 'Azure Speech', mono: 'Az', desc: 'Paid. Neural voices, many Indian ones', key: 'azureSpeechKey', region: true },
+    { id: 'google', label: 'Google Cloud TTS', logo: 'googlecloud', brand: '#4285F4', desc: 'Paid · 380+ voices in 50+ languages', key: 'googleCloudApiKey' },
+    { id: 'azure', label: 'Azure Speech', mono: 'Az', desc: 'Paid · neural voices in 140+ languages', key: 'azureSpeechKey', region: true },
     { id: 'edge', label: 'Edge voices', mono: 'E', desc: 'Microsoft neural voices, free, online (needs setup.sh)' },
     { id: 'kokoro', label: 'Kokoro (local server)', mono: 'K', desc: 'Natural, on this computer (needs setup.sh)' },
   ];
   const STT = [
     { id: 'chrome', label: 'Chrome built-in', logo: 'googlechrome', brand: 'var(--fg)', desc: 'Free, no key. Needs internet; pick your language.', free: true },
     { id: 'whisper-web', label: 'Whisper in Chrome', logo: 'huggingface', brand: '#FFD21E', desc: 'Runs in the window, offline, detects the language. Downloads once.', soon: true },
-    { id: 'deepgram', label: 'Deepgram', logo: 'deepgram', brand: 'var(--fg)', desc: 'Fast and accurate; Hindi and Hinglish', key: 'deepgramApiKey' },
+    { id: 'deepgram', label: 'Deepgram', logo: 'deepgram', brand: 'var(--fg)', desc: 'Fast and accurate · 30+ languages', key: 'deepgramApiKey' },
     { id: 'elevenlabs', label: 'ElevenLabs Scribe', logo: 'elevenlabs', brand: 'var(--fg)', desc: 'Very accurate, many languages', key: 'elevenLabsApiKey' },
     { id: 'openai', label: 'OpenAI Whisper', logo: 'openai', brand: 'var(--fg)', desc: 'OpenAI’s transcription API', key: 'openaiApiKey' },
     { id: 'assemblyai', label: 'AssemblyAI', mono: 'AA', desc: 'Accurate, detects the language', key: 'assemblyaiApiKey' },
-    { id: 'google', label: 'Google Cloud Speech', logo: 'googlecloud', brand: '#4285F4', desc: 'Paid. Hindi and Indian English', key: 'googleCloudApiKey' },
+    { id: 'google', label: 'Google Cloud Speech', logo: 'googlecloud', brand: '#4285F4', desc: 'Paid · 125+ languages', key: 'googleCloudApiKey' },
     { id: 'whisper', label: 'Whisper (local server)', mono: 'W', desc: 'On this computer, private (needs setup.sh)' },
   ];
   // Ready-made voices: they hear, think and speak in one.
   const REALTIME = [
-    { id: 'gemini-live', label: 'Gemini Live', logo: 'gemini', brand: '#8E75B2', desc: 'Google’s live voice. Fast, speaks Hindi and Hinglish.', key: 'geminiApiKey' },
+    { id: 'gemini-live', label: 'Gemini Live', logo: 'gemini', brand: '#8E75B2', desc: 'Google’s live voice. Fast, many languages.', key: 'geminiApiKey' },
     { id: 'openai-realtime', label: 'OpenAI Realtime', logo: 'openai', brand: 'var(--fg)', desc: 'ChatGPT’s voice mode, by API.', key: 'openaiApiKey' },
     { id: 'elevenlabs-agents', label: 'ElevenLabs Conversational', logo: 'elevenlabs', brand: 'var(--fg)', desc: 'Your ElevenLabs agent and voice.', key: 'elevenLabsApiKey', agent: true },
     { id: 'hume', label: 'Hume EVI', mono: 'Hu', desc: 'An empathic voice that hears tone.', key: 'humeApiKey' },
@@ -281,7 +281,7 @@
             <div class="p-rail sidebar"><i></i><i></i><i></i></div>
             <div class="p-main content"><canvas id="theme-orb" aria-hidden="true"></canvas>
               <div class="p-line"><b>YOU</b><span>What’s running right now?</span></div>
-              <div class="p-line j"><b>JARVIS</b><span style="font-family:var(--font-serif)">Two sessions. Signalyst is pushing; CareerTap is idle.</span></div>
+              <div class="p-line j"><b>JARVIS</b><span style="font-family:var(--font-serif)">Two agents at work. The site is deploying; the app is idle.</span></div>
               <div class="p-ask"><i></i></div></div>
             <div class="p-side side"><span class="p-card accent"></span><span class="p-card"></span><span class="p-card"></span></div>
           </div>
@@ -328,7 +328,7 @@
           ${b.soon ? '' : `<span class="brain-acts">${enabled && !def ? `<button type="button" class="link" data-default="${b.id}">Make default</button>` : ''}<button type="button" class="link" data-connect="${b.id}" aria-expanded="${connectOpen === b.id}">${connectOpen === b.id ? 'Close' : 'Connect…'}</button></span>`}
         </div>` + (connectOpen === b.id ? connectPanel(b, b.id) : '');
       }).join('');
-      return `<section class="msec"><h2>Background agents</h2><p class="desc">The agents that do the real work on this computer. Turn on several and mark a default; say “Gemini se karo” to pick another.</p>
+      return `<section class="msec"><h2>Background agents</h2><p class="desc">The agents that do the real work on this computer. Turn on several and mark a default; or name one to use it (“use Gemini for this”).</p>
           <div class="msec-body"><div class="brains">${back}</div></div></section>`;
     },
     voice: () => {
@@ -454,7 +454,7 @@
       <div class="connect-fields">${keyField(p)}<label class="cf"><span class="label">Speed · <b id="spd-v">${(t.provider === p.id ? t.speed : 1) || 1}×</b></span><input data-vspeed type="range" min="0.7" max="1.4" step="0.05" value="${(t.provider === p.id ? t.speed : 1) || 1}"></label></div>
       <div class="connect-acts"><button type="button" class="btn primary" data-vload="${p.id}">${list.length ? 'Reload voices' : 'Load voices'}</button>
         <input class="vfilter" data-vfilter-text type="search" placeholder="Filter by language or name…" value="${esc(vstate.filterText || '')}" aria-label="Filter voices">
-        <span class="connect-msg ${m ? (m.ok ? 'ok' : 'bad') : ''}">${esc(m ? m.message : 'Play any voice with a Hinglish line; pick the one you like.')}</span></div>
+        <span class="connect-msg ${m ? (m.ok ? 'ok' : 'bad') : ''}">${esc(m ? m.message : 'Play any voice; pick the one you like.')}</span></div>
       ${shown.length ? `<div class="voice-list">${shown.slice(0, 120).map((v) => { const on = t.provider === p.id && t.voice === v.id;
         return `<div class="voice-row${on ? ' on' : ''}" data-lang="${esc(langName(String(v.lang || '').split(/[,\s]/)[0]).toLowerCase())}"><button type="button" class="play" data-vplay="${p.id}|${esc(v.id)}" aria-label="Play ${esc(v.name)}">▶</button><span class="vn">${esc(v.name)}</span><span class="vl">${esc(v.lang || '')}${v.note ? ' · ' + esc(v.note) : ''}</span><button type="button" class="btn ${on ? 'primary' : 'soft'} sm" data-vuse="${p.id}|${esc(v.id)}">${on ? 'Chosen' : 'Use'}</button></div>`; }).join('')}</div>` : ''}
     </div>`;

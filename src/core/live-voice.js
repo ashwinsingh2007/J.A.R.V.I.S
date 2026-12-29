@@ -11,7 +11,7 @@ const path = require('path');
 const C = require('./config');
 const { run, paths } = require('./util');
 
-const SAMPLE = 'Namaste! Main Jarvis hoon. Aaj kya karna hai? I can hand it to Claude Code right away.';
+const SAMPLE = 'Hello, I’m Jarvis. What shall we work on today? I can hand it to your agents right away.';
 const T = (ms = 15000) => AbortSignal.timeout(ms);
 const speechUrl = (cfg) => `http://127.0.0.1:${cfg.speechPort}/v1`;
 const audio = (buf, mime) => ({ ok: true, mime, data: Buffer.from(buf).toString('base64') });
@@ -22,7 +22,6 @@ async function ok(r, what) {
 }
 const lang = (l) => String(l || '').toLowerCase();
 const base = (l) => (!l || l === 'hinglish' ? '' : String(l).split('-')[0].toLowerCase());
-const isHindi = (l) => /hi|hindi|india/.test(lang(l));
 
 // Static voice lists where the provider has no list call.
 const OPENAI_VOICES = ['alloy', 'ash', 'ballad', 'coral', 'echo', 'fable', 'nova', 'onyx', 'sage', 'shimmer', 'verse'].map((v) => ({ id: v, name: v[0].toUpperCase() + v.slice(1), lang: 'multilingual' }));
@@ -164,7 +163,7 @@ const TTS = {
 };
 
 // ---------- listening (STT) ----------
-// Each takes a recorded clip (webm/opus) and a language ('' = auto, 'hi', 'en', 'hinglish').
+// Each takes a recorded clip (webm/opus) and a language: a BCP-47 tag, 'hinglish', or '' to detect it.
 const form = (buf, name, fields) => { const f = new FormData(); f.append('file', new Blob([buf], { type: 'audio/webm' }), name); for (const [k, v] of Object.entries(fields)) if (v) f.append(k, v); return f; };
 // 'chrome' (Chrome's own speech recognition) and 'whisper-web' (Whisper in the page) run in the window.
 const STT = {
@@ -211,7 +210,7 @@ const STT = {
     key: 'googleCloudApiKey',
     async hear(k, buf, l) {
       const r = await ok(await fetch(`https://speech.googleapis.com/v1/speech:recognize?key=${encodeURIComponent(k)}`, { method: 'POST', headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ config: { encoding: 'WEBM_OPUS', sampleRateHertz: 48000, languageCode: !l || l === 'hinglish' ? 'hi-IN' : l, alternativeLanguageCodes: !l || l === 'hinglish' ? ['en-IN', 'en-US'] : [] }, audio: { content: Buffer.from(buf).toString('base64') } }), signal: T(30000) }), 'Google Cloud');
+        body: JSON.stringify({ config: { encoding: 'WEBM_OPUS', sampleRateHertz: 48000, languageCode: l === 'hinglish' ? 'hi-IN' : l || 'en-US', alternativeLanguageCodes: l === 'hinglish' ? ['en-IN'] : [] }, audio: { content: Buffer.from(buf).toString('base64') } }), signal: T(30000) }), 'Google Cloud');
       return ((await r.json()).results || []).map((x) => x.alternatives[0].transcript).join(' ');
     },
   },
