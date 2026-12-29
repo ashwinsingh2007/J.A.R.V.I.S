@@ -179,7 +179,7 @@
   }
   matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyTheme);
   const hudReady = (id) => !!(HUDS.find((h) => h.id === id) || {}).ready;
-  function save(patch) { Object.assign(vals, patch); applyTheme(); act('live:save', { patch }); }
+  function save(patch) { Object.assign(vals, patch); applyTheme(); act('live:save', { patch }); wakeConfig(); }
 
   function orbOn(id, st) {
     const c = $(id); if (!c) return null;
@@ -1064,6 +1064,68 @@
     if (fresh && old) old.replaceWith(fresh);
   }
 
+  // ---------- Voice in the window (Listening: Built-in): wake word -> request -> reply read aloud ----------
+  let voiceTurn = false, spokenUpTo = 0, lastReply = '', wakeState = { state: 'off' };
+  function wakeOn() {
+    const t = vals.liveStt || {};
+    return !!vals.onboarded && vals.liveVoiceMode !== 'ready' && (t.provider || 'chrome') === 'chrome' && !vals.voiceMuted && !vals.wakeOff;
+  }
+  function wakeConfig() {
+    if (!window.Wake) return;
+    const t = vals.liveStt || {};
+    const lang = t.lang === 'hinglish' ? 'en-IN' : t.lang || navigator.language || 'en-GB';
+    Wake.configure({ on: wakeOn(), lang, gain: +t.gain || 1 });
+  }
+  /** Says a line with the chosen voice (Built-in), or nothing when another engine speaks. */
+  function sayLocal(text) {
+    const t = vals.liveTts || {};
+    if ((t.provider || 'chrome') !== 'chrome' || !window.speechSynthesis || !text) return;
+    const u = new SpeechSynthesisUtterance(text);
+    const v = (speechSynthesis.getVoices() || []).find((x) => x.voiceURI === t.voice);
+    if (v) { u.voice = v; u.lang = v.lang; }
+    u.rate = +t.speed || 1;
+    u.onstart = () => { setState('speaking'); if (window.Wake) Wake.saying = text; };
+    u.onend = () => { if (window.Wake && Wake.saying === text) Wake.saying = ''; if (!speechSynthesis.speaking && !speechSynthesis.pending) setState('idle'); };
+    speechSynthesis.speak(u);
+  }
+  /** A spoken turn's reply: each finished sentence is read as it arrives; the rest when the turn ends. */
+  function speakReply(text, end) {
+    if (!voiceTurn) return;
+    if (text != null) { if (text.length < spokenUpTo) spokenUpTo = 0; lastReply = text; }
+    const fresh = lastReply.slice(spokenUpTo);
+    const cut = end ? fresh.length : (() => { const m = [...fresh.matchAll(/[.!?।](?=\s)/g)].pop(); return m ? m.index + 1 : 0; })();
+    if (cut > 0) {
+      const say = fresh.slice(0, cut).replace(/```[\s\S]*?```/g, ' ').replace(/[*_#`>|]/g, '').trim();
+      spokenUpTo += cut;
+      if (say) sayLocal(say);
+    }
+    if (end) { voiceTurn = false; spokenUpTo = 0; lastReply = ''; }
+  }
+  if (window.Wake) {
+    Wake.onWake = () => { try { speechSynthesis.cancel(); } catch {} setState('listening'); sayLocal('Yes?'); };
+    Wake.onCommand = (text) => {
+      try { speechSynthesis.cancel(); } catch {}
+      voiceTurn = true; spokenUpTo = 0; lastReply = '';
+      post({ type: 'text', text });
+      setState('thinking');
+    };
+    Wake.onState = (w) => {
+      const was = wakeState.state; wakeState = w;
+      renderWakePill(w);
+      if (w.state !== was && w.state === 'error') health(w.error, true);
+    };
+  }
+  function renderWakePill(w) {
+    const el = $('wake-pill'); if (!el) return;
+    el.hidden = w.state === 'off';
+    el.dataset.state = w.state;
+    const txt = { starting: 'Starting the mic…', listening: 'Listening for “Jarvis”', awake: 'Yes? Go ahead…', error: w.error || 'Listening stopped' }[w.state] || '';
+    const label = el.querySelector('.wp-txt'); if (label && label.textContent !== txt) label.textContent = txt;
+    if (w.level !== undefined) el.querySelectorAll('.wp-meter i').forEach((b, i) => { b.style.transform = `scaleY(${Math.max(0.15, Math.min(1, w.level * 1.6 - i * 0.12))})`; });
+  }
+  $('wake-gain').addEventListener('change', (e) => { save({ liveStt: { ...(vals.liveStt || {}), gain: +e.target.value } }); act('live:voice-save', { values: { stt: vals.liveStt } }); });
+  $('wake-toggle').addEventListener('click', () => { save({ wakeOff: !vals.wakeOff }); });
+
   const STATUS = { booting: 'Starting…', idle: 'Say “Jarvis” to talk', listening: 'Listening…', thinking: 'Thinking…', speaking: 'Speaking…', muted: 'Microphone off', error: 'Something went wrong' };
   function setState(s) {
     jState = s || 'idle';
@@ -1273,6 +1335,7 @@
           const wasOnboarded = vals.onboarded;
           Object.assign(vals, e.values || {}); claude = e.claude || {}; connect = e.connect || {}; keysSaved = e.keys || {}; azureRegion = e.azureSpeechRegion || ''; sysInfo = e.system || {};
           if (first || wasOnboarded !== vals.onboarded) render(); else { applyTheme(); rerenderPanes(); }
+          wakeConfig();
           break;
         }
         case 'reactor': if (Array.isArray(e.harnesses)) { harnesses = e.harnesses; if (loaded) rerenderPanes(); } break;
@@ -1295,7 +1358,7 @@
         case 'live-realtime': vstate.msg['rt:' + e.provider] = { ok: e.ok, message: e.message }; rerenderPanes(); break;
         case 'live-heard': vstate.heard = e.ok ? e.text : ''; vstate.msg['stt:' + e.provider] = { ok: e.ok, message: e.ok ? 'Heard you:' : e.message }; rerenderPanes(); break;
         case 'live-perm': micPerm = e.mic || ''; rerenderPanes(); break;
-        case 'state': setState(e.state); break;
+        case 'state': if (voiceTurn && e.state === 'idle') speakReply(null, true); setState(e.state); break;
         case 'transcript':
           if (e.final && e.text) { partial = ''; openId = null; addMsg({ role: 'you', text: e.text }); setMode('chat'); }
           else partial = e.text || '';
@@ -1304,6 +1367,7 @@
         case 'reply': {
           if (!e.text) { openId = null; break; }       // a new turn: the next words start a new message
           const m = jarvisMsg(); m.text = e.text; m.error = !!e.error;
+          speakReply(e.text, false);
           setMode('chat'); renderThread();
           if (e.error) health(String(e.text).slice(0, 80), true);
           break;

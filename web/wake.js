@@ -1,0 +1,125 @@
+/* The wake word and what follows it, in the window (Listening: Built-in). Chrome's own speech
+   recognition runs continuously on one mic stream that stays open: echo cancellation, noise
+   suppression and auto gain on, plus an optional boost (a Web Audio gain) for speaking from across the
+   room. Where Chrome can take a track (recognition.start(track)) it hears the boosted stream; else it
+   opens the mic itself and the boost only moves the meter.
+
+   "Jarvis", "hey Jarvis", "Jarvis wake up" and what speech recognition makes of the name (jervis,
+   jarvish, travis, जार्विस…) wake it. Words after the name in the same breath are the request; with
+   none, the next thing said within 8 seconds is. live.js sends the request to the brain.
+
+   window.Wake: configure({ on, lang, gain }), onWake(), onCommand(text), onState({ state, level, error }). */
+(function () {
+  'use strict';
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  const NAME = '(?:jarvis|jarvi[sz]h?|jarwis|jervis|jarves|jarvice|jarbis|jaarvis|javis|charvis|travis|garvis|jarvees|जार्विस|जारविस|जार्वीस)';
+  const WAKE = new RegExp(`(?:^|\\b|\\s)(?:(?:hey|hi|hello|ok|okay|oye|arre)\\s+)?${NAME}(?:\\s*,)?(?:\\s+(?:wake\\s*up|uth\\s*jao|are\\s+you\\s+there|you\\s+there))?[\\s,.!?]*`, 'i');
+
+  const W = { onWake() {}, onCommand() {}, onState() {}, saying: '' };
+  let cfg = { on: false, lang: '', gain: 1 };
+  let stream = null, ctx = null, gainNode = null, analyser = null, dest = null, rec = null, running = false;
+  let state = 'off', error = '', awaitUntil = 0, restarts = 0, levelTimer = null, lastHeard = '';
+
+  // What Jarvis is saying right now (live.js sets it): words heard that are only that are its own voice.
+  const norm = (t) => String(t).toLowerCase().replace(/[^\p{L}\p{N} ]/gu, '').replace(/\s+/g, ' ').trim();
+  function isEcho(t) { const n = norm(t); return !!(W.saying && n && norm(W.saying).includes(n) && !WAKE.test(t)); }
+  const emit = (extra = {}) => W.onState({ state, error, heard: lastHeard, ...extra });
+  const set = (s, err = '') => { state = s; error = err; emit(); };
+
+  /** The mic, once: kept open while listening is on. */
+  async function openMic() {
+    if (stream && stream.active) return true;
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 } });
+    } catch (e) {
+      set('error', e.name === 'NotAllowedError' ? 'The mic is blocked for Jarvis. Allow it in Settings › Permissions.' : e.name === 'NotFoundError' ? 'No microphone found.' : `The mic didn’t open (${e.name}).`);
+      return false;
+    }
+    ctx = new AudioContext();
+    const src = ctx.createMediaStreamSource(stream);
+    gainNode = ctx.createGain(); gainNode.gain.value = cfg.gain || 1;
+    analyser = ctx.createAnalyser(); analyser.fftSize = 512;
+    dest = ctx.createMediaStreamDestination();
+    src.connect(gainNode); gainNode.connect(analyser); gainNode.connect(dest);
+    const buf = new Uint8Array(analyser.fftSize);
+    clearInterval(levelTimer);
+    levelTimer = setInterval(() => {
+      analyser.getByteTimeDomainData(buf);
+      let sum = 0; for (const v of buf) { const x = (v - 128) / 128; sum += x * x; }
+      emit({ level: Math.min(1, Math.sqrt(sum / buf.length) * 4) });
+    }, 80);
+    return true;
+  }
+  function closeMic() {
+    clearInterval(levelTimer); levelTimer = null;
+    if (stream) stream.getTracks().forEach((t) => t.stop());
+    if (ctx) ctx.close().catch(() => {});
+    stream = ctx = gainNode = analyser = dest = null;
+  }
+
+  function startRec() {
+    if (!running || rec) return;
+    rec = new SR();
+    rec.lang = cfg.lang || navigator.language || 'en-GB';
+    rec.continuous = true; rec.interimResults = true; rec.maxAlternatives = 3;
+    rec.onstart = () => { restarts = 0; if (state !== 'awake') set('listening'); };
+    rec.onresult = (e) => {
+      for (let i = e.resultIndex; i < e.results.length; i++) {
+        const r = e.results[i];
+        const alts = [...r].map((a) => a.transcript.trim()).filter(Boolean);
+        if (alts.length && isEcho(alts[0])) continue;   // its own voice, heard back
+        lastHeard = alts[0] || lastHeard;
+        if (!r.isFinal) { if (!awaitUntil && alts.some((t) => WAKE.test(t))) { awaitUntil = Date.now() + 8000; set('awake'); W.onWake(); } emit(); continue; }
+        const hit = alts.find((t) => WAKE.test(t));
+        if (hit) {
+          const rest = hit.slice(hit.search(WAKE)).replace(WAKE, '').trim();
+          if (rest.split(/\s+/).filter(Boolean).length >= 2 || (rest && !/^(please|sir|yaar|ji)$/i.test(rest))) { awaitUntil = 0; set('listening'); W.onCommand(rest); }
+          else { if (!awaitUntil) W.onWake(); awaitUntil = Date.now() + 8000; set('awake'); }
+        } else if (awaitUntil && Date.now() < awaitUntil && alts[0]) {
+          awaitUntil = 0; set('listening'); W.onCommand(alts[0]);
+        }
+      }
+      if (awaitUntil && Date.now() > awaitUntil) { awaitUntil = 0; set('listening'); }
+    };
+    rec.onerror = (e) => {
+      if (e.error === 'no-speech' || e.error === 'aborted') return;
+      if (e.error === 'not-allowed' || e.error === 'service-not-allowed') { running = false; set('error', 'The mic is blocked for Jarvis. Allow it in Settings › Permissions.'); return; }
+      if (e.error === 'network') set('error', 'Chrome’s speech service can’t be reached (offline?). Retrying…');
+      else if (e.error === 'language-not-supported') { running = false; set('error', `Chrome can’t listen in ${rec.lang}. Pick another language in Settings › Listening.`); }
+    };
+    // Chrome ends a session after a while or a silence: start again (with a short back-off after errors).
+    rec.onend = () => { rec = null; if (!running) return; setTimeout(startRec, Math.min(5000, 250 * 2 ** restarts++)); };
+    try {
+      const track = dest && dest.stream.getAudioTracks()[0];
+      try { if (track) rec.start(track); else rec.start(); } catch { rec.start(); }
+    } catch (e) { rec = null; setTimeout(startRec, 1000); }
+  }
+
+  async function start() {
+    if (running) return;
+    if (!SR) { set('error', 'This browser has no built-in speech recognition. Use Chrome.'); return; }
+    running = true; set('starting');
+    if (!(await openMic())) { running = false; return; }
+    if (!running) return;
+    startRec();
+    // A silent failure is never "Starting…" for ever.
+    setTimeout(() => { if (running && state === 'starting') set('error', 'Listening didn’t start. Check the mic in Settings › Permissions, then turn listening off and on.'); }, 8000);
+  }
+  function stop() {
+    running = false; awaitUntil = 0;
+    if (rec) { try { rec.abort(); } catch {} rec = null; }
+    closeMic(); set('off');
+  }
+
+  W.configure = (c) => {
+    const was = { ...cfg };
+    cfg = { ...cfg, ...c };
+    if (gainNode) gainNode.gain.value = cfg.gain || 1;
+    if (!cfg.on) { if (running) stop(); return; }
+    if (running && was.lang !== cfg.lang && rec) { try { rec.stop(); } catch {} }   // onend starts it again in the new language
+    if (!running) start();
+  };
+  W.state = () => ({ state, error });
+  W.WAKE = WAKE;
+  window.Wake = W;
+})();

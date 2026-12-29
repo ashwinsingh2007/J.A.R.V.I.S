@@ -281,7 +281,8 @@ function save(values = {}) {
     if (t.voice) Object.assign(patch, { kokoro: { kokoroVoice: t.voice, kokoroSpeed: t.speed }, elevenlabs: { elevenLabsVoiceId: t.voice }, edge: { edgeVoice: t.voice }, system: { nativeVoice: t.voice } }[t.provider] || {});
   }
   if (values.stt && (values.stt.provider in STT || values.stt.provider === 'system')) {
-    patch.liveStt = { provider: values.stt.provider, lang: String(values.stt.lang || '').slice(0, 20), mic: String(values.stt.mic || '').slice(0, 200) };
+    const gain = Number(values.stt.gain);
+    patch.liveStt = { provider: values.stt.provider, lang: String(values.stt.lang || '').slice(0, 20), mic: String(values.stt.mic || '').slice(0, 200), gain: [1, 1.5, 2, 3].includes(gain) ? gain : 1 };
   }
   C.save(patch);
   return true;

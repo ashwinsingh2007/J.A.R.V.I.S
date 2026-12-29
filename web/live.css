@@ -576,5 +576,16 @@ a.btn { text-decoration: none; }
 .sys-sub { font-size: 12.5px; color: var(--fg-muted); margin-top: 3px; }
 .sys-live { display: inline-flex; align-items: center; gap: 7px; font-size: 12px; color: var(--fg-muted); }
 .sys-live i { width: 8px; height: 8px; border-radius: 50%; background: var(--success); animation: blink 1.6s infinite; }
-.no-server-bar { position: fixed; left: 50%; top: 18px; transform: translateX(-50%); z-index: 900; max-width: 620px; padding: 12px 16px; border-radius: 12px; background: var(--bg-raised); border: 1px solid #d9534f; box-shadow: 0 12px 32px rgba(0,0,0,.2); font-size: 13px; line-height: 1.5; }
+.no-server-bar { position: fixed; left: 50%; top: 18px; transform: translateX(-50%); z-index: 900; max-width: 620px; padding: 12px 16px; border-radius: 12px; background: var(--bg-raised); border: 1px solid var(--border); display: flex; gap: 10px; align-items: flex-start; box-shadow: 0 12px 32px rgba(0,0,0,.2); font-size: 13px; line-height: 1.5; }
 .no-server-bar code { font-family: var(--font-mono); font-size: 12px; background: var(--selected); padding: 0 4px; border-radius: 4px; }
+.no-server-bar .ns-dot { flex: none; margin-top: 6px; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); animation: blink 1.2s infinite; }
+/* Listening for the wake word: a small pill with a live mic meter */
+.wake-pill { position: fixed; right: 18px; bottom: 18px; z-index: 300; display: flex; align-items: center; gap: 10px; padding: 7px 8px 7px 12px; border-radius: 999px; background: var(--bg-raised); border: 1px solid var(--border); box-shadow: 0 8px 24px rgba(0,0,0,.14); font-size: 12.5px; }
+.wake-pill[data-state="awake"] { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft), 0 8px 24px rgba(0,0,0,.14); }
+.wake-pill[data-state="error"] { border-color: #d9534f; max-width: 460px; }
+.wp-meter { display: inline-flex; align-items: center; gap: 2px; height: 16px; }
+.wp-meter i { width: 3px; height: 16px; border-radius: 2px; background: var(--accent); transform: scaleY(.15); transition: transform .08s linear; }
+.wake-pill[data-state="error"] .wp-meter i { background: #d9534f; }
+.wake-pill select { height: 24px; border-radius: 12px; border: 1px solid var(--border); background: var(--bg); color: var(--fg); font: inherit; font-size: 11.5px; padding: 0 4px; }
+.wp-x { width: 24px; height: 24px; border-radius: 50%; border: 0; background: none; color: var(--fg-muted); cursor: pointer; }
+.wp-x:hover { background: var(--hover); }

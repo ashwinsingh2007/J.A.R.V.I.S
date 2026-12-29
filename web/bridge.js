@@ -47,7 +47,8 @@
     document.documentElement.classList.add('no-server');
     const bar = document.createElement('div');
     bar.className = 'no-server-bar';
-    bar.innerHTML = '<b>Can’t reach Jarvis.</b> The Jarvis server isn’t answering on this computer. Start it with <code>npm start</code> in the Jarvis folder (or run <code>jarvis</code>); this window connects by itself once it’s up.';
+    bar.innerHTML = '<i class="ns-dot"></i><span><b>Waiting for Jarvis…</b> This window connects by itself as soon as Jarvis is running.</span>';
+    setTimeout(() => { if (!opened) bar.querySelector('span').innerHTML = '<b>Waiting for Jarvis…</b> It isn’t running yet. Start it with <code>npm start</code> in the Jarvis folder; this window connects by itself.'; }, 22000);
     const put = () => { document.body.append(bar); const t = setInterval(() => { if (opened) { bar.remove(); clearInterval(t); } }, 1000); };
     if (document.body) put(); else addEventListener('DOMContentLoaded', put);
   }, 8000);
