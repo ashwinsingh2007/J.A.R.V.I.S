@@ -476,3 +476,26 @@ html.offline body::before { content: 'Reconnecting to Jarvis…'; position: fixe
 .sub-ind i { width: 26px; height: 4px; border-radius: 2px; background: var(--selected); }
 .sub-ind i.on { background: var(--accent); } .sub-ind i.done { background: color-mix(in srgb, var(--accent) 45%, var(--selected)); }
 .sub-ind span { margin-left: 6px; font-size: 11.5px; color: var(--fg-muted); font-variant-numeric: tabular-nums; }
+/* Provider grids: the selected card's settings open right under its row */
+.brains.dense { grid-auto-flow: row dense; }
+.vpanel { grid-column: 1 / -1; margin: 6px 0 4px; padding: 18px 20px; display: flex; flex-direction: column; gap: 14px; border: var(--line-w) solid var(--border); border-radius: var(--r-lg); background: var(--bg-raised); box-shadow: var(--shadow); }
+.vp-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; align-items: start; }
+.vp-test { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.cf-hint { font-size: 11.5px; color: var(--fg-faint); }
+.cf select { width: 100%; }
+.brain.soon { opacity: .45; filter: grayscale(1); }
+.brain.soon .brain-main { cursor: not-allowed; }
+/* The language dropdown */
+.lp { position: relative; }
+.lp-btn { width: 100%; height: 38px; display: flex; align-items: center; gap: 8px; padding: 0 12px; border-radius: var(--r-sm); border: var(--line-w) solid var(--border); background: var(--bg-raised); text-align: left; }
+.lp-btn span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lp-btn small, .lp-list small { color: var(--fg-faint); font-family: var(--font-mono); font-size: 11px; }
+.lp-btn[aria-expanded="true"] { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.lp-pop { position: absolute; z-index: 40; left: 0; right: 0; top: calc(100% + 6px); padding: 8px; border-radius: var(--r-md); border: var(--line-w) solid var(--border); background: var(--bg-raised); box-shadow: 0 14px 40px rgba(0, 0, 0, .22); }
+.lp-q { width: 100%; height: 34px; padding: 0 10px; border-radius: var(--r-sm); border: var(--line-w) solid var(--border); background: var(--bg); outline: none; margin-bottom: 6px; }
+.lp-q:focus { border-color: var(--accent); }
+.lp-list { max-height: 280px; overflow-y: auto; display: flex; flex-direction: column; }
+.lp-list button { display: flex; align-items: center; gap: 8px; padding: 7px 10px; border: 0; border-radius: var(--r-sm); background: none; text-align: left; }
+.lp-list button span { flex: 1; }
+.lp-list button:hover { background: var(--hover); }
+.lp-list button.on { background: var(--accent-soft); font-weight: 600; }

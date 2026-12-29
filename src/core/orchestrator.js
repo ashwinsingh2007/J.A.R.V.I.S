@@ -970,7 +970,7 @@ class Orchestrator extends EventEmitter {
     let agent = null;
     try { agent = require('./live-route').agentFor(r.brain, host.get().cfg); } catch {}
     if (!agent) {
-      const line = `I don't have a ${r.label} agent yet. Connect ${r.label} under Settings, Background agents, and I'll use it.`;
+      const line = `I don't have a ${r.label} agent yet. Connect ${r.label} under Settings, Agents, and I'll use it.`;
       this.hud.send('reply', { text: line });
       if (this.speaksAloud && this.awake) this.speaker.speak(line);
       this.finishedTurn();
