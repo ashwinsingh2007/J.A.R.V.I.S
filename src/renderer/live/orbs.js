@@ -278,80 +278,102 @@
     };
   }
 
-  // ---------- Fluid orb: soft blended colour blobs under glass, a thin rotating ring ----------
-  // Three tones of the accent drift inside the orb. Listening: it swells with the mic. Thinking: the
-  // blobs swirl faster and it draws in. Speaking: it pulses with the voice. A handed-off task: a second
-  // ring spins outside the first.
+  // ---------- Fluid orb: a dark glass sphere with soft ribbons of light swirling inside ----------
+  // Four luminous ribbons, blended additively (bright where they cross), drift on smooth noise inside a
+  // dark, slightly see-through sphere with a soft outer glow and a thin specular rim. The colours are the
+  // accent and three hues near it. Idle: slow drift. Listening: the ribbons swell with the mic. Thinking:
+  // faster, drawn in tighter. Speaking: pulses with the voice. A handed-off task: a thin turning ring.
   const FLUID_FS = `
     precision highp float;
     varying vec2 vUv;
-    uniform float uTime, uScale, uSwirl, uRing, uHand, uLight, uOpacity;
-    uniform vec3 c1, c2, c3;
-    float blob(vec2 p, vec2 c, float r) { return smoothstep(r, 0.0, length(p - c)); }
+    uniform float uTime, uAmp, uTight, uPulse, uHand, uLight, uOpacity;
+    uniform vec3 c1, c2, c3, c4;
+    // One broad band of light: a sine wave across the orb that pinches to nothing at its sides, with a
+    // crisp edge and a glossy brighter rim. Returns its light at q.
+    float band(vec2 q, float tilt, float freq, float ph, float amp, float thick) {
+      float c = cos(tilt), s = sin(tilt);
+      vec2 r = vec2(c * q.x - s * q.y, s * q.x + c * q.y);
+      float env = max(0.0, 1.0 - r.x * r.x);                 // pinched at the sides, like a voice wave
+      float centre = amp * env * sin(r.x * freq + ph);
+      float h = thick * env * env + 0.002;                   // half-thickness
+      float d = abs(r.y - centre);
+      float aa = fwidth(d) * 1.2;
+      float fill = 1.0 - smoothstep(h - aa, h + aa, d);     // a crisp edge
+      float gloss = pow(clamp(d / h, 0.0, 1.0), 4.0);        // brighter toward its edge
+      float sheen = 0.55 + 0.45 * sin(r.x * 3.0 - ph * 0.5); // light moving along it
+      return fill * (0.45 + 0.75 * gloss) * sheen;
+    }
     void main() {
       vec2 p = (vUv - 0.5) * 3.2;
-      float R = 0.78 * uScale, r = length(p), a = atan(p.y, p.x);
-      float t = uTime * uSwirl;
-      vec4 col = vec4(0.0);
-      // Aura.
-      float aura = exp(-max(r - R, 0.0) * 3.2) * smoothstep(R * 0.7, R * 1.05, r) * (uLight > 0.5 ? 0.18 : 0.32);
-      col = vec4(c1, aura);
-      if (r < R) {
+      float R = 0.98 * (1.0 + uPulse * 0.06), r = length(p);
+      float t = uTime;
+      float aaR = fwidth(r) * 1.5;
+      vec3 col = vec3(0.0); float a = 0.0;
+      // Outer glow: fades to nothing well inside the square it is drawn on.
+      float glow = exp(-max(r - R, 0.0) * 5.0) * smoothstep(R * 0.95, R * 1.02, r) * smoothstep(1.58, 1.28, r);
+      vec3 glowCol = mix(c1, c2, 0.5 + 0.5 * sin(atan(p.y, p.x) + t * 0.3));
+      col = uLight > 0.5 ? mix(glowCol, vec3(1.0), 0.35) : glowCol;
+      // No halo on a light page: there it reads as a grey shadow.
+      a = uLight > 0.5 ? 0.0 : glow * 0.5 * (0.8 + uPulse * 0.6);
+      if (r < R + aaR) {
         vec2 q = p / R;
-        float w1 = blob(q, vec2(cos(t * 0.9) * 0.35, sin(t * 0.9) * 0.35 + 0.1), 1.0);
-        float w2 = blob(q, vec2(cos(-t * 0.7 + 2.0) * 0.42, sin(-t * 0.7 + 2.0) * 0.42), 1.05);
-        float w3 = blob(q, vec2(cos(t * 1.15 + 4.0) * 0.28, sin(t * 1.15 + 4.0) * 0.28 - 0.1), 0.95);
-        float w4 = blob(q, vec2(sin(t * 0.5) * 0.5, cos(t * 0.6) * 0.5), 0.6);
-        vec3 base = mix(c3, vec3(0.0), uLight > 0.5 ? 0.0 : 0.45);
-        vec3 m = base;
-        m = mix(m, c1, w1 * 0.9);
-        m = mix(m, c2, w2 * 0.75);
-        m = mix(m, c3, w3 * 0.7);
-        m = mix(m, c2, w4 * 0.5);
-        // Glass: a highlight up-left, a glow from below, a soft rim.
-        m += vec3(1.0) * smoothstep(0.55, 0.0, length(q - vec2(-0.35, 0.45))) * 0.35;
-        m += vec3(1.0) * smoothstep(0.9, 0.0, length(q - vec2(0.0, -1.2))) * 0.18;
-        float edge = smoothstep(1.0, 0.985, length(q));
-        float rim = smoothstep(0.93, 1.0, length(q)) * 0.25;
-        col = vec4(mix(m, vec3(1.0), rim), edge);
-        col.a = max(col.a, aura);
+        float rr = length(q);
+        float amp = (0.34 + uAmp * 0.3) * (1.0 - uTight * 0.35) + uPulse * 0.08;
+        float thick = (0.26 + uAmp * 0.1 + uPulse * 0.06) * (1.0 - uTight * 0.3);
+        vec3 light = vec3(0.0);
+        light += c1 * band(q, 0.12 * sin(t * 0.3), 3.2, t * 1.3, amp, thick);
+        light += c2 * band(q, -0.25 + 0.1 * sin(t * 0.23 + 1.0), 2.6, -t * 1.05 + 2.1, amp * 1.1, thick * 0.85);
+        light += c3 * band(q, 0.3 + 0.1 * sin(t * 0.19 + 2.0), 3.8, t * 0.85 + 4.2, amp * 0.9, thick * 0.75);
+        light += c4 * band(q, -0.05, 4.4, -t * 1.4 + 0.7, amp * 0.7, thick * 0.45) * 0.7;
+        // Additive: where the bands cross the light turns toward white.
+        float sum = light.r + light.g + light.b;
+        vec3 lit = 1.0 - exp(-light * 1.8);
+        lit = mix(lit, vec3(1.0), smoothstep(1.6, 3.2, sum) * 0.8);
+        // Deep black glass, with a faint glow of the accent toward the middle.
+        vec3 glass = mix(c1 * 0.1, vec3(0.0), smoothstep(0.1, 1.0, rr));
+        vec3 inside = glass + lit;
+        // A thin bright inner edge glow in the colours (no grey stroke) and a small highlight.
+        inside += mix(c1, c2, 0.5 + 0.5 * q.y) * smoothstep(0.82, 1.0, rr) * 0.35;
+        inside += vec3(1.0) * smoothstep(0.32, 0.0, length(q - vec2(-0.42, 0.52))) * 0.1;
+        float edge = 1.0 - smoothstep(R - aaR, R + aaR, r);
+        col = mix(col, inside, edge);
+        a = mix(a, 0.96, edge);
       }
-      // The thin ring: bright arcs of the three tones, turning.
-      float ringR = R * 1.16, d = abs(r - ringR);
-      float band = smoothstep(0.018, 0.004, d);
-      float ang = a + uTime * uRing;
-      float arcs = max(max(smoothstep(0.55, 1.0, sin(ang)), smoothstep(0.6, 1.0, sin(ang + 2.1)) * 0.8), smoothstep(0.6, 1.0, sin(ang + 4.2)) * 0.7);
-      vec3 rc = mix(mix(c1, c3, smoothstep(-1.0, 1.0, sin(ang + 2.1))), c2, smoothstep(0.3, 1.0, sin(ang + 4.2)));
-      col = mix(col, vec4(rc, 1.0), band * arcs * 0.85);
-      // Handed off: an outer ring, turning the other way.
-      float d2 = abs(r - R * 1.3);
-      float band2 = smoothstep(0.012, 0.003, d2) * uHand * smoothstep(0.2, 1.0, sin(a * 2.0 - uTime * 2.4));
-      col = mix(col, vec4(c1, 1.0), band2 * 0.8);
-      gl_FragColor = vec4(col.rgb, col.a * uOpacity);
+      gl_FragColor = vec4(col, a * uOpacity);
     }`;
+  /** The accent and three hues near it: two either side, and one further off (toward rose or violet). */
+  function palette(accent) {
+    const hsl = {}; accent.getHSL(hsl);
+    const s = Math.max(hsl.s, 0.35), l = Math.min(Math.max(hsl.l, 0.5), 0.62);
+    const at = (dh, ds = 0, dl = 0) => new THREE.Color().setHSL(((hsl.h + dh / 360) % 1 + 1) % 1, Math.min(1, s + ds), Math.min(0.75, l + dl));
+    const warm = hsl.h < 70 / 360 || hsl.h > 300 / 360;
+    return [at(0), at(28, 0, 0.04), at(-28), at(warm ? -60 : 60, -0.05, 0.03)];
+  }
   function buildFluid(scene) {
-    const uni = { uTime: { value: 0 }, uScale: { value: 1 }, uSwirl: { value: 0.6 }, uRing: { value: 0.5 }, uHand: { value: 0 }, uLight: { value: 0 }, uOpacity: { value: 1 },
-      c1: { value: new THREE.Color() }, c2: { value: new THREE.Color() }, c3: { value: new THREE.Color() } };
+    const uni = { uTime: { value: 0 }, uAmp: { value: 0 }, uTight: { value: 0 }, uPulse: { value: 0 }, uHand: { value: 0 }, uLight: { value: 0 }, uOpacity: { value: 1 },
+      c1: { value: new THREE.Color() }, c2: { value: new THREE.Color() }, c3: { value: new THREE.Color() }, c4: { value: new THREE.Color() } };
     const mat = new THREE.ShaderMaterial({ uniforms: uni, transparent: true, depthWrite: false,
       vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }', fragmentShader: FLUID_FS });
-    const quad = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 3.2), mat); scene.add(quad);
-    const white = new THREE.Color(0xffffff), black = new THREE.Color(0x000000);
+    scene.add(new THREE.Mesh(new THREE.PlaneGeometry(3.2, 3.2), mat));
     let t = 0, booted = 0;
     return {
+      fps: 60,
+      dpr: 2,
       colour(accent, light) {
-        uni.c1.value.copy(accent); uni.c2.value.copy(accent).lerp(white, 0.45); uni.c3.value.copy(accent).lerp(black, 0.35);
+        const [a, b, c, d] = palette(accent);
+        uni.c1.value.copy(a); uni.c2.value.copy(b); uni.c3.value.copy(c); uni.c4.value.copy(d);
         uni.uLight.value = light ? 1 : 0;
       },
       update(dt, time, s) {
         booted = Math.min(1, booted + dt / 1.2);
-        const swirl = 0.35 + s.spin * 0.9 + s.fold * 1.4;
-        t += dt * swirl;
+        // Idle drifts slowly; thinking swirls fast.
+        t += dt * (0.35 + s.fold * 1.3 + s.mic * 0.6 + s.voice * 0.4) * s.motion;
         uni.uTime.value = t;
-        uni.uSwirl.value = 1;
-        uni.uRing.value = 0.35 + Math.abs(s.ringSpin) * 0.5 + s.hand * 0.8;
+        uni.uAmp.value = s.mic * 0.9 * s.motion;
+        uni.uTight.value = s.fold;
+        uni.uPulse.value = s.voice * s.motion + Math.sin(time * 1.6) * s.breathe * s.motion;
         uni.uHand.value = s.hand;
-        uni.uScale.value = (0.85 + 0.15 * (1 - Math.pow(1 - booted, 3))) * (1 + Math.sin(time * 1.6) * s.breathe + s.mic * 0.08 + s.voice * 0.14 - s.fold * 0.05);
-        uni.uOpacity.value = Math.min(1, s.opacity + 0.1) * booted;
+        uni.uOpacity.value = Math.min(1, s.opacity + 0.15) * (1 - Math.pow(1 - booted, 3));
       },
     };
   }
@@ -366,14 +388,18 @@
     const tex = { dot: dotTexture(), halo: ringTexture(0.80, 0.05), halo2: ringTexture(0.95, 0.025) };
     const accent = new THREE.Color('#d97757');
     let scene = null, style = null, styleId = '', light = false, state = 'booting', mic = 0, voice = 0, handoff = false, stopped = false;
-    const cur = { ...MOTION.booting, mic: 0, voice: 0, hand: 0 };
+    const cur = { ...MOTION.booting, mic: 0, voice: 0, hand: 0, motion: 1 };
+    const still = matchMedia('(prefers-reduced-motion: reduce)');
 
+    function setDpr(max) { renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, max)); }
     function build(id) {
       if (!BUILDERS[id]) id = 'original';
       if (scene) scene.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); });
       scene = new THREE.Scene(); styleId = id;
       style = BUILDERS[id](scene, tex, pointScale());
       style.colour(accent, light);
+      // Crisp on Retina where it shows (the fluid orb); 1.5x is plenty for the glow of the others.
+      setDpr(style.dpr || 1.5); resize();
     }
     // Pixels per world unit at distance 1, for shader point sizes.
     const pointScale = () => (canvas.clientHeight || 400) * pixel * Math.min(1, camera.aspect) / 2 / Math.tan((camera.fov * Math.PI) / 360);
@@ -392,7 +418,9 @@
       requestAnimationFrame(frame);
       if (document.hidden) { last = now; return; }
       const calm = state === 'idle' || state === 'muted';
-      if (now - last < 1000 / (calm ? Math.min(fps, 20) : fps) - 2) return;
+      const rate = style.fps || fps;
+      if (now - last < 1000 / (calm ? Math.min(rate, still.matches ? 10 : 30) : rate) - 2) return;
+      cur.motion = still.matches ? 0.15 : 1;
       const dt = Math.min(0.05, (now - last) / 1000); last = now; t += dt;
       const tg = MOTION[state] || MOTION.idle, k = 1 - Math.pow(0.001, dt);
       for (const key of Object.keys(tg)) cur[key] = lerp(cur[key], tg[key], k);
