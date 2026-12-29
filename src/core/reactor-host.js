@@ -9,6 +9,7 @@ const { check, report } = require('../reactor/testing/conformance');
 
 let reactor = null;
 const personas = new Map();   // Reactor agent -> the JARVIS persona its sessions start with
+const models = new Map();     // Reactor agent -> a model chosen in Jarvis (Speech brain), over its profile's
 
 function get() {
   if (reactor) return reactor;
@@ -17,6 +18,7 @@ function get() {
     cwd: C.HOME,
     approvalTimeoutMs: 5 * 60 * 1000,
     systemPrompt: (agent) => personas.get(agent) || '',
+    model: (agent) => models.get(agent) || '',
   });
   const v = reactor.validate();
   if (!v.ok) log(`reactor: config problems: ${v.errors.map((e) => `${e.path} ${e.message}`).join('; ')}`);
@@ -56,4 +58,11 @@ async function test(id) {
 /** The agents an assistant can be put on (for the Agents tab's brain menu). */
 function agentNames() { return Object.keys(get().cfg.agents); }
 
-module.exports = { get, setPersona, status, test, agentNames };
+/** The model an agent's sessions use, over its profile's ('' for the profile's own). A change restarts them. */
+function setModel(agent, model) {
+  if ((models.get(agent) || '') === (model || '')) return;
+  if (model) models.set(agent, model); else models.delete(agent);
+  get().dropAgent(agent);
+}
+
+module.exports = { get, setPersona, setModel, status, test, agentNames };

@@ -21,9 +21,9 @@ const BRAINS = {
 // Frontline providers. base: an OpenAI-compatible API (brainProvider 'openai' with this base and key).
 const FRONTLINE = {
   nano: { provider: 'nano', fields: [] },
-  'claude-code': { provider: 'claude-code', fields: ['command'] },
+  'claude-code': { provider: 'claude-code', modelKey: 'model', fields: ['command', 'model'], models: [{ id: 'haiku', note: 'fastest · best for talking' }, { id: 'sonnet', note: 'balanced' }, { id: 'opus', note: 'most capable · slowest' }], defaultModel: 'haiku' },
   // Gemini CLI as the brain: through its Reactor agent (the one on the gemini harness).
-  'gemini-cli': { provider: 'reactor', harness: 'gemini', fields: ['command'] },
+  'gemini-cli': { provider: 'reactor', harness: 'gemini', modelKey: 'reactorModel', fields: ['command', 'model'], models: [{ id: 'flash', note: 'fast · best for talking' }, { id: 'flash-lite', note: 'fastest' }, { id: 'pro', note: 'most capable · slowest' }], defaultModel: 'flash' },
   anthropic: { provider: 'anthropic', modelKey: 'anthropicModel', keyField: 'anthropicApiKey', fields: ['anthropicApiKey', 'model'] },
   openai: { provider: 'openai', base: 'https://api.openai.com/v1', keyField: 'openaiApiKey', fields: ['openaiApiKey', 'model'] },
   gemini: { provider: 'gemini', modelKey: 'geminiModel', keyField: 'geminiApiKey', fields: ['geminiApiKey', 'model'] },
@@ -103,7 +103,8 @@ async function test(id, values = {}, { testKey } = {}) {
   const pick = (k) => (values[k] !== undefined && values[k] !== '' ? values[k] : SECRET_FIELDS.has(k) || CONFIG_FIELDS.has(k) ? cfg[k] : conn[k]) || '';
   try {
     if (front && key === 'nano') return { ok: true, message: 'Gemini Nano runs in the Jarvis window.' };
-    if (front && key !== 'claude-code') {
+    if (front && values.listOnly && b.models) return { ok: true, models: b.models, message: '' };
+    if (front && !b.models) {
       const models = await frontModels(key, pick, testKey);
       if (!models.ok) return models;
       const want = pick('model') || conn.model || '';
@@ -111,12 +112,12 @@ async function test(id, values = {}, { testKey } = {}) {
       return { ok: true, models: models.list.slice(0, 300), message: `${models.what} · ${models.list.length} model${models.list.length === 1 ? '' : 's'}${want && !have ? ` · ${want} isn't there` : ''}` };
     }
     if (front && b.harness) {
-      const v = await version(pick('command') || 'gemini').catch((e) => { throw e; });
+      const v = await version(pick('command') || 'gemini');
       let agent = null;
       try { agent = require('./live-route').agentFor(b.harness, require('./reactor-host').get().cfg); } catch {}
-      return agent ? { ok: true, message: `gemini: ${v} · agent ${agent}` } : { ok: false, message: `gemini: ${v}, but Reactor has no agent on Gemini CLI yet. Add one: jarvis agent gemini --profile <a gemini profile>.` };
+      return agent ? { ok: true, models: b.models, message: `gemini: ${v} · agent ${agent}` } : { ok: false, message: `gemini: ${v}, but Reactor has no agent on Gemini CLI yet. Add one: jarvis agent gemini --profile <a gemini profile>.` };
     }
-    if (front) { const v = await version(pick('command') || 'claude'); return { ok: true, message: `claude: ${v}` }; }
+    if (front) { const v = await version(pick('command') || 'claude'); return { ok: true, models: b.models, message: `claude: ${v}` }; }
     if (id === 'deskbridge') {
       const url = pick('url') || DESKBRIDGE_URL;
       const h = await reachable(url.replace(/\/$/, '') + '/healthz').catch(() => null);
@@ -167,7 +168,12 @@ async function frontModels(key, pick, testKey) {
     if (!k) return { ok: false, message: 'Paste an API key first.' };
     const r = await testKey(key, k);
     if (!r.ok) return { ok: false, message: `API key refused (${r.msg})` };
-    return { ok: true, what: 'API key works', list: (r.models || []).map((id) => ({ id, note: note(key, id) })) };
+    let list = (r.models || []).map((id) => ({ id, note: note(key, id) }));
+    if (key === 'gemini') {
+      const top = [['gemini-flash-latest', 'Flash · fast · best for talking'], ['gemini-flash-lite-latest', 'Flash-Lite · fastest'], ['gemini-pro-latest', 'Pro · most capable · slowest']].map(([id, n]) => ({ id, note: n }));
+      list = [...top, ...list.filter((m) => !top.some((t) => t.id === m.id))];
+    }
+    return { ok: true, what: 'API key works', list };
   }
   // OpenAI-compatible: OpenAI, Groq, OpenRouter, a custom endpoint.
   const base = (f.base || pick('customBaseUrl') || '').replace(/\/$/, '');
@@ -219,7 +225,7 @@ function fieldsOf(cfg) {
 /** The config patch for a frontline choice: the provider and its model. */
 function modelPatch(id, model) {
   const f = FRONTLINE[id];
-  if (!f || !model || f.provider === 'claude-code') return {};
+  if (!f || !model) return {};
   return { [f.modelKey || 'openaiModel']: model };
 }
 function frontlinePatch(id, cfg = C.load()) {
@@ -228,9 +234,9 @@ function frontlinePatch(id, cfg = C.load()) {
   if (f.harness) {
     let agent = null;
     try { agent = require('./live-route').agentFor(f.harness, require('./reactor-host').get().cfg); } catch {}
-    return { liveFrontline: id, brainProvider: f.provider, reactorAgent: agent || '' };
+    return { liveFrontline: id, brainProvider: f.provider, reactorAgent: agent || '', reactorModel: ((cfg.liveConnect || {})['front:' + id] || {}).model || f.defaultModel || '' };
   }
-  const chosen = ((cfg.liveConnect || {})['front:' + id] || {}).model;
+  const chosen = ((cfg.liveConnect || {})['front:' + id] || {}).model || f.defaultModel;
   return { liveFrontline: id, brainProvider: f.provider, ...modelPatch(id, chosen) };
 }
 

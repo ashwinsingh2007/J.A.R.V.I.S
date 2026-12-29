@@ -67,7 +67,7 @@ class Reactor extends EventEmitter {
     const hooks = hooksFor(p, { agent: r.name, profile: r.profileName });
     return {
       cwd: p.cwd || this.opts.cwd || os.homedir(),
-      model: p.model || '',
+      model: (this.opts.model && this.opts.model(r.name)) || p.model || '',
       provider: p.provider,
       keyEnv: p.keyEnv,
       systemPrompt: persona,

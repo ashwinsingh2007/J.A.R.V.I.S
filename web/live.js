@@ -70,8 +70,8 @@
   const FRONT = [
     { id: 'nano', label: 'Gemini Nano', mono: 'N', desc: 'Built into Chrome: free, private, runs on this computer.', fields: [], recommended: true },
     { id: 'ollama', label: 'Ollama', logo: 'ollama', brand: 'var(--fg)', desc: 'Local models. Private, no key.', fields: ['ollamaUrl', 'model'] },
-    { id: 'claude-code', label: 'Claude Code', logo: 'claude', brand: '#D97757', harness: 'claude-code', desc: 'Slower but powerful. Uses your local Claude Code login, no API key.', fields: ['command'] },
-    { id: 'gemini-cli', label: 'Gemini CLI', logo: 'gemini', brand: '#8E75B2', harness: 'gemini', desc: 'Slower but powerful. Uses your local Gemini CLI login, no API key.', fields: ['command'] },
+    { id: 'claude-code', label: 'Claude Code', logo: 'claude', brand: '#D97757', harness: 'claude-code', defaultModel: 'haiku', desc: 'Slower but powerful. Uses your local Claude Code login, no API key.', fields: ['command'] },
+    { id: 'gemini-cli', label: 'Gemini CLI', logo: 'gemini', brand: '#8E75B2', harness: 'gemini', defaultModel: 'flash', desc: 'Slower but powerful. Uses your local Gemini CLI login, no API key.', fields: ['command'] },
     { id: 'gemini', label: 'Gemini Flash', logo: 'gemini', brand: '#8E75B2', desc: 'Google’s fast model, by key. Has a free tier.', fields: ['geminiApiKey', 'model'] },
     { id: 'openrouter', label: 'OpenRouter', mono: 'OR', desc: 'One key, hundreds of models.', fields: ['openrouterApiKey', 'model'] },
     { id: 'groq', label: 'Groq', mono: 'GQ', desc: 'Open models on very fast hardware.', fields: ['groqApiKey', 'model'] },
@@ -314,7 +314,8 @@
             <span class="brain-top">${brainMark(b)}<span class="radio" aria-hidden="true"></span></span>
             <span class="name">${esc(b.label)}${b.recommended ? '<span class="chip">RECOMMENDED</span>' : ''}</span><span class="brain-desc">${esc(b.desc)}</span>
             <span class="brain-st ${st.st}"><i></i>${esc(st.text)}</span></button>
-          <span class="brain-acts"><button type="button" class="link" data-connect="${key}" aria-expanded="${connectOpen === key}">${connectOpen === key ? 'Close' : 'Set up…'}</button></span>
+          <span class="brain-acts"><button type="button" class="link" data-connect="${key}">Set up…</button></span>
+          ${chosen ? modelSum(b) : ''}
         </div>`;
       }).join('');
       return `<section class="msec"><h2>Speech brain</h2><p class="desc">The model Jarvis thinks and talks with. It answers quick things itself and hands real work to your agents.</p>
@@ -484,6 +485,7 @@
         <span class="name">${esc(b.label)}</span><span class="brain-desc">${esc(b.desc)}</span>
         <span class="brain-st ${oll.running ? 'ok' : oll.installed ? 'warn' : 'off'}"><i></i>${esc(!oll.checked ? 'Checking…' : !oll.installed ? 'Not installed' : !oll.running ? 'Installed, not running' : `Running · ${oll.models.length} model${oll.models.length === 1 ? '' : 's'}`)}</span></button>
       <span class="brain-acts"><button type="button" class="link" data-connect="front:ollama">Set up…</button></span>
+      ${chosen ? modelSum(b) : ''}
     </div>`;
   }
   // Getting a key, for the Brain step (MeetInk's pattern): where to get it, the steps, then paste and Test.
@@ -505,7 +507,7 @@
     const f = connect[key] || {}, t = brainTest[key];
     return `<div class="connect card" data-panel="${key}">${key.startsWith('front:') ? keyHelp(b) : ''}
       <div class="connect-fields">${(b.fields || []).map((k) => { const d = FIELD[k], saved = f[k] === '•saved';
-        if (k === 'model') return `<label class="cf"><span class="label">${esc(d.label)}</span>${modelField(key, f.model)}</label>`;
+        if (k === 'model') return '';
         return `<label class="cf"><span class="label">${esc(d.label)}</span><input data-field="${k}" type="${d.secret ? 'password' : 'text'}" autocomplete="off" spellcheck="false" placeholder="${esc(saved ? 'Saved in your keychain' : d.ph)}" value="${d.secret ? '' : esc(f[k] || '')}"></label>`; }).join('')}</div>
       <div class="connect-acts"><button type="button" class="btn primary" data-test="${key}">Test connection</button><button type="button" class="btn soft" data-save="${key}">Save</button>
         <span class="connect-msg ${t ? (t.busy ? '' : t.ok ? 'ok' : 'bad') : ''}">${t ? esc(t.busy ? 'Testing…' : t.message) : 'Keys are stored in your keychain and never logged.'}</span></div>
@@ -543,6 +545,44 @@
         <div class="msec-body">${providerGrid(TTS, 'tts', t.provider || 'chrome', TTS.map((x) => x.id))}</div></section>`;
   }
   /** The main providers in a fixed grid, the rest under "More providers" (open when one of them is chosen). */
+  // ---------- the speech brain's model ----------
+  /** The model this speech brain uses: the one picked, else its default. */
+  function modelOf(b) {
+    const picked = (connect['front:' + b.id] || {}).model;
+    if (picked) return picked;
+    if (b.defaultModel) return b.defaultModel;
+    if (b.id === 'ollama') return vals.ollamaModel || '';
+    if (b.id === 'gemini') return vals.geminiModel || 'gemini-flash-latest';
+    if (b.id === 'anthropic') return vals.anthropicModel || '';
+    if (b.id === 'openai') return vals.openaiModel || '';
+    return '';
+  }
+  function modelSum(b) {
+    const m = modelOf(b), note = ((brainTest['front:' + b.id] || {}).models || []).find((x) => x.id === m);
+    return `<span class="sel-sum"><span>${m ? esc(m) + (note && note.note ? ` · <span class="faint">${esc(note.note)}</span>` : '') : 'No model picked yet'}</span><button type="button" class="link" data-model-change="${b.id}">Change model</button></span>`;
+  }
+  function modelList(b) {
+    if (b.id === 'ollama') return oll.models.map((m) => ({ id: m.name, note: `${(m.size / 1e9 || 0).toFixed(1)} GB · local/private` }));
+    return (brainTest['front:' + b.id] || {}).models || null;
+  }
+  function modelBody(b) {
+    const key = 'front:' + b.id, t = brainTest[key] || {}, list = modelList(b), cur = modelOf(b);
+    let rows;
+    if (b.id === 'ollama' && !oll.running) rows = '<p class="faint">Ollama isn’t running. Set it up first (Set up… on its card).</p>';
+    else if (!list && t.busy) rows = '<p class="faint">Loading the models…</p>';
+    else if (!list) rows = `<p class="connect-msg bad">${esc(t.message || 'Couldn’t load the models.')}</p><button type="button" class="btn soft sm" data-connect="${key}">Set up…</button>`;
+    else rows = `${list.length > 8 ? '<input class="m-q" data-msearch type="search" placeholder="Search models…" autocomplete="off" spellcheck="false">' : ''}
+      <div class="m-list">${list.map((m) => `<button type="button" class="m-row${m.id === cur ? ' on' : ''}" data-pick-model="${esc(m.id)}"><span class="radio" aria-hidden="true"></span><span class="m-id">${esc(m.id)}</span>${m.note ? `<span class="m-note">${esc(m.note)}</span>` : ''}</button>`).join('') || '<p class="faint">No models yet.</p>'}</div>`;
+    const pulls = b.id === 'ollama' && oll.running ? `<div class="oll-picks">${oll.pull ? `<span class="nano-bar"><i style="width:${oll.pull.total ? Math.round(oll.pull.completed / oll.pull.total * 100) : 0}%"></i></span><span class="nano-pct">${esc(oll.pull.model)}</span>` : OLL_PICKS.filter(([id]) => !oll.models.some((m) => m.name === id)).map(([id, n, gb]) => `<button type="button" class="btn soft sm" data-oll="pull" data-model="${id}">Get ${n} · ${gb}</button>`).join('')}</div>` : '';
+    return `<div class="m-pick">${rows}${pulls}</div>`;
+  }
+  function openModels(id) {
+    const b = FRONT.find((x) => x.id === id); if (!b) return;
+    const key = 'front:' + id;
+    if (id === 'ollama') { if (!oll.checked) act('live:ollama', { op: 'status' }); }
+    else if (!(brainTest[key] || {}).models) { brainTest[key] = { busy: true }; act('live:brain-test', { id: key, values: { listOnly: true } }); }
+    openModal('model', id);
+  }
   // ---------- the settings modal ----------
   let modal = null;   // { kind: 'stt' | 'tts' | 'rt' | 'front' | 'agent', id }
   function modalFor(kind, id) {
@@ -550,6 +590,7 @@
     if (kind === 'tts') { const p = TTS.find((x) => x.id === id); return p && { title: `${p.label} · Voice`, mark: brainMark(p), body: ttsPanel(p) }; }
     if (kind === 'rt') { const p = REALTIME.find((x) => x.id === id); return p && { title: `${p.label} · Ready-made voice`, mark: brainMark(p), body: rtPanel(p) }; }
     if (kind === 'front') { const b = FRONT.find((x) => x.id === id); return b && { title: `${b.label} · Speech brain`, mark: brainMark(b), body: id === 'nano' ? nanoBody() : id === 'ollama' ? ollamaBody() : connectPanel(b, 'front:' + b.id) }; }
+    if (kind === 'model') { const b = FRONT.find((x) => x.id === id); return b && { title: `${b.label} · Model`, mark: brainMark(b), body: modelBody(b) }; }
     if (kind === 'agent') { const b = BRAINS.find((x) => x.id === id); return b && { title: `${b.label} · Harness agent`, mark: brainMark(b), body: connectPanel(b, b.id) }; }
     return null;
   }
@@ -806,6 +847,14 @@
       if (!on.has(vals.liveBrain)) patch.liveBrain = [...on][0];
       save(patch);
     }
+    else if (d.modelChange) { openModels(d.modelChange); return; }
+    else if (d.pickModel) {
+      const id = modal && modal.id, key = 'front:' + id; if (!id) return;
+      connect[key] = { ...(connect[key] || {}), model: d.pickModel };
+      if (id === 'ollama') save({ ollamaModel: d.pickModel });
+      act('live:model', { id: key, model: d.pickModel });
+      rerenderPanes(); return;
+    }
     else if ('nanoDl' in d) { nanoDownload(); return; }
     else if ('orConnect' in d) { act('live:openrouter-connect'); brainTest['front:openrouter'] = { busy: true }; brainNews('front:openrouter'); return; }
     else if (d.oll) { oll.msg = d.oll === 'test' ? { message: 'Testing…' } : null; act('live:ollama', { op: d.oll, model: d.oll === 'test' ? (document.querySelector('select[data-oll-model]') || {}).value : d.model }); if (d.oll === 'pull') oll.pull = { model: d.model, completed: 0, total: 0, status: 'starting' }; }
@@ -929,6 +978,7 @@
     if (e.target.matches('select[data-vmic]')) { save({ liveStt: { ...(vals.liveStt || {}), mic: e.target.value } }); act('live:voice-save', { values: { stt: vals.liveStt } }); }
   });
   document.addEventListener('input', (e) => {
+    if (e.target.matches('input[data-msearch]')) { const q = e.target.value.trim().toLowerCase(); e.target.parentElement.querySelectorAll('.m-row').forEach((x) => { x.hidden = !!q && !x.textContent.toLowerCase().includes(q); }); }
     if (e.target.matches('.lp-q')) { const q = e.target.value.trim().toLowerCase(); e.target.parentElement.querySelectorAll('[data-lp-pick]').forEach((x) => { x.hidden = q && !x.textContent.toLowerCase().includes(q); }); return; }
     if (e.target.matches('input[data-vfilter-text]')) { vstate.filterText = e.target.value; const q = e.target.value.toLowerCase(); e.target.closest('[data-vpanel]').querySelectorAll('.voice-row').forEach((r) => { r.hidden = q && !r.textContent.toLowerCase().includes(q) && !(r.dataset.lang || '').includes(q); }); return; }
     if (e.target.matches('input[data-vspeed]')) { const l = document.getElementById('spd-v'); if (l) l.textContent = e.target.value + '×'; } });
@@ -1194,7 +1244,7 @@
           break;
         }
         case 'reactor': if (Array.isArray(e.harnesses)) { harnesses = e.harnesses; if (loaded) rerenderPanes(); } break;
-        case 'live-brain': brainTest[e.id] = e; brainNews(e.id); break;
+        case 'live-brain': brainTest[e.id] = e; brainNews(e.id); if (modal && modal.kind === 'model') renderModal(); { const fb = FRONT.find((x) => 'front:' + x.id === e.id); if (fb && e.models) document.querySelectorAll(`[data-b="${e.id}"] .sel-sum`).forEach((el) => { el.outerHTML = modelSum(fb); }); } break;
         case 'live-restart': health('Restart Jarvis to use the new speech brain (Settings → System)', true); break;
         case 'live-voices': vstate.voices[e.provider] = e.voices || vstate.voices[e.provider] || []; vstate.msg['tts:' + e.provider] = { ok: e.ok, message: e.message }; rerenderPanes(); break;
         case 'live-preview': {

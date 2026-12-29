@@ -34,6 +34,7 @@ const DEFAULTS = {
 
   // Brain: "auto" picks Claude Code, then the Anthropic API, then Gemini, then Ollama.
   brainProvider: 'auto',          // auto | claude-code | anthropic | gemini | ollama | reactor
+  reactorModel: '',               // with brainProvider reactor: a model over the agent's profile's (Speech brain › Gemini CLI)
   reactorAgent: '',               // with brainProvider reactor: the Reactor agent (~/.jarvis/reactor.json) this assistant runs on
   model: 'sonnet',                // Claude Code model alias
   effort: 'low',
@@ -197,6 +198,7 @@ function sanitize(cfg) {
     cfg[k] = typeof cfg[k] === 'string' && cfg[k].trim() ? cfg[k].trim() : DEFAULTS[k];
   }
   if (!/^https?:\/\/[^\s]+$/.test(cfg.ollamaUrl)) cfg.ollamaUrl = DEFAULTS.ollamaUrl;
+  cfg.reactorModel = typeof cfg.reactorModel === 'string' && /^[\w.:\/-]{0,80}$/.test(cfg.reactorModel.trim()) ? cfg.reactorModel.trim() : '';
   cfg.reactorAgent = typeof cfg.reactorAgent === 'string' && /^[a-z][a-z0-9-]{0,39}$/.test(cfg.reactorAgent.trim()) ? cfg.reactorAgent.trim() : '';
   cfg.userName = typeof cfg.userName === 'string' ? cfg.userName.trim().slice(0, 40) : '';
   cfg.voiceMuted = cfg.voiceMuted === true;

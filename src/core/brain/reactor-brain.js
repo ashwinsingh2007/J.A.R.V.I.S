@@ -20,6 +20,7 @@ class ReactorBrain extends EventEmitter {
     this.label = `reactor · ${this.agent}`;
     this.onEvent = (job, e) => { if (this.job && job.id === this.job.id) this.handle(job, e); };
     host.get().on('event', this.onEvent);
+    host.setModel(this.agent, cfg.reactorModel || '');
     this.persona();
   }
 

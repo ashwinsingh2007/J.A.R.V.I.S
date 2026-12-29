@@ -91,7 +91,7 @@ function sidecarPath() {
 
 // ---------- the window's settings (web/live.js) ----------
 // What the window may read and change. Keys are stored encrypted (secrets.js) and never sent back.
-const LIVE_KEYS = ['onboarded', 'userName', 'themeMode', 'liveLook', 'liveAccent', 'liveHud', 'liveBrain', 'liveBrains', 'liveFrontline', 'liveFrontlineChosen', 'liveVoiceMode', 'liveQuiet', 'liveTts', 'liveStt', 'liveRealtime', 'brainProvider', 'reactorAgent',
+const LIVE_KEYS = ['onboarded', 'userName', 'themeMode', 'liveLook', 'liveAccent', 'liveHud', 'liveBrain', 'liveBrains', 'liveFrontline', 'liveFrontlineChosen', 'liveVoiceMode', 'liveQuiet', 'liveTts', 'liveStt', 'liveRealtime', 'brainProvider', 'reactorAgent', 'reactorModel', 'anthropicModel', 'geminiModel', 'openaiModel',
   'voiceMuted', 'voiceVolume', 'ollamaModel', 'ttsEngine', 'kokoroVoice', 'kokoroSpeed', 'sttEngine', 'requireEndWord', 'model'];
 
 function liveSend() {
@@ -232,6 +232,16 @@ async function liveAction(name, msg = {}) {
       return;
     }
     case 'live:brain-test': hub.send('live-brain', { id: msg.id, ...(await brains().test(String(msg.id), msg.values || {}, { testKey })) }); return;
+    case 'live:model': {
+      // The speech brain's model: kept per brain; used now when that brain is the one Jarvis talks with.
+      const id = String(msg.id || ''), was = JSON.stringify(brains().frontlinePatch(cfg.liveFrontline) || {});
+      brains().save(id, { model: String(msg.model || '') });
+      if (id === 'front:' + cfg.liveFrontline) setupSave(brains().frontlinePatch(cfg.liveFrontline) || {});
+      Object.assign(cfg, C.load());
+      liveSend();
+      if (cfg.onboarded && JSON.stringify(brains().frontlinePatch(cfg.liveFrontline) || {}) !== was) hub.send('live-restart', { why: 'brain' });
+      return;
+    }
     case 'live:brain-save': brains().save(String(msg.id), msg.values || {}); Object.assign(cfg, C.load()); liveSend(); return;
     case 'live:voices': hub.send('live-voices', { provider: msg.provider, ...(await voices().voices(String(msg.provider), msg.values || {})) }); return;
     case 'live:preview': hub.send('live-preview', { provider: msg.provider, voice: msg.voice, ...(await voices().preview(String(msg.provider), String(msg.voice || ''), msg.speed, msg.values || {})) }); return;
