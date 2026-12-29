@@ -92,18 +92,36 @@
     ollamaUrl: { label: 'Ollama URL', ph: 'http://127.0.0.1:11434' },
     model: { label: 'Model', ph: 'Test to load the list, or type one' },
   };
-  const VOICES = [
-    { id: 'kokoro', label: 'Kokoro', hint: 'Natural voice, on this computer' },
-    { id: 'native', label: 'System voice', hint: platform === 'win32' ? 'Windows’ built-in voices' : 'macOS’s built-in voices' },
-    { id: 'edge', label: 'Edge voices', hint: 'Online, many languages' },
-    { id: 'elevenlabs', label: 'ElevenLabs', hint: 'Online, needs your key' },
+  // Jarvis's voice (TTS) and listening (STT) providers (live-voice.js does the work).
+  const TTS = [
+    { id: 'elevenlabs', label: 'ElevenLabs', mono: '11', desc: 'Most natural; your own cloned voices too', key: 'elevenLabsApiKey' },
+    { id: 'fish', label: 'Fish Audio', mono: 'FA', desc: 'Expressive voices, a big library, clones', key: 'fishApiKey' },
+    { id: 'cartesia', label: 'Cartesia', mono: 'CA', desc: 'Very low delay, made for live voice', key: 'cartesiaApiKey' },
+    { id: 'deepgram', label: 'Deepgram Aura', mono: 'DG', desc: 'Fast, clear English voices', key: 'deepgramApiKey' },
+    { id: 'openai', label: 'OpenAI', logo: 'openai', brand: 'var(--fg)', desc: 'Steerable voices that speak Hindi too', key: 'openaiApiKey' },
+    { id: 'google', label: 'Google Cloud', mono: 'G', desc: 'Many Indian English and Hindi voices', key: 'googleCloudApiKey' },
+    { id: 'azure', label: 'Azure Speech', mono: 'Az', desc: 'Neural voices, many Indian ones', key: 'azureSpeechKey', region: true },
+    { id: 'edge', label: 'Edge voices', mono: 'E', desc: 'Microsoft neural voices, free, online' },
+    { id: 'system', label: 'System voice', mono: '⌘', desc: platform === 'win32' ? 'Windows’ own voices, offline' : 'macOS’s own voices, offline' },
+    { id: 'kokoro', label: 'Kokoro', mono: 'K', desc: 'Natural, on this computer, private' },
   ];
+  const STT = [
+    { id: 'deepgram', label: 'Deepgram', mono: 'DG', desc: 'Fast and accurate; Hindi and Hinglish', key: 'deepgramApiKey' },
+    { id: 'elevenlabs', label: 'ElevenLabs Scribe', mono: '11', desc: 'Very accurate, many languages', key: 'elevenLabsApiKey' },
+    { id: 'openai', label: 'OpenAI Whisper', logo: 'openai', brand: 'var(--fg)', desc: 'OpenAI’s transcription API', key: 'openaiApiKey' },
+    { id: 'assemblyai', label: 'AssemblyAI', mono: 'AA', desc: 'Accurate, detects the language', key: 'assemblyaiApiKey' },
+    { id: 'google', label: 'Google Cloud', mono: 'G', desc: 'Hindi and Indian English', key: 'googleCloudApiKey' },
+    { id: 'whisper', label: 'Whisper (local)', mono: 'W', desc: 'On this computer, private, no key' },
+    { id: 'system', label: platform === 'win32' ? 'Windows speech' : 'Apple speech', mono: '⌘', desc: 'Built in; used by the classic voice' },
+  ];
+  const LANGS = [['', 'Auto'], ['hinglish', 'Hinglish'], ['hi', 'Hindi'], ['en', 'English']];
+  const vstate = { ttsOpen: '', sttOpen: '', voices: {}, msg: {}, filter: 'all', mics: [], heard: '', level: 0 };
   let connectOpen = '', brainTest = {};
   const STEPS = ['Welcome', 'Appearance', 'Brain', 'Voice & Listening', 'Permissions', 'Ready'];
 
   // ---------- state ----------
   const vals = { userName: '', themeMode: 'system', liveLook: 'classic', liveAccent: 'theme', liveHud: 'original', liveBrain: 'claude-code', liveBrains: ['claude-code'], liveFrontline: 'claude-code', ttsEngine: 'kokoro', requireEndWord: false, onboarded: false, voiceMuted: false };
-  let loaded = false, connect = {}, claude = {}, harnesses = [], micPerm = '', jState = 'booting', sessions = [], approvals = [], history = [], turns = [];
+  let loaded = false, keysSaved = {}, azureRegion = '', connect = {}, claude = {}, harnesses = [], micPerm = '', jState = 'booting', sessions = [], approvals = [], history = [], turns = [];
   let step = 0, visited = new Set([0]);
   const orbs = {};   // canvas id -> LiveOrb
 
@@ -270,11 +288,22 @@
         <section class="msec"><h2>Background: who does the work</h2><p class="desc">The agents the frontline hands tasks to. Turn on several and mark a default; say “Gemini se karo” to pick another.</p>
           <div class="msec-body"><div class="brains">${back}</div></div></section>`;
     },
-    voice: () => `<section><div class="label">Jarvis’s voice</div><div class="tiles c4">${VOICES.map((v) => tile({ on: vals.ttsEngine === v.id, art: waveArt(v.id), name: v.label, hint: v.hint, data: `data-tts="${v.id}"` })).join('')}</div></section>`,
-    listening: () => `<section><div class="label">When to answer</div><div class="tiles c2" style="max-width:560px">
+    voice: () => {
+      const t = vals.liveTts || {};
+      return `<section class="msec"><h2>Jarvis’s voice</h2><p class="desc">Who speaks the answers. Pick one, add its key if it needs one, then play the voices and choose.</p>
+        <div class="msec-body"><div class="brains">${TTS.map((p) => providerTile(p, 'tts', t.provider === p.id)).join('')}</div>
+        ${vstate.ttsOpen ? ttsPanel(TTS.find((p) => p.id === vstate.ttsOpen)) : ''}</div></section>`;
+    },
+    stt: () => {
+      const t = vals.liveStt || {};
+      return `<section class="msec"><h2>Listening</h2><p class="desc">Who turns your speech into words. Test it with your mic: say something in Hinglish.</p>
+        <div class="msec-body"><div class="brains">${STT.map((p) => providerTile(p, 'stt', t.provider === p.id)).join('')}</div>
+        ${vstate.sttOpen ? sttPanel(STT.find((p) => p.id === vstate.sttOpen)) : ''}</div></section>`;
+    },
+    listening: () => `${PANES.stt()}<section class="msec"><h2>When to answer</h2><div class="msec-body"><div class="tiles c2" style="max-width:560px">
       ${tile({ on: !vals.requireEndWord, art: earArt(false), name: 'When I pause', hint: 'Answer as soon as you stop talking', data: 'data-endword="0"' })}
-      ${tile({ on: !!vals.requireEndWord, art: earArt(true), name: 'When I say “over”', hint: 'Wait for the end word, for long thoughts', data: 'data-endword="1"' })}</div></section>
-      <section><div class="label">Wake word</div><div class="tiles c2" style="max-width:560px">${tile({ on: true, art: `<span style="font:600 22px var(--font-serif);color:var(--accent-strong)">“Jarvis”</span>`, name: 'Say “Jarvis, wake up”', hint: 'Speech is heard on this computer (Whisper)', data: 'data-noop' })}</div></section>`,
+      ${tile({ on: !!vals.requireEndWord, art: earArt(true), name: 'When I say “over”', hint: 'Wait for the end word, for long thoughts', data: 'data-endword="1"' })}</div></div></section>
+      <section class="msec"><h2>Wake word</h2><div class="tiles c2" style="max-width:560px">${tile({ on: true, art: `<span style="font:600 22px var(--font-serif);color:var(--accent-strong)">“Jarvis”</span>`, name: 'Say “Jarvis, wake up”', hint: 'Speech is heard on this computer (Whisper)', data: 'data-noop' })}</div></section>`,
     permissions: () => `<section><div class="tiles c3" style="max-width:760px">
       ${tile({ on: micPerm === 'granted', art: micArt(), name: 'Microphone', hint: micPerm === 'granted' ? 'Allowed' : micPerm === 'denied' ? 'Blocked: allow it in System Settings → Privacy' : 'Needed to hear you', chip: micPerm === 'granted' ? null : { text: 'ALLOW' }, data: 'data-perm="mic"' })}
       ${tile({ on: !!claude.loggedIn, art: `<span class="mono">CC</span>`, name: 'Claude Code', hint: claude.loggedIn ? 'Signed in on this computer' : claude.installed ? 'Run “claude” once in a terminal to sign in' : 'Not installed', data: 'data-noop' })}</div></section>`,
@@ -314,6 +343,96 @@
     if (panel) panel.querySelectorAll('input[data-field], select[data-field]').forEach((i) => { if (i.value.trim()) out[i.dataset.field] = i.value.trim(); });
     return out;
   }
+  function providerTile(p, kind, chosen) {
+    const keyed = !p.key || (keysSaved[p.key]);
+    const st = !p.key ? { text: p.id === 'kokoro' || p.id === 'whisper' ? 'On this computer' : 'Built in', st: 'ok' } : keyed ? { text: 'Key saved', st: 'ok' } : { text: 'Needs a key', st: 'off' };
+    const open = (kind === 'tts' ? vstate.ttsOpen : vstate.sttOpen) === p.id;
+    return `<div class="brain${chosen ? ' on' : ''}" data-b="${kind}:${p.id}">
+      <button type="button" class="brain-main" data-prov="${kind}:${p.id}" aria-pressed="${chosen}">
+        <span class="brain-top">${brainMark(p)}<span class="radio" aria-hidden="true"></span></span>
+        <span class="name">${esc(p.label)}</span><span class="brain-desc">${esc(p.desc)}</span>
+        <span class="brain-st ${st.st}"><i></i>${esc(st.text)}</span></button>
+      <span class="brain-acts"><button type="button" class="link" data-vopen="${kind}:${p.id}">${open ? 'Close' : kind === 'tts' ? 'Voices…' : 'Set up & test…'}</button></span></div>`;
+  }
+  function keyField(p) {
+    if (!p.key) return '';
+    return `<label class="cf"><span class="label">${esc(p.label)} API key</span><input data-vkey="${p.key}" type="password" autocomplete="off" placeholder="${keysSaved[p.key] ? 'Saved in your keychain' : 'Paste your key'}"></label>`
+      + (p.region ? `<label class="cf"><span class="label">Azure region</span><input data-vregion type="text" autocomplete="off" placeholder="e.g. centralindia" value="${esc(azureRegion)}"></label>` : '');
+  }
+  function ttsPanel(p) {
+    const t = vals.liveTts || {}, list = vstate.voices[p.id] || [], m = vstate.msg['tts:' + p.id];
+    const shown = list.filter((v) => vstate.filter === 'all' || (vstate.filter === 'hi' ? /hi|hindi|india/i.test(v.lang + ' ' + v.name) : /^en|english/i.test(v.lang)));
+    return `<div class="connect card voice-panel" data-vpanel="tts:${p.id}">
+      <div class="connect-fields">${keyField(p)}<label class="cf"><span class="label">Speed · <b id="spd-v">${(t.provider === p.id ? t.speed : 1) || 1}×</b></span><input data-vspeed type="range" min="0.7" max="1.4" step="0.05" value="${(t.provider === p.id ? t.speed : 1) || 1}"></label></div>
+      <div class="connect-acts"><button type="button" class="btn primary" data-vload="${p.id}">${list.length ? 'Reload voices' : 'Load voices'}</button>
+        <span class="seg">${[['all', 'All'], ['hi', 'Hindi'], ['en', 'English']].map(([v, l]) => `<button type="button" data-vfilter="${v}" class="${vstate.filter === v ? 'on' : ''}">${l}</button>`).join('')}</span>
+        <span class="connect-msg ${m ? (m.ok ? 'ok' : 'bad') : ''}">${esc(m ? m.message : 'Play any voice with a Hinglish line; pick the one you like.')}</span></div>
+      ${shown.length ? `<div class="voice-list">${shown.slice(0, 120).map((v) => { const on = t.provider === p.id && t.voice === v.id;
+        return `<div class="voice-row${on ? ' on' : ''}"><button type="button" class="play" data-vplay="${p.id}|${esc(v.id)}" aria-label="Play ${esc(v.name)}">▶</button><span class="vn">${esc(v.name)}</span><span class="vl">${esc(v.lang || '')}${v.note ? ' · ' + esc(v.note) : ''}</span><button type="button" class="btn ${on ? 'primary' : 'soft'} sm" data-vuse="${p.id}|${esc(v.id)}">${on ? 'Chosen' : 'Use'}</button></div>`; }).join('')}</div>` : ''}
+    </div>`;
+  }
+  function sttPanel(p) {
+    const t = vals.liveStt || {}, m = vstate.msg['stt:' + p.id];
+    return `<div class="connect card" data-vpanel="stt:${p.id}">
+      <div class="connect-fields">${keyField(p)}
+        <label class="cf"><span class="label">Language</span><select data-vlang>${LANGS.map(([v, l]) => `<option value="${v}" ${(t.lang || '') === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+        <label class="cf"><span class="label">Microphone</span><select data-vmic>${(vstate.mics.length ? vstate.mics : [{ deviceId: '', label: 'System default' }]).map((d) => `<option value="${esc(d.deviceId)}" ${t.mic === d.deviceId ? 'selected' : ''}>${esc(d.label || 'Microphone')}</option>`).join('')}</select></label></div>
+      <div class="connect-acts">${p.id === 'system' ? '' : `<button type="button" class="btn primary" data-vhear="${p.id}">● Test mic (4 s)</button>`}<button type="button" class="btn soft" data-vsavestt="${p.id}">Use this</button>
+        <span class="meter"><i style="width:${Math.round(vstate.level * 100)}%"></i></span>
+        <span class="connect-msg ${m ? (m.ok ? 'ok' : 'bad') : ''}">${esc(m ? m.message : p.id === 'system' ? 'Used by the classic voice; test it by talking to Jarvis.' : 'Press Test and talk for four seconds.')}</span></div>
+      ${vstate.heard ? `<div class="heard">“${esc(vstate.heard)}”</div>` : ''}
+    </div>`;
+  }
+  function vValues(panel) {
+    const out = {}; if (!panel) return out;
+    panel.querySelectorAll('input[data-vkey]').forEach((i) => { if (i.value.trim()) out[i.dataset.vkey] = i.value.trim(); });
+    const r = panel.querySelector('input[data-vregion]'); if (r && r.value.trim()) out.azureSpeechRegion = r.value.trim();
+    return out;
+  }
+  async function listMics() {
+    try { vstate.mics = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === 'audioinput'); } catch { vstate.mics = []; }
+  }
+  /** Four seconds from the chosen mic, sent to the provider; the level shows while it records. */
+  async function micTest(provider, panel) {
+    const msgEl = panel.querySelector('.connect-msg'), meter = panel.querySelector('.meter i');
+    const mic = (panel.querySelector('select[data-vmic]') || {}).value || '';
+    let stream;
+    try { stream = await navigator.mediaDevices.getUserMedia({ audio: mic ? { deviceId: { exact: mic } } : true }); }
+    catch (e) { msgEl.className = 'connect-msg bad'; msgEl.textContent = 'No microphone: allow it in Permissions.'; return; }
+    await listMics();
+    const ctx = new AudioContext(), an = ctx.createAnalyser(); ctx.createMediaStreamSource(stream).connect(an);
+    const buf = new Uint8Array(an.fftSize), rec = new MediaRecorder(stream, { mimeType: 'audio/webm;codecs=opus' }), parts = [];
+    rec.ondataavailable = (e) => parts.push(e.data);
+    msgEl.className = 'connect-msg'; msgEl.textContent = 'Listening… say something.';
+    const tick = setInterval(() => { an.getByteTimeDomainData(buf); let m = 0; for (const v of buf) m = Math.max(m, Math.abs(v - 128)); meter.style.width = Math.min(100, m / 1.28 * 1.5) + '%'; }, 60);
+    rec.start();
+    await new Promise((r) => setTimeout(r, 4000));
+    rec.stop(); await new Promise((r) => { rec.onstop = r; });
+    clearInterval(tick); meter.style.width = '0%'; stream.getTracks().forEach((t) => t.stop()); ctx.close();
+    const b = await new Blob(parts, { type: 'audio/webm' }).arrayBuffer();
+    let bin = ''; const u = new Uint8Array(b); for (let i = 0; i < u.length; i += 0x8000) bin += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000));
+    msgEl.textContent = 'Turning it into words…';
+    act('live:hear', { provider, audio: btoa(bin), lang: (panel.querySelector('select[data-vlang]') || {}).value || '', values: vValues(panel) });
+  }
+  function voiceClick(e) {
+    const b = e.target.closest('button'); if (!b) return false;
+    const d = b.dataset, panel = b.closest('[data-vpanel]');
+    if (d.prov) {
+      const [kind, id] = d.prov.split(':');
+      if (kind === 'tts') { vstate.ttsOpen = id; save({ liveTts: { ...(vals.liveTts || {}), provider: id } }); }
+      else { vstate.sttOpen = id; save({ liveStt: { ...(vals.liveStt || {}), provider: id } }); listMics().then(rerenderPanes); }
+      act('live:voice-save', { values: kind === 'tts' ? { tts: vals.liveTts } : { stt: vals.liveStt } });
+      return true;
+    }
+    if (d.vopen) { const [kind, id] = d.vopen.split(':'); if (kind === 'tts') vstate.ttsOpen = vstate.ttsOpen === id ? '' : id; else { vstate.sttOpen = vstate.sttOpen === id ? '' : id; listMics().then(rerenderPanes); } return true; }
+    if (d.vload) { vstate.msg['tts:' + d.vload] = { ok: true, message: 'Loading voices…' }; act('live:voices', { provider: d.vload, values: vValues(panel) }); const vv = vValues(panel); if (Object.keys(vv).length) act('live:voice-save', { values: vv }); return true; }
+    if (d.vfilter) { vstate.filter = d.vfilter; return true; }
+    if (d.vplay) { const [prov, voice] = d.vplay.split('|'); b.textContent = '…'; act('live:preview', { provider: prov, voice, speed: +(panel.querySelector('input[data-vspeed]') || {}).value || 1, values: vValues(panel) }); return 'keep'; }
+    if (d.vuse) { const [prov, voice] = d.vuse.split('|'); const speed = +(panel.querySelector('input[data-vspeed]') || {}).value || 1; save({ liveTts: { provider: prov, voice, speed } }); act('live:voice-save', { values: { ...vValues(panel), tts: vals.liveTts } }); return true; }
+    if (d.vhear) { micTest(d.vhear, panel); return 'keep'; }
+    if (d.vsavestt) { save({ liveStt: { provider: d.vsavestt, lang: panel.querySelector('select[data-vlang]').value, mic: panel.querySelector('select[data-vmic]').value } }); act('live:voice-save', { values: { ...vValues(panel), stt: vals.liveStt } }); vstate.msg['stt:' + d.vsavestt] = { ok: true, message: 'Saved.' }; return true; }
+    return false;
+  }
   function waveArt(id) {
     const amp = { kokoro: 14, native: 9, edge: 11, elevenlabs: 16 }[id] || 10;
     let d = 'M4 40'; for (let x = 4; x <= 96; x += 4) d += ` L${x} ${(40 + Math.sin(x / 6 + amp) * amp * Math.sin(x / 31 * Math.PI)).toFixed(1)}`;
@@ -327,6 +446,7 @@
 
   // One click handler for every pane, wherever it is shown.
   function paneClick(e) {
+    const v = voiceClick(e); if (v === 'keep') return; if (v) { rerenderPanes(); return; }
     const b = e.target.closest('button'); if (!b || b.disabled) return;
     const d = b.dataset;
     if (d.mode) save({ themeMode: d.mode });
@@ -373,7 +493,7 @@
         <canvas id="welcome-orb" class="hero-orb" aria-hidden="true"></canvas></div>`,
     Appearance: () => `<h1>Make it yours</h1><p class="lead">Pick a theme, an accent colour and how Jarvis looks while it listens and talks.</p>${PANES.appearance()}`,
     Brain: () => `<h1>Who does the work?</h1><p class="lead">Jarvis hands your requests to the brains you turn on. Pick one or several and mark a default; connect any that weren’t found right here.</p>${PANES.brain()}`,
-    'Voice & Listening': () => `<h1>Voice and listening</h1><p class="lead">How Jarvis sounds, and when it answers.</p>${PANES.voice()}${PANES.listening()}`,
+    'Voice & Listening': () => `<h1>Voice and listening</h1><p class="lead">How Jarvis sounds, how it hears you, and when it answers.</p>${PANES.voice()}${PANES.listening()}`,
     Permissions: () => `<h1>Permissions</h1><p class="lead">Jarvis needs the microphone to hear you. Nothing is recorded or sent anywhere to listen.</p>${PANES.permissions()}`,
   };
   const HINTS = { Welcome: 'Everything here can be changed later in Settings.', Appearance: 'The preview on the right is live.', Brain: 'Claude Code is the best tested. Several can be on at once.', Permissions: 'You can allow it later too.' };
@@ -389,7 +509,7 @@
     for (const id of ['welcome-orb', 'preview-orb']) orbOff(id);
     if (readyPage) { renderReady(); return; }
     orbOff('ready-orb');
-    $('ob-body').classList.toggle('wide', name === 'Appearance' || name === 'Brain');
+    $('ob-body').classList.toggle('wide', name === 'Appearance' || name === 'Brain' || name === 'Voice & Listening');
     $('ob-body').innerHTML = `<div class="label" style="margin-bottom:12px">Step ${step + 1} of ${STEPS.length}${step ? ' · ' + esc(name) : ''}</div>` + STEP_BODY[name]();
     $('ob-hint').textContent = HINTS[name] || '';
     $('ob-back').hidden = step === 0;
@@ -412,6 +532,7 @@
   $('ready-back').addEventListener('click', () => go(step - 1));
   $('ready-go').addEventListener('click', () => { $('ready-go').disabled = true; $('ready-go').textContent = 'Starting…'; act('live:finish'); });
   $('ob-body').addEventListener('click', paneClick);
+  document.addEventListener('input', (e) => { if (e.target.matches('input[data-vspeed]')) { const l = document.getElementById('spd-v'); if (l) l.textContent = e.target.value + '×'; } });
 
   // ---------- main window ----------
   let view = 'talk', setSection = 'voice';
@@ -538,13 +659,20 @@
         case 'live': {
           const first = !loaded; loaded = true;
           const wasOnboarded = vals.onboarded;
-          Object.assign(vals, e.values || {}); claude = e.claude || {}; connect = e.connect || {};
+          Object.assign(vals, e.values || {}); claude = e.claude || {}; connect = e.connect || {}; keysSaved = e.keys || {}; azureRegion = e.azureSpeechRegion || '';
           if (first || wasOnboarded !== vals.onboarded) render(); else { applyTheme(); rerenderPanes(); }
           break;
         }
         case 'reactor': if (Array.isArray(e.harnesses)) { harnesses = e.harnesses; if (loaded) rerenderPanes(); } break;
         case 'live-brain': brainTest[e.id] = e; brainNews(e.id); break;
         case 'live-restart': health('Restart Jarvis to use the new brain (Settings → System)', true); break;
+        case 'live-voices': vstate.voices[e.provider] = e.voices || vstate.voices[e.provider] || []; vstate.msg['tts:' + e.provider] = { ok: e.ok, message: e.message }; rerenderPanes(); break;
+        case 'live-preview': {
+          document.querySelectorAll('button[data-vplay]').forEach((x) => { x.textContent = '▶'; });
+          if (e.ok) { const a = new Audio(`data:${e.mime};base64,${e.data}`); a.play().catch(() => {}); } else { vstate.msg['tts:' + e.provider] = { ok: false, message: e.message }; rerenderPanes(); }
+          break;
+        }
+        case 'live-heard': vstate.heard = e.ok ? e.text : ''; vstate.msg['stt:' + e.provider] = { ok: e.ok, message: e.ok ? 'Heard you:' : e.message }; rerenderPanes(); break;
         case 'live-perm': micPerm = e.mic || ''; rerenderPanes(); break;
         case 'state': setState(e.state); break;
         case 'transcript':

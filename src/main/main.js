@@ -145,7 +145,7 @@ function liveState() {
 /** Theme for new windows; "system" resolved now (the page keeps following macOS). */
 // ---------- Jarvis Live (src/renderer/live) ----------
 // What the Live window may read and change. Keys, Telegram and the rest stay in Setup.
-const LIVE_KEYS = ['onboarded', 'userName', 'themeMode', 'liveLook', 'liveAccent', 'liveHud', 'liveBrain', 'liveBrains', 'liveFrontline', 'liveQuiet', 'brainProvider',
+const LIVE_KEYS = ['onboarded', 'userName', 'themeMode', 'liveLook', 'liveAccent', 'liveHud', 'liveBrain', 'liveBrains', 'liveFrontline', 'liveQuiet', 'liveTts', 'liveStt', 'brainProvider',
   'voiceMuted', 'voiceVolume', 'ttsEngine', 'kokoroVoice', 'kokoroSpeed', 'sttEngine', 'requireEndWord', 'model'];
 function liveSend() {
   if (!hud) return;
@@ -156,6 +156,8 @@ function liveSend() {
     claude: { installed: !!(f.claude && f.claude.path), loggedIn: !!(f.claude && f.claude.loggedIn), version: (f.claude && f.claude.version) || '' },
     platform: process.platform,
     connect: require('./live-brains').fieldsOf(c),
+    keys: require('./live-voice').keysSaved(c),
+    azureSpeechRegion: c.azureSpeechRegion,
   });
 }
 async function liveAction(name, msg = {}) {
@@ -206,6 +208,11 @@ async function liveAction(name, msg = {}) {
   }
   if (name === 'live:ui' && ['live', 'classic'].includes(msg.ui)) { C.save({ ui: msg.ui }); log(`live: switching to the ${msg.ui} window`); relaunch(); return; }
   if (name === 'live:restart') { relaunch(); return; }
+  // Voice and listening providers (live-voice.js): list voices, play a sample, transcribe a mic test.
+  if (name === 'live:voices') { hud.send('live-voices', { provider: msg.provider, ...(await require('./live-voice').voices(String(msg.provider), msg.values || {})) }); return; }
+  if (name === 'live:preview') { hud.send('live-preview', { provider: msg.provider, voice: msg.voice, ...(await require('./live-voice').preview(String(msg.provider), String(msg.voice || ''), msg.speed, msg.values || {})) }); return; }
+  if (name === 'live:hear') { hud.send('live-heard', { provider: msg.provider, ...(await require('./live-voice').hear(String(msg.provider), msg.audio, String(msg.lang || ''), msg.values || {})) }); return; }
+  if (name === 'live:voice-save') { require('./live-voice').save(msg.values || {}); Object.assign(cfg, C.load()); liveSend(); return; }
   if (name === 'live:finish') { C.save({ onboarded: true }); log('live: onboarding finished, restarting'); relaunch(); }
 }
 

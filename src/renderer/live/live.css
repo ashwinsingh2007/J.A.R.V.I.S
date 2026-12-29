@@ -309,3 +309,16 @@ footer.ob-foot .hint { flex: 1; font-size: 12px; color: var(--fg-muted); }
 .brain .radio { width: 18px; height: 18px; border-radius: 50%; border: 1.5px solid var(--border); }
 .brain.on .radio { border: 5px solid var(--accent); }
 .cf select { height: 38px; padding: 0 10px; border-radius: var(--r-sm); border: var(--line-w) solid var(--border); background: var(--bg-raised); color: var(--fg); font-family: var(--font-mono); font-size: 12.5px; }
+.voice-list { display: flex; flex-direction: column; max-height: 340px; overflow-y: auto; border: 1px solid var(--border); border-radius: var(--r-sm); }
+.voice-row { display: flex; align-items: center; gap: 12px; padding: 6px 10px; border-bottom: 1px solid var(--border); }
+.voice-row:last-child { border-bottom: 0; }
+.voice-row.on { background: var(--accent-soft); }
+.voice-row .play { width: 30px; height: 30px; border-radius: 50%; border: 1px solid var(--border); background: var(--bg-raised); color: var(--accent-strong); font-size: 11px; flex-shrink: 0; }
+.voice-row .play:hover { border-color: var(--accent); }
+.voice-row .vn { font-weight: 600; min-width: 120px; }
+.voice-row .vl { flex: 1; font-size: 12px; color: var(--fg-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.btn.sm { height: 28px; padding: 0 12px; font-size: 12px; }
+.cf input[type=range] { height: 30px; padding: 0; border: 0; background: none; box-shadow: none; }
+.meter { width: 90px; height: 6px; border-radius: 3px; background: var(--selected); overflow: hidden; }
+.meter i { display: block; height: 100%; width: 0; background: var(--accent); transition: width .06s; }
+.heard { font: 16px/1.5 var(--font-serif); color: var(--fg-doc); padding: 4px 2px; }
