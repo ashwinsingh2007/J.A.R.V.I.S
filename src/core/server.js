@@ -232,6 +232,7 @@ async function liveAction(name, msg = {}) {
       return;
     }
     case 'live:brain-test': hub.send('live-brain', { id: msg.id, ...(await brains().test(String(msg.id), msg.values || {}, { testKey })) }); return;
+    case 'live:autostart': hub.send('autostart', msg.on === undefined ? require('./autostart').status() : await require('./autostart').set(!!msg.on)); return;
     case 'live:sysinfo': hub.send('sysinfo', await require('./sysinfo').read()); return;
     case 'live:model': {
       // The speech brain's model: kept per brain; used now when that brain is the one Jarvis talks with.

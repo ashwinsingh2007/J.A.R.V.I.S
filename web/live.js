@@ -364,11 +364,15 @@
       ${tile({ on: micPerm === 'granted', art: micArt(), name: 'Microphone', hint: micPerm === 'granted' ? 'Allowed' : micPerm === 'denied' ? 'Blocked: click the icon left of the window title and allow the mic' : 'Needed to hear you', chip: micPerm === 'granted' ? null : { text: 'ALLOW' }, data: 'data-perm="mic"' })}
       ${tile({ on: !!claude.loggedIn, art: `<span class="mono">CC</span>`, name: 'Claude Code', hint: claude.loggedIn ? 'Signed in on this computer' : claude.installed ? 'Run “claude” once in a terminal to sign in' : 'Not installed', data: 'data-noop' })}</div></section>`,
     system: () => `<dl class="kv"><dt>Platform</dt><dd>${esc(platform)}</dd><dt>Claude Code</dt><dd>${esc(claude.version || 'not found')}</dd><dt>Settings file</dt><dd>~/.jarvis/config.json</dd><dt>Log</dt><dd>~/.jarvis/jarvis.log</dd></dl>
+      ${autostart.supported ? `<section style="margin-top:24px"><div class="label">Start at login</div>
+        <label class="switch-row"><input type="checkbox" id="autostart" ${autostart.on ? 'checked' : ''}><span><b>Start Jarvis when I log in</b><br><span class="faint">Runs Jarvis in the background (a launchd agent) and brings it back if it stops. Turn it off here any time.</span></span></label>
+        ${autostart.message ? `<p class="faint">${esc(autostart.message)}</p>` : ''}</section>` : ''}
       <section style="margin-top:24px"><div class="label">Window</div><button class="btn primary" type="button" id="restart">Restart Jarvis</button>
       <button class="btn" type="button" id="redo-onboarding">Run setup again</button></section>`,
   };
   // Gemini Nano: what this Chrome can do, and the download (it needs a click to start).
   const nano = { state: '', progress: 0, error: '', startedAt: 0, stuck: false };
+  let autostart = { supported: false, on: false, message: '' };
   const NANO_DISK_GB = 22;
   async function nanoCheck() { nano.state = window.Nano ? await window.Nano.availability() : 'no-api'; autoPickBrain(); rerenderPanes(); nanoBadge(); }
   /** Is this speech brain set up here (so it can be preselected)? */
@@ -974,6 +978,7 @@
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') document.querySelectorAll('.lp-pop').forEach((x) => { x.hidden = true; }); });
   document.addEventListener('toggle', (e) => { if (e.target.matches && e.target.matches('details.more-prov')) vstate.moreOpen[e.target.dataset.more] = e.target.open; }, true);
   document.addEventListener('change', (e) => {
+    if (e.target.id === 'autostart') { autostart.message = e.target.checked ? 'Turning it on…' : 'Turning it off…'; act('live:autostart', { on: e.target.checked }); }
     if (e.target.matches('select[data-oll-model]')) save({ ollamaModel: e.target.value, liveFrontline: 'ollama' });
     if (e.target.matches('select[data-vmic]')) { save({ liveStt: { ...(vals.liveStt || {}), mic: e.target.value } }); act('live:voice-save', { values: { stt: vals.liveStt } }); }
   });
@@ -1013,6 +1018,15 @@
     ].join('');
     $('sys-live').classList.toggle('off', !n);
   }
+  // ---------- The activity panel on the right: hide or show, remembered ----------
+  function applyRight() {
+    const hidden = localStorage.getItem('jarvis-right-hidden') === '1';
+    $('app').classList.toggle('right-hidden', hidden);
+    const t = $('right-toggle'), lbl = hidden ? 'Show the activity panel' : 'Hide the activity panel';
+    t.setAttribute('aria-label', lbl); t.title = lbl;
+  }
+  $('right-toggle').addEventListener('click', () => { localStorage.setItem('jarvis-right-hidden', localStorage.getItem('jarvis-right-hidden') === '1' ? '0' : '1'); applyRight(); });
+  applyRight();
   // ---------- main window ----------
   let view = 'home', setSection = 'voice';
   const SET_SECTIONS = [['voice', 'Voice'], ['listening', 'Listening'], ['frontline', 'Speech brain'], ['agents', 'Harness agents'], ['appearance', 'Appearance'], ['hud', 'HUD'], ['permissions', 'Permissions'], ['system', 'System']];
@@ -1112,6 +1126,7 @@
     Wake.onState = (w) => {
       const was = wakeState.state; wakeState = w;
       renderWakePill(w);
+      if (w.state !== was) homeStatus();
       if (w.state !== was && w.state === 'error') health(w.error, true);
     };
   }
@@ -1132,6 +1147,7 @@
     for (const id of ['orb', 'mini-orb', 'panel-orb']) if (orbs[id]) orbs[id].setState(jState);
     $('status').innerHTML = esc(STATUS[jState] || '');
     $('m-st').textContent = (STATUS[jState] || '').replace(/ —.*/, '');
+    homeStatus(); if (orbs['home-orb']) orbs['home-orb'].setState(jState);
     const off = jState === 'muted';
     $('mic-btn').classList.toggle('off', off);
     $('mic-btn').setAttribute('aria-label', off ? 'Turn the microphone on' : 'Turn the microphone off');
@@ -1268,12 +1284,31 @@
     $('hist-list').innerHTML = history.length ? history.slice().reverse().map((h) => `<div class="card"><div class="faint" style="font-size:11.5px">${esc(h.t ? new Date(h.t).toLocaleString() : '')}</div><div style="margin-top:4px"><strong>You:</strong> ${esc(h.you)}</div><div style="margin-top:4px;font-family:var(--font-serif);color:var(--fg-doc)">${esc(unmd(h.jarvis))}</div></div>`).join('') : '<div class="empty-note">Nothing yet.</div>';
   }
   /** Home: what needs you, what runs, recent results (canvases, finished sessions, last answers). */
+  /** Home's status line: what Jarvis is doing, or how to start talking. */
+  function homeStatus() {
+    const el = $('hh-status'); if (!el) return;
+    const w = wakeState.state;
+    const text = w === 'error' ? wakeState.error : w === 'awake' ? 'Listening… go ahead' : jState === 'idle' && w === 'listening' ? 'Listening for “Jarvis”. Say it, or press Talk' : STATUS[jState] || 'Ready';
+    el.textContent = text;
+    $('hh-dot').className = w === 'error' || jState === 'error' ? 'bad' : jState === 'thinking' || jState === 'speaking' || w === 'awake' ? 'busy' : jState === 'booting' ? 'off' : 'ok';
+  }
   function renderHome() {
     if (!$('v-home')) return;
     const d = new Date();
     $('home-date').textContent = d.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' });
     const h = d.getHours(), part = h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening';
     $('home-greet').textContent = vals.userName ? `${part}, ${vals.userName}` : part;
+    orbOn('home-orb', jState);
+    homeStatus();
+    const working0 = sessions.filter((x) => x.status === 'working');
+    const lastYou = [...msgs].reverse().find((m) => m.role === 'you');
+    const fb = FRONT.find((b) => b.id === vals.liveFrontline);
+    $('hh-glance').innerHTML = [
+      `<span class="chip grey">${working0.length ? `${working0.length} agent${working0.length === 1 ? '' : 's'} working` : 'No agents working'}</span>`,
+      approvals.length ? `<span class="chip warn">${approvals.length} need${approvals.length === 1 ? 's' : ''} you</span>` : '',
+      fb ? `<span class="chip grey">Speech brain: ${esc(fb.label)}</span>` : '',
+      lastYou ? `<span class="chip grey hh-last" title="${esc(lastYou.text)}">Last: “${esc(lastYou.text.slice(0, 60))}${lastYou.text.length > 60 ? '…' : ''}”</span>` : '',
+    ].join('');
     $('h-needs-n').textContent = approvals.length || '';
     $('h-needs').innerHTML = approvals.length ? approvals.map((a, i) => `<div class="h-row"><span class="dot warn"></span><div><strong>${esc(a.title || 'Allow this?')}</strong><span>${esc((a.agent || 'An agent') + (a.detail ? ' · ' + a.detail : ''))}</span></div><button class="btn primary sm" type="button" data-hi="${i}" data-allow="1">Allow</button><button class="btn soft sm" type="button" data-hi="${i}" data-allow="0">Not now</button></div>`).join('') : '<div class="empty-note">Nothing waiting for you.</div>';
     const working = sessions.filter((x) => x.status === 'working');
@@ -1282,7 +1317,7 @@
     const recent = [
       ...canvases.slice(-6).map((c) => ({ at: c.at || 0, html: `<div class="h-row"><span class="dot done"></span><div><strong>${esc(window.CanvasRender.summary(c))}</strong><span>${esc(c.ask || 'A canvas')}</span></div><button class="btn soft sm" type="button" data-hc="${esc(c.id)}">Open</button></div>` })),
       ...sessions.filter((x) => x.status !== 'working').slice(0, 4).map((x) => ({ at: 0, html: `<div class="h-row"><span class="dot idle"></span><div><strong>${esc(x.name)}</strong><span>${esc('Finished' + (x.ago ? ' · ' + x.ago : ''))}</span></div></div>` })),
-    ].sort((a, b) => b.at - a.at).slice(0, 6);
+    ].sort((a, b) => b.at - a.at).slice(0, 4);
     $('h-recent').innerHTML = recent.length ? recent.map((r) => r.html).join('') : '<div class="empty-note">Results from Jarvis and your agents show here.</div>';
   }
   $('v-home').addEventListener('click', (e) => {
@@ -1336,9 +1371,11 @@
           Object.assign(vals, e.values || {}); claude = e.claude || {}; connect = e.connect || {}; keysSaved = e.keys || {}; azureRegion = e.azureSpeechRegion || ''; sysInfo = e.system || {};
           if (first || wasOnboarded !== vals.onboarded) render(); else { applyTheme(); rerenderPanes(); }
           wakeConfig();
+          if (first) act('live:autostart');
           break;
         }
         case 'reactor': if (Array.isArray(e.harnesses)) { harnesses = e.harnesses; if (loaded) rerenderPanes(); } break;
+        case 'autostart': autostart = e; rerenderPanes(); break;
         case 'sysinfo': sys = e; if (view === 'system') renderSys(); break;
         case 'live-brain': brainTest[e.id] = e; brainNews(e.id); if (modal && modal.kind === 'model') renderModal(); { const fb = FRONT.find((x) => 'front:' + x.id === e.id); if (fb && e.models) document.querySelectorAll(`[data-b="${e.id}"] .sel-sum`).forEach((el) => { el.outerHTML = modelSum(fb); }); } break;
         case 'live-restart': health('Restart Jarvis to use the new speech brain (Settings → System)', true); break;
