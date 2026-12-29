@@ -142,7 +142,7 @@
   }
   const langOf = (el) => (el ? el.dataset.value || '' : '');
   const chromeTag = (t) => (t === 'hinglish' ? 'en-IN' : t || defaultLang());
-  const vstate = { modePicked: false, rtOpen: '', ttsOpen: '', sttOpen: '', voices: {}, msg: {}, filter: 'all', mics: [], heard: '', level: 0 };
+  const vstate = { moreOpen: {}, modePicked: false, rtOpen: '', ttsOpen: '', sttOpen: '', voices: {}, msg: {}, filter: 'all', mics: [], heard: '', level: 0 };
   let connectOpen = '', brainTest = {};
   const STEPS = ['Welcome', 'HUD', 'Voice & Listening', 'Brain', 'Agents', 'Permissions', 'Theme', 'Ready'];
   // A ready-made voice hears, thinks and speaks in one: no Brain step, and no Listening or Voice screens.
@@ -350,7 +350,7 @@
     stt: () => {
       const t = vals.liveStt || {};
       return `<section class="msec"><h2>Listening</h2><p class="desc">Who turns your speech into words. Test it with your mic: say something in your language.</p>
-        <div class="msec-body"><div class="brains dense">${STT.map((p) => { const on = (t.provider || 'chrome') === p.id; return providerTile(p, 'stt', on) + (on ? sttPanel(p) : ''); }).join('')}</div></div></section>`;
+        <div class="msec-body">${providerGrid(STT, 'stt', t.provider || 'chrome', ['chrome', 'deepgram', 'elevenlabs', 'openai'])}${sttPanel(STT.find((p) => p.id === (t.provider || 'chrome')) || STT[0])}</div></section>`;
     },
     listening: () => `${PANES.stt()}${vals.onboarded ? answerHtml() : ''}`,
     _answerUnused: () => `<section class="msec"><h2>When to answer</h2><div class="msec-body"><div class="tiles c2" style="max-width:560px">
@@ -485,7 +485,14 @@
   }
   function voiceTts(t) {
     return `<section class="msec"><h2>Jarvis’s voice</h2><p class="desc">Who speaks the answers. Chrome’s voices are free; others need a key. Play the voices and choose.</p>
-        <div class="msec-body"><div class="brains dense">${TTS.map((p) => { const on = (t.provider || 'chrome') === p.id; return providerTile(p, 'tts', on) + (on ? ttsPanel(p) : ''); }).join('')}</div></div></section>`;
+        <div class="msec-body">${providerGrid(TTS, 'tts', t.provider || 'chrome', ['chrome', 'elevenlabs', 'openai', 'deepgram'])}${ttsPanel(TTS.find((p) => p.id === (t.provider || 'chrome')) || TTS[0])}</div></section>`;
+  }
+  /** The main providers in a fixed grid, the rest under "More providers" (open when one of them is chosen). */
+  function providerGrid(list, kind, current, main) {
+    const top = list.filter((p) => main.includes(p.id)), more = list.filter((p) => !main.includes(p.id));
+    const open = vstate.moreOpen[kind] || more.some((p) => p.id === current);
+    return `<div class="brains">${top.map((p) => providerTile(p, kind, current === p.id)).join('')}</div>
+      ${more.length ? `<details class="more-prov" data-more="${kind}" ${open ? 'open' : ''}><summary>More providers <span class="faint">· ${more.length}</span></summary><div class="brains">${more.map((p) => providerTile(p, kind, current === p.id)).join('')}</div></details>` : ''}`;
   }
   function providerTile(p, kind, chosen) {
     const keyed = !p.key || (keysSaved[p.key]);
@@ -614,7 +621,7 @@
   function voiceClick(e) {
     const b = e.target.closest('button'); if (!b) return false;
     const d = b.dataset, panel = b.closest('[data-vpanel]');
-    if ('lpToggle' in d) { const pop = b.nextElementSibling; const open = pop.hidden; document.querySelectorAll('.lp-pop').forEach((x) => { x.hidden = true; }); pop.hidden = !open; b.setAttribute('aria-expanded', String(open)); if (open) { const q = pop.querySelector('.lp-q'); q.value = ''; pop.querySelectorAll('[data-lp-pick]').forEach((x) => { x.hidden = false; }); q.focus(); const on = pop.querySelector('.on'); if (on) on.scrollIntoView({ block: 'center' }); } return 'keep'; }
+    if ('lpToggle' in d) { const pop = b.nextElementSibling; const open = pop.hidden; document.querySelectorAll('.lp-pop').forEach((x) => { x.hidden = true; }); pop.hidden = !open; b.setAttribute('aria-expanded', String(open)); if (open) { const r = b.getBoundingClientRect(); pop.classList.toggle('up', r.bottom + 340 > innerHeight && r.top > 360); const q = pop.querySelector('.lp-q'); q.value = ''; pop.querySelectorAll('[data-lp-pick]').forEach((x) => { x.hidden = false; }); q.focus(); const on = pop.querySelector('.on'); if (on) on.scrollIntoView({ block: 'center' }); } return 'keep'; }
     if (d.lpPick !== undefined) {
       const lp = b.closest('[data-lp]'), btn = lp.querySelector('.lp-btn');
       btn.dataset.value = d.lpPick; btn.querySelector('span').textContent = langName(d.lpPick); btn.querySelector('small').textContent = d.lpPick && d.lpPick !== 'hinglish' ? d.lpPick : '';
@@ -737,7 +744,7 @@
     </div>`;
     if (m !== 'ready') return big;
     return big + `<section class="msec"><h2>Ready-made voice</h2><p class="desc">It still hands real work to your agents.</p>
-      <div class="msec-body"><div class="brains dense">${REALTIME.map((p) => { const on = (rt.provider || 'gemini-live') === p.id; return providerTile(p, 'rt', on) + (on ? rtPanel(p) : ''); }).join('')}</div></div></section>`;
+      <div class="msec-body"><div class="brains">${REALTIME.map((p) => providerTile(p, 'rt', (rt.provider || 'gemini-live') === p.id)).join('')}</div>${rtPanel(REALTIME.find((p) => p.id === (rt.provider || 'gemini-live')) || REALTIME[0])}</div></section>`;
   }
   const HINTS = { Welcome: 'Everything here can be changed later in Settings.', HUD: 'Try the states under the preview.', Brain: 'You can change it any time in Settings.', Theme: 'Optional: Continue keeps the default.', Agents: 'Claude Code is the best tested. Several can be on at once.', Permissions: 'You can allow it later too.' };
 
@@ -797,6 +804,7 @@
   $('ob-body').addEventListener('click', paneClick);
   document.addEventListener('click', (e) => { if (!e.target.closest('[data-lp]')) document.querySelectorAll('.lp-pop').forEach((x) => { x.hidden = true; }); });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') document.querySelectorAll('.lp-pop').forEach((x) => { x.hidden = true; }); });
+  document.addEventListener('toggle', (e) => { if (e.target.matches && e.target.matches('details.more-prov')) vstate.moreOpen[e.target.dataset.more] = e.target.open; }, true);
   document.addEventListener('change', (e) => {
     if (e.target.matches('select[data-oll-model]')) save({ ollamaModel: e.target.value, liveFrontline: 'ollama' });
     if (e.target.matches('select[data-vmic]')) { save({ liveStt: { ...(vals.liveStt || {}), mic: e.target.value } }); act('live:voice-save', { values: { stt: vals.liveStt } }); }
