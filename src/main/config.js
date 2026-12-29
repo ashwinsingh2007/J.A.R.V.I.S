@@ -8,7 +8,7 @@ const path = require('path');
 const HOME = os.homedir();
 const STATE_DIR = process.env.JARVIS_STATE_DIR || path.join(HOME, '.jarvis');
 const CONFIG_FILE = path.join(STATE_DIR, 'config.json');
-const SECRET_KEYS = new Set(['anthropicApiKey', 'geminiApiKey', 'elevenLabsApiKey', 'telegramToken']);
+const SECRET_KEYS = new Set(['anthropicApiKey', 'geminiApiKey', 'elevenLabsApiKey', 'telegramToken', 'openaiApiKey', 'deskbridgeToken']);
 const { SCOPED, PROFILE, assistantOf, exists } = require('./assistants');
 
 const DEFAULTS = {
@@ -19,10 +19,12 @@ const DEFAULTS = {
   themeMode: 'dark',              // dark | light | system
   // Jarvis Live: the talk-only window (src/renderer/live). classic = the original HUD.
   ui: 'live',                     // live | classic
-  liveLook: 'glass',              // design theme: glass | minimal | soft | bold
-  liveAccent: 'clay',             // accent colour (live.js ACCENTS)
-  liveHud: 'original',            // HUD style: original | cloud | fluid | gyro | saturn | nebula | lattice
+  liveLook: 'classic',            // design theme, MeetInk's: classic | liquid | neon | … (live.js LOOKS)
+  liveAccent: 'theme',            // accent colour: theme (the design theme's own) or one of live.js ACCENTS
+  liveHud: 'original',            // HUD style: original | cloud | fluid
   liveQuiet: false,               // Live: cards only, no spoken notes when a session finishes or asks
+  liveBrains: ['claude-code'],    // Live: the brains turned on (live-brains.js); liveBrain is the default
+  liveConnect: {},                // Live: how each brain is reached: { gemini: { command, endpoint }, deskbridge: { url } }
   liveBrain: 'claude-code',       // the brain picked in onboarding: claude-code | gemini | codex | opencode | hermes | openclaw | mix
   wakeWords: ['jarvis', 'jervis', 'jarvus', 'jar vis'],
   assistant: 'jarvis',            // which assistant is in use: jarvis | friday | karen | edith | vision (assistants.js)
@@ -70,6 +72,8 @@ const DEFAULTS = {
   edgeVoice: 'en-GB-RyanNeural',
   nativeVoice: 'Daniel',
   elevenLabsApiKey: '',
+  openaiApiKey: '',               // Codex / OpenAI, set in the Live window's brain panel
+  deskbridgeToken: '',            // DeskBridge OAuth access token, for listing its sessions
   elevenLabsVoiceId: 'JBFqnCBsd6RMkjVDRZzb',   // "George", British
   elevenLabsModel: 'eleven_flash_v2_5',
   maxSpokenSentences: 99,
@@ -180,10 +184,10 @@ const ENUMS = {
   theme: ['jarvis', 'terminal', 'neon', 'stark', 'minimal', 'glass', 'volt', 'midnight', 'forest', 'sunset', 'ivory', 'aurora', 'paper', 'cyberpunk', 'brutalist', 'neopop', 'clay', 'neumorphic', 'retro', 'swiss', 'material'],
   themeMode: ['dark', 'light', 'system'],
   ui: ['live', 'classic'],
-  liveLook: ['glass', 'minimal', 'soft', 'bold'],
-  liveAccent: ['clay', 'cyan', 'ocean', 'forest', 'violet', 'rose', 'gold', 'graphite'],
-  liveHud: ['original', 'cloud', 'fluid', 'gyro', 'saturn', 'nebula', 'lattice'],
-  liveBrain: ['claude-code', 'gemini', 'codex', 'opencode', 'hermes', 'openclaw', 'mix'],
+  liveLook: ['classic', 'liquid', 'neon', 'midnight', 'forest', 'paper', 'sunset', 'minimal', 'maximal', 'brutalist', 'neopop', 'neumorphic', 'clay', 'skeuo', 'retro', 'cyber', 'material', 'flat', 'swiss'],
+  liveAccent: ['theme', 'clay', 'blue', 'magenta', 'indigo', 'green', 'sienna', 'coral', 'violet', 'jarvis'],
+  liveHud: ['original', 'cloud', 'fluid'],
+  liveBrain: ['claude-code', 'gemini', 'codex', 'opencode', 'hermes', 'openclaw', 'deskbridge'],
 };
 const RANGES = {
   commandSilenceSeconds: [0.5, 15], pauseGraceSeconds: [1, 30], kokoroSpeed: [0.5, 2],
@@ -210,6 +214,9 @@ function sanitize(cfg) {
   cfg.userName = typeof cfg.userName === 'string' ? cfg.userName.trim().slice(0, 40) : '';
   cfg.voiceMuted = cfg.voiceMuted === true;
   for (const k of ['assistantSettings', 'customAssistants']) if (!cfg[k] || typeof cfg[k] !== 'object' || Array.isArray(cfg[k])) cfg[k] = {};
+  if (!cfg.liveConnect || typeof cfg.liveConnect !== 'object' || Array.isArray(cfg.liveConnect)) cfg.liveConnect = {};
+  cfg.liveBrains = [...new Set((Array.isArray(cfg.liveBrains) ? cfg.liveBrains : []).filter((b) => ENUMS.liveBrain.includes(b)))];
+  if (!cfg.liveBrains.includes(cfg.liveBrain)) cfg.liveBrains.unshift(cfg.liveBrain);
   for (const k of ['wakeWords', 'endWords']) {
     cfg[k] = Array.isArray(cfg[k]) ? cfg[k].filter((w) => typeof w === 'string' && w.trim()).map((w) => w.toLowerCase()) : DEFAULTS[k];
     if (k === 'wakeWords' && !cfg[k].length) cfg[k] = DEFAULTS[k];

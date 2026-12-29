@@ -145,7 +145,7 @@ function liveState() {
 /** Theme for new windows; "system" resolved now (the page keeps following macOS). */
 // ---------- Jarvis Live (src/renderer/live) ----------
 // What the Live window may read and change. Keys, Telegram and the rest stay in Setup.
-const LIVE_KEYS = ['onboarded', 'userName', 'themeMode', 'liveLook', 'liveAccent', 'liveHud', 'liveBrain', 'liveQuiet', 'brainProvider',
+const LIVE_KEYS = ['onboarded', 'userName', 'themeMode', 'liveLook', 'liveAccent', 'liveHud', 'liveBrain', 'liveBrains', 'liveQuiet', 'brainProvider',
   'voiceMuted', 'voiceVolume', 'ttsEngine', 'kokoroVoice', 'kokoroSpeed', 'sttEngine', 'requireEndWord', 'model'];
 function liveSend() {
   if (!hud) return;
@@ -155,6 +155,7 @@ function liveSend() {
     values: Object.fromEntries(LIVE_KEYS.map((k) => [k, c[k]])),
     claude: { installed: !!(f.claude && f.claude.path), loggedIn: !!(f.claude && f.claude.loggedIn), version: (f.claude && f.claude.version) || '' },
     platform: process.platform,
+    connect: require('./live-brains').fieldsOf(c),
   });
 }
 async function liveAction(name, msg = {}) {
@@ -184,6 +185,13 @@ async function liveAction(name, msg = {}) {
     liveSend();
     return;
   }
+  // Brains: test what the connect panel typed, store it (keys encrypted, never logged).
+  if (name === 'live:brain-test') {
+    const r = await require('./live-brains').test(String(msg.id), msg.values || {}, { testKey });
+    hud.send('live-brain', { id: msg.id, ...r });
+    return;
+  }
+  if (name === 'live:brain-save') { require('./live-brains').save(String(msg.id), msg.values || {}); Object.assign(cfg, C.load()); liveSend(); return; }
   if (name === 'live:mic' || name === 'live:mic-status') {
     const { systemPreferences } = require('electron');
     const status = () => (process.platform === 'win32' || process.platform === 'darwin' ? systemPreferences.getMediaAccessStatus('microphone') : 'granted');

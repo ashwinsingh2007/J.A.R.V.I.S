@@ -7,7 +7,7 @@
    orb.mic(level), orb.voice(level), orb.handoff(bool), orb.dispose() */
 (function () {
   'use strict';
-  const STYLES = ['original', 'cloud'];
+  const STYLES = ['original', 'cloud', 'fluid'];
 
   // Motion per state (no colour). Smoothed toward every frame.
   const MOTION = {
@@ -278,7 +278,85 @@
     };
   }
 
-  const BUILDERS = { original: buildOriginal, cloud: buildCloud };
+  // ---------- Fluid orb: soft blended colour blobs under glass, a thin rotating ring ----------
+  // Three tones of the accent drift inside the orb. Listening: it swells with the mic. Thinking: the
+  // blobs swirl faster and it draws in. Speaking: it pulses with the voice. A handed-off task: a second
+  // ring spins outside the first.
+  const FLUID_FS = `
+    precision highp float;
+    varying vec2 vUv;
+    uniform float uTime, uScale, uSwirl, uRing, uHand, uLight, uOpacity;
+    uniform vec3 c1, c2, c3;
+    float blob(vec2 p, vec2 c, float r) { return smoothstep(r, 0.0, length(p - c)); }
+    void main() {
+      vec2 p = (vUv - 0.5) * 3.2;
+      float R = 0.78 * uScale, r = length(p), a = atan(p.y, p.x);
+      float t = uTime * uSwirl;
+      vec4 col = vec4(0.0);
+      // Aura.
+      float aura = exp(-max(r - R, 0.0) * 3.2) * smoothstep(R * 0.7, R * 1.05, r) * (uLight > 0.5 ? 0.18 : 0.32);
+      col = vec4(c1, aura);
+      if (r < R) {
+        vec2 q = p / R;
+        float w1 = blob(q, vec2(cos(t * 0.9) * 0.35, sin(t * 0.9) * 0.35 + 0.1), 1.0);
+        float w2 = blob(q, vec2(cos(-t * 0.7 + 2.0) * 0.42, sin(-t * 0.7 + 2.0) * 0.42), 1.05);
+        float w3 = blob(q, vec2(cos(t * 1.15 + 4.0) * 0.28, sin(t * 1.15 + 4.0) * 0.28 - 0.1), 0.95);
+        float w4 = blob(q, vec2(sin(t * 0.5) * 0.5, cos(t * 0.6) * 0.5), 0.6);
+        vec3 base = mix(c3, vec3(0.0), uLight > 0.5 ? 0.0 : 0.45);
+        vec3 m = base;
+        m = mix(m, c1, w1 * 0.9);
+        m = mix(m, c2, w2 * 0.75);
+        m = mix(m, c3, w3 * 0.7);
+        m = mix(m, c2, w4 * 0.5);
+        // Glass: a highlight up-left, a glow from below, a soft rim.
+        m += vec3(1.0) * smoothstep(0.55, 0.0, length(q - vec2(-0.35, 0.45))) * 0.35;
+        m += vec3(1.0) * smoothstep(0.9, 0.0, length(q - vec2(0.0, -1.2))) * 0.18;
+        float edge = smoothstep(1.0, 0.985, length(q));
+        float rim = smoothstep(0.93, 1.0, length(q)) * 0.25;
+        col = vec4(mix(m, vec3(1.0), rim), edge);
+        col.a = max(col.a, aura);
+      }
+      // The thin ring: bright arcs of the three tones, turning.
+      float ringR = R * 1.16, d = abs(r - ringR);
+      float band = smoothstep(0.018, 0.004, d);
+      float ang = a + uTime * uRing;
+      float arcs = max(max(smoothstep(0.55, 1.0, sin(ang)), smoothstep(0.6, 1.0, sin(ang + 2.1)) * 0.8), smoothstep(0.6, 1.0, sin(ang + 4.2)) * 0.7);
+      vec3 rc = mix(mix(c1, c3, smoothstep(-1.0, 1.0, sin(ang + 2.1))), c2, smoothstep(0.3, 1.0, sin(ang + 4.2)));
+      col = mix(col, vec4(rc, 1.0), band * arcs * 0.85);
+      // Handed off: an outer ring, turning the other way.
+      float d2 = abs(r - R * 1.3);
+      float band2 = smoothstep(0.012, 0.003, d2) * uHand * smoothstep(0.2, 1.0, sin(a * 2.0 - uTime * 2.4));
+      col = mix(col, vec4(c1, 1.0), band2 * 0.8);
+      gl_FragColor = vec4(col.rgb, col.a * uOpacity);
+    }`;
+  function buildFluid(scene) {
+    const uni = { uTime: { value: 0 }, uScale: { value: 1 }, uSwirl: { value: 0.6 }, uRing: { value: 0.5 }, uHand: { value: 0 }, uLight: { value: 0 }, uOpacity: { value: 1 },
+      c1: { value: new THREE.Color() }, c2: { value: new THREE.Color() }, c3: { value: new THREE.Color() } };
+    const mat = new THREE.ShaderMaterial({ uniforms: uni, transparent: true, depthWrite: false,
+      vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }', fragmentShader: FLUID_FS });
+    const quad = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 3.2), mat); scene.add(quad);
+    const white = new THREE.Color(0xffffff), black = new THREE.Color(0x000000);
+    let t = 0, booted = 0;
+    return {
+      colour(accent, light) {
+        uni.c1.value.copy(accent); uni.c2.value.copy(accent).lerp(white, 0.45); uni.c3.value.copy(accent).lerp(black, 0.35);
+        uni.uLight.value = light ? 1 : 0;
+      },
+      update(dt, time, s) {
+        booted = Math.min(1, booted + dt / 1.2);
+        const swirl = 0.35 + s.spin * 0.9 + s.fold * 1.4;
+        t += dt * swirl;
+        uni.uTime.value = t;
+        uni.uSwirl.value = 1;
+        uni.uRing.value = 0.35 + Math.abs(s.ringSpin) * 0.5 + s.hand * 0.8;
+        uni.uHand.value = s.hand;
+        uni.uScale.value = (0.85 + 0.15 * (1 - Math.pow(1 - booted, 3))) * (1 + Math.sin(time * 1.6) * s.breathe + s.mic * 0.08 + s.voice * 0.14 - s.fold * 0.05);
+        uni.uOpacity.value = Math.min(1, s.opacity + 0.1) * booted;
+      },
+    };
+  }
+
+  const BUILDERS = { original: buildOriginal, cloud: buildCloud, fluid: buildFluid };
 
   window.LiveOrb = function LiveOrb(canvas, { fps = 30 } = {}) {
     const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, premultipliedAlpha: false });

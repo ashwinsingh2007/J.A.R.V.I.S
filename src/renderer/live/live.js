@@ -13,66 +13,90 @@
   html.classList.add('os-' + (platform || 'web'));
 
   // ---------- choices ----------
-  const ACCENTS = [
-    { id: 'clay', label: 'Clay', hex: '#d97757', strong: '#b85432' },
-    { id: 'cyan', label: 'Jarvis blue', hex: '#39c3ff', strong: '#1f8fcc' },
-    { id: 'ocean', label: 'Ocean', hex: '#4e7fb0', strong: '#3a6690' },
-    { id: 'forest', label: 'Forest', hex: '#5e9d4a', strong: '#4a7d39' },
-    { id: 'violet', label: 'Violet', hex: '#8b6cf0', strong: '#6c4fd6' },
-    { id: 'rose', label: 'Rose', hex: '#d45d8c', strong: '#b2446f' },
-    { id: 'gold', label: 'Gold', hex: '#d0a52c', strong: '#a3831a' },
-    { id: 'graphite', label: 'Graphite', hex: '#8a8983', strong: '#5c5b56' },
-  ];
+  // MeetInk's themes, in its order, with preview colours [background, card, accent] (light, dark).
   const LOOKS = [
-    { id: 'glass', label: 'Glass', hint: 'Frosted cards, soft light' },
-    { id: 'minimal', label: 'Minimal', hint: 'Flat, quiet, square-ish' },
-    { id: 'soft', label: 'Soft', hint: 'Round, cushioned shadows' },
-    { id: 'bold', label: 'Bold', hint: 'Hard lines, strong type' },
+    { id: 'classic', label: 'Classic', hint: 'Warm ivory and clay', group: 'colour', light: ['#faf9f5', '#ffffff', '#d97757'], dark: ['#0a0a0a', '#1a1a1a', '#d97757'] },
+    { id: 'liquid', label: 'Liquid Glass', hint: 'Clear frosted panes', group: 'colour', light: ['#dfe8f5', 'rgba(255,255,255,0.6)', '#0a84ff'], dark: ['#151a24', 'rgba(255,255,255,0.1)', '#3b9bff'] },
+    { id: 'neon', label: 'Neon', hint: 'Glowing magenta and cyan', group: 'colour', light: ['#fbf8ff', '#ffffff', '#e011b8'], dark: ['#07060d', '#141024', '#ff2bd6'] },
+    { id: 'midnight', label: 'Midnight', hint: 'Navy and indigo', group: 'colour', light: ['#f5f7fc', '#ffffff', '#5b6cf0'], dark: ['#070b18', '#121a33', '#7c8bff'] },
+    { id: 'forest', label: 'Forest', hint: 'Sage and moss', group: 'colour', light: ['#f4f6f0', '#fbfcf8', '#2f9e6a'], dark: ['#0b110d', '#17211a', '#4cc38a'] },
+    { id: 'paper', label: 'Paper', hint: 'Sepia page, no glass', group: 'colour', light: ['#f7f1e3', '#fbf7ec', '#a0522d'], dark: ['#1b1814', '#27221c', '#d98a5f'] },
+    { id: 'sunset', label: 'Sunset', hint: 'Peach, rose and coral', group: 'colour', light: ['#fff7f2', '#ffffff', '#ff5e62'], dark: ['#140a0b', '#241416', '#ff7a6b'] },
+    { id: 'minimal', label: 'Minimal', hint: 'Black on white, nothing extra', group: 'style', light: ['#ffffff', '#ffffff', '#111111'], dark: ['#000000', '#000000', '#f5f5f5'], shape: { radius: 4, border: '1px solid #8884' } },
+    { id: 'maximal', label: 'Maximal', hint: 'Rich gradients, big type', group: 'style', light: ['#fff4e6', '#ffffff', '#7c3aed'], dark: ['#12051f', '#22103a', '#c084fc'], shape: { radius: 18, shadow: '0 6px 0 #7c3aed55, 0 10px 24px #f59e0b44', font: 'Didot, serif' } },
+    { id: 'brutalist', label: 'Brutalist', hint: 'Raw borders, hard shadows, mono', group: 'style', light: ['#f4f4f0', '#ffffff', '#ffde00'], dark: ['#0d0d0d', '#1a1a1a', '#ffde00'], shape: { radius: 0, border: '2px solid currentColor', shadow: '4px 4px 0 currentColor', font: 'ui-monospace, Menlo, monospace' } },
+    { id: 'neopop', label: 'Neo-pop', hint: 'Bold blocks with 3D edges', group: 'style', light: ['#fffbea', '#ffffff', '#ff4d6d'], dark: ['#0f0f12', '#1c1c22', '#06d6a0'], shape: { radius: 6, border: '2px solid #111', shadow: '4px 4px 0 #111', font: '"Avenir Next", sans-serif' } },
+    { id: 'neumorphic', label: 'Neumorphic', hint: 'Soft shapes pressed from one surface', group: 'style', light: ['#e6e9ef', '#e6e9ef', '#6c7ae0'], dark: ['#23262d', '#23262d', '#8b96ff'], shape: { radius: 14, shadow: '5px 5px 10px #0000002e, -5px -5px 10px #ffffff40' } },
+    { id: 'clay', label: 'Claymorphic', hint: 'Puffy pastel clay', group: 'style', light: ['#f3eefc', '#ffffff', '#8b5cf6'], dark: ['#1b1626', '#2a2238', '#a78bfa'], shape: { radius: 20, shadow: 'inset -4px -4px 8px #00000014, inset 4px 4px 8px #ffffff80, 6px 8px 16px #8b5cf633', font: '"Avenir Next", sans-serif' } },
+    { id: 'skeuo', label: 'Skeuomorphic', hint: 'Bevels, textures and depth', group: 'style', light: ['#e9e4da', '#fbf9f4', '#3b7ddd'], dark: ['#26231f', '#34302a', '#5b9cf5'], shape: { radius: 8, border: '1px solid #00000033', shadow: 'inset 0 1px 0 #ffffffaa, 0 2px 4px #00000040', font: '"Lucida Grande", sans-serif' } },
+    { id: 'retro', label: 'Retro', hint: '90s desktop, bevelled grey', group: 'style', light: ['#008080', '#c0c0c0', '#000080'], dark: ['#1e1e2e', '#3a3a4a', '#4f8cff'], shape: { radius: 0, shadow: 'inset -2px -2px 0 #404040, inset 2px 2px 0 #ffffff', font: 'Geneva, Tahoma, sans-serif' } },
+    { id: 'cyber', label: 'Cyberpunk', hint: 'Acid yellow, scanlines, terminal', group: 'style', light: ['#fdfd96', '#ffffff', '#00b3b3'], dark: ['#0a0a0f', '#12121c', '#fcee0a'], shape: { radius: 0, border: '1px solid #00f0ff', shadow: '0 0 8px #00f0ff66', font: 'ui-monospace, Menlo, monospace' } },
+    { id: 'material', label: 'Material', hint: 'Tonal surfaces and elevation', group: 'style', light: ['#fef7ff', '#f3edf7', '#6750a4'], dark: ['#141218', '#211f26', '#d0bcff'], shape: { radius: 16, shadow: '0 1px 3px #0000004d, 0 4px 8px #00000026' } },
+    { id: 'flat', label: 'Flat', hint: 'Solid colour, no depth', group: 'style', light: ['#ecf0f1', '#ffffff', '#2980b9'], dark: ['#2c3e50', '#34495e', '#3498db'], shape: { radius: 4 } },
+    { id: 'swiss', label: 'Swiss', hint: 'Grid, Helvetica, signal red', group: 'style', light: ['#ffffff', '#ffffff', '#e30613'], dark: ['#0b0b0b', '#141414', '#ff2a2a'], shape: { radius: 0, border: '1px solid currentColor', font: '"Helvetica Neue", Helvetica, sans-serif' } },
+  ];
+  // Accent: the design theme's own, or one of MeetInk's theme accents (plus Jarvis blue).
+  const ACCENTS = [
+    { id: 'theme', label: 'Theme colour' },
+    { id: 'clay', label: 'Clay', hex: '#d97757' }, { id: 'blue', label: 'Blue', hex: '#0a84ff' }, { id: 'magenta', label: 'Magenta', hex: '#e011b8' },
+    { id: 'indigo', label: 'Indigo', hex: '#5b6cf0' }, { id: 'green', label: 'Green', hex: '#2f9e6a' }, { id: 'sienna', label: 'Sienna', hex: '#a0522d' },
+    { id: 'coral', label: 'Coral', hex: '#ff5e62' }, { id: 'violet', label: 'Violet', hex: '#8b5cf6' }, { id: 'jarvis', label: 'Jarvis blue', hex: '#39c3ff' },
   ];
   const MODES = [['system', 'System'], ['light', 'Light'], ['dark', 'Dark']];
   const HUDS = [
     { id: 'original', label: 'Original', hint: 'Today’s Jarvis orb, in your accent', ready: true },
     { id: 'cloud', label: 'Particle cloud', hint: 'Living dust that ripples as you talk', ready: true },
-    { id: 'fluid', label: 'Fluid orb', hint: 'Soft colour blobs, a thin ring' },
-    { id: 'gyro', label: 'Gyro', hint: 'The orb inside spinning gimbals' },
-    { id: 'saturn', label: 'Saturn', hint: 'A planet with one wide ring' },
-    { id: 'nebula', label: 'Nebula', hint: 'A glowing gas cloud' },
-    { id: 'lattice', label: 'Lattice', hint: 'A wire crystal' },
+    { id: 'fluid', label: 'Fluid orb', hint: 'Soft colour under glass, a thin ring', ready: true },
   ];
+  // logo: a mark from MeetInk's assets (simple-icons, CC0; see THIRD_PARTY_LOGOS.md), drawn in its brand colour.
   const BRAINS = [
-    { id: 'claude-code', label: 'Claude Code', mono: 'CC', harness: 'claude-code' },
-    { id: 'gemini', label: 'Gemini CLI', mono: 'G', harness: 'gemini' },
-    { id: 'codex', label: 'Codex', mono: 'Cx', harness: 'codex' },
-    { id: 'opencode', label: 'OpenCode', mono: 'OC', harness: 'opencode' },
-    { id: 'hermes', label: 'Hermes Agent', mono: 'H', harness: 'hermes' },
-    { id: 'openclaw', label: 'OpenClaw', mono: 'OW', harness: 'openclaw' },
+    { id: 'claude-code', label: 'Claude Code', logo: 'claude', brand: '#D97757', harness: 'claude-code', fields: ['command'] },
+    { id: 'gemini', label: 'Gemini CLI', logo: 'gemini', brand: '#8E75B2', harness: 'gemini', fields: ['command', 'geminiApiKey'] },
+    { id: 'codex', label: 'Codex', logo: 'openai', brand: 'var(--fg)', harness: 'codex', fields: ['command', 'openaiApiKey'] },
+    { id: 'opencode', label: 'OpenCode', mono: 'OC', harness: 'opencode', fields: ['command', 'endpoint'] },
+    { id: 'hermes', label: 'Hermes Agent', mono: 'H', harness: 'hermes', fields: ['command', 'endpoint'] },
+    { id: 'openclaw', label: 'OpenClaw', mono: 'OW', harness: 'openclaw', fields: ['command', 'endpoint'] },
+    { id: 'deskbridge', label: 'DeskBridge', icon: 'bridge', hint: 'Sessions on all your computers', fields: ['url', 'deskbridgeToken'] },
     { id: 'jarvis', label: 'Jarvis Agent', mono: 'J', soon: true, hint: 'Our own agent' },
-    { id: 'mix', label: 'Mix brains', mono: '⁂', hint: 'A different brain per task' },
   ];
+  const FIELD = {
+    command: { label: 'CLI path or command', ph: 'e.g. /opt/homebrew/bin/gemini' },
+    endpoint: { label: 'ACP / MCP endpoint (optional)', ph: 'http://127.0.0.1:…' },
+    url: { label: 'DeskBridge URL', ph: 'http://127.0.0.1:8787' },
+    geminiApiKey: { label: 'Gemini API key', ph: 'AIza…', secret: true },
+    openaiApiKey: { label: 'OpenAI API key', ph: 'sk-…', secret: true },
+    deskbridgeToken: { label: 'DeskBridge token', ph: 'Paste an access token', secret: true },
+  };
   const VOICES = [
     { id: 'kokoro', label: 'Kokoro', hint: 'Natural voice, on this computer' },
     { id: 'native', label: 'System voice', hint: platform === 'win32' ? 'Windows’ built-in voices' : 'macOS’s built-in voices' },
     { id: 'edge', label: 'Edge voices', hint: 'Online, many languages' },
     { id: 'elevenlabs', label: 'ElevenLabs', hint: 'Online, needs your key' },
   ];
+  let connectOpen = '', brainTest = {};
   const STEPS = ['Welcome', 'Appearance', 'Brain', 'Voice & Listening', 'Permissions', 'Ready'];
 
   // ---------- state ----------
-  const vals = { userName: '', themeMode: 'system', liveLook: 'glass', liveAccent: 'clay', liveHud: 'original', liveBrain: 'claude-code', ttsEngine: 'kokoro', requireEndWord: false, onboarded: false, voiceMuted: false };
-  let loaded = false, claude = {}, harnesses = [], micPerm = '', jState = 'booting', sessions = [], approvals = [], history = [], turns = [];
+  const vals = { userName: '', themeMode: 'system', liveLook: 'classic', liveAccent: 'theme', liveHud: 'original', liveBrain: 'claude-code', liveBrains: ['claude-code'], ttsEngine: 'kokoro', requireEndWord: false, onboarded: false, voiceMuted: false };
+  let loaded = false, connect = {}, claude = {}, harnesses = [], micPerm = '', jState = 'booting', sessions = [], approvals = [], history = [], turns = [];
   let step = 0, visited = new Set([0]);
   const orbs = {};   // canvas id -> LiveOrb
 
   const accent = () => ACCENTS.find((a) => a.id === vals.liveAccent) || ACCENTS[0];
   const isLight = () => vals.themeMode === 'light' || (vals.themeMode === 'system' && !matchMedia('(prefers-color-scheme: dark)').matches);
+  /** The accent in use: the chosen one, or the design theme's own (read back from its CSS). */
+  const accentHex = () => accent().hex || getComputedStyle(html).getPropertyValue('--accent').trim() || '#d97757';
   function applyTheme() {
     html.dataset.mode = isLight() ? 'light' : 'dark';
-    html.dataset.look = vals.liveLook;
+    if (vals.liveLook === 'classic' || !LOOKS.some((l) => l.id === vals.liveLook)) delete html.dataset.look; else html.dataset.look = vals.liveLook;
     const a = accent();
-    html.style.setProperty('--accent', a.hex);
-    html.style.setProperty('--accent-strong', isLight() ? a.strong : a.hex);
-    html.style.setProperty('--on-accent', a.id === 'gold' || (a.id === 'cyan' && !isLight()) ? '#141413' : '#ffffff');
-    for (const o of Object.values(orbs)) { o.setAccent(a.hex); o.setLight(isLight()); o.setStyle(hudReady(vals.liveHud) ? vals.liveHud : 'original'); }
+    for (const k of ['--accent', '--accent-strong', '--on-accent']) html.style.removeProperty(k);
+    if (a.hex) {
+      html.style.setProperty('--accent', a.hex);
+      html.style.setProperty('--accent-strong', isLight() ? `color-mix(in srgb, ${a.hex} 82%, #000)` : a.hex);
+      html.style.setProperty('--on-accent', a.id === 'jarvis' && !isLight() ? '#141413' : '#ffffff');
+    }
+    for (const o of Object.values(orbs)) { o.setAccent(accentHex()); o.setLight(isLight()); o.setStyle(hudReady(vals.liveHud) ? vals.liveHud : 'original'); }
   }
   matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyTheme);
   const hudReady = (id) => !!(HUDS.find((h) => h.id === id) || {}).ready;
@@ -85,7 +109,7 @@
       orbs[id] = Object.assign(window.LiveOrb(c), { canvas: c });
     }
     const o = orbs[id];
-    o.setAccent(accent().hex); o.setLight(isLight()); o.setStyle(hudReady(vals.liveHud) ? vals.liveHud : 'original');
+    o.setAccent(accentHex()); o.setLight(isLight()); o.setStyle(hudReady(vals.liveHud) ? vals.liveHud : 'original');
     if (st) o.setState(st);
     return o;
   }
@@ -107,29 +131,40 @@
     }
     return '';
   }
-  function lookArt(id) {
-    const r = { glass: 7, minimal: 3, soft: 12, bold: 0 }[id], bw = id === 'bold' ? 2 : 1;
-    const ink = 'var(--fg)', line = id === 'bold' ? 'var(--fg)' : 'var(--border)';
-    const sh = id === 'bold' ? `2px 2px 0 ${ink}` : id === 'soft' ? '0 4px 10px rgba(0,0,0,.12)' : 'none';
-    const card = (w, h, extra = '') => `<span style="display:block;width:${w};height:${h}px;border-radius:${r}px;border:${bw}px solid ${line};background:${id === 'glass' ? 'var(--card)' : 'var(--bg-raised)'};box-shadow:${sh};${extra}"></span>`;
-    return `<span style="display:flex;gap:6px;width:100%;height:100%;padding:10px;background:var(--bg)">
-      <span style="width:22%;border-radius:${r}px;background:var(--bg-sidebar);border:${bw}px solid ${line}"></span>
-      <span style="flex:1;display:flex;flex-direction:column;gap:6px">${card('100%', 22)}${card('70%', 14)}<span style="display:block;width:38px;height:12px;border-radius:${Math.min(r, 6)}px;background:var(--accent);margin-top:auto"></span></span></span>`;
+  /** A theme card's art, as MeetInk draws it: a small window (sidebar, card, accent) in the theme. */
+  function lookArt(look) {
+    const dark = !isLight(), [bg, surface, acc] = dark ? look.dark : look.light, sh = look.shape, ink = dark ? '#ffffff' : '#111111';
+    const piece = sh ? `border-radius:${sh.radius}px;${sh.border ? `border:${sh.border.replace('currentColor', ink)};` : ''}${sh.shadow ? `box-shadow:${sh.shadow.replaceAll('currentColor', ink)};` : ''}` : 'border-radius:6px;';
+    return `<span style="position:absolute;inset:0;background:${bg}">
+      <span style="position:absolute;left:0;top:0;bottom:0;width:30%;background:${surface};border-right:1px solid ${acc}22"></span>
+      ${sh && sh.font ? `<span style="position:absolute;left:38%;top:7px;font:700 11px/1 ${sh.font};color:${ink}">Aa</span>` : `<span style="position:absolute;left:38%;right:8px;top:10px;height:8px;border-radius:99px;background:${dark ? '#ffffff30' : '#00000018'}"></span>`}
+      <span style="position:absolute;left:38%;right:24px;top:26px;height:22px;background:${surface};${piece}"></span>
+      <span style="position:absolute;left:38%;bottom:8px;height:12px;width:40px;border-radius:${sh ? Math.min(sh.radius, 6) : 99}px;background:${acc};${look.id === 'neon' ? `box-shadow:0 0 10px ${acc};` : ''}"></span></span>`;
   }
   function harnessOf(b) {
     if (b.id === 'claude-code') return { installed: !!claude.installed, signedIn: !!claude.loggedIn, version: claude.version };
+    if (b.id === 'deskbridge') return brainTest.deskbridge ? { installed: brainTest.deskbridge.ok } : null;
     return harnesses.find((h) => String(h.id || '').toLowerCase().includes(b.harness || '~')) || null;
   }
+  /** One line of connection status per brain: a test result beats detection. */
   function brainStatus(b) {
-    if (b.soon) return 'Coming soon';
-    if (b.id === 'mix') return 'A different brain per task';
+    if (b.soon) return { text: 'Coming soon', st: 'off' };
+    const t = brainTest[b.id];
+    if (t && t.busy) return { text: 'Testing…', st: 'busy' };
+    if (t) return { text: t.message, st: t.ok ? (t.partial ? 'warn' : 'ok') : 'bad' };
+    if (b.id === 'deskbridge') return { text: 'Not checked yet', st: 'off' };
     const h = harnessOf(b);
-    if (!h) return loaded ? 'Not installed' : 'Checking…';
-    if (!h.installed) return 'Not installed';
-    if (h.signedIn === false) return 'Installed · sign in first';
-    return 'Installed' + (h.version ? ' · ' + String(h.version).split(' ')[0] : '');
+    if (!h) return { text: loaded ? 'Not found' : 'Checking…', st: 'off' };
+    if (!h.installed) return { text: 'Not found: connect it by hand', st: 'bad' };
+    if (h.signedIn === false) return { text: 'Installed · sign in first', st: 'warn' };
+    return { text: 'Connected' + (h.version ? ' · ' + String(h.version).split(' ')[0] : ''), st: 'ok' };
   }
-  const brainLabel = () => (BRAINS.find((b) => b.id === vals.liveBrain) || BRAINS[0]).label;
+  const brainLabel = () => { const on = vals.liveBrains || [vals.liveBrain]; const d = (BRAINS.find((b) => b.id === vals.liveBrain) || BRAINS[0]).label; return on.length > 1 ? `${d} +${on.length - 1}` : d; };
+  function brainMark(b, size = 28) {
+    if (b.logo) return `<span class="logo-mark" style="width:${size}px;height:${size}px;background:${b.brand};-webkit-mask-image:url(logos/${b.logo}.svg);mask-image:url(logos/${b.logo}.svg)" role="img" aria-label="${esc(b.label)} logo"></span>`;
+    if (b.icon === 'bridge') return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="1.8" aria-hidden="true"><path d="M2 16h20M5 16V9M19 16V9M5 9c3 4 11 4 14 0M9 16v-4M15 16v-4"/></svg>`;
+    return `<span class="mono">${esc(b.mono)}</span>`;
+  }
 
   // ---------- shared panes (onboarding steps and settings) ----------
   function tile({ on, disabled, art, name, hint, chip, data }) {
@@ -143,11 +178,14 @@
       <div class="look-grid">
         <div>
           <section><div class="label">Design theme <span class="seg" style="margin-left:auto" id="mode-seg">${MODES.map(([v, l]) => `<button type="button" data-mode="${v}" class="${vals.themeMode === v ? 'on' : ''}">${l}</button>`).join('')}</span></div>
-            <div class="tiles c4">${LOOKS.map((l) => tile({ on: vals.liveLook === l.id, art: lookArt(l.id), name: l.label, hint: l.hint, data: `data-look="${l.id}"` })).join('')}</div></section>
+            <div class="label sub">Colour themes</div>
+            <div class="tiles c4">${LOOKS.filter((l) => l.group === 'colour').map((l) => tile({ on: vals.liveLook === l.id, art: lookArt(l), name: l.label, hint: l.hint, data: `data-look="${l.id}"` })).join('')}</div>
+            <div class="label sub">Design styles</div>
+            <div class="tiles c4">${LOOKS.filter((l) => l.group === 'style').map((l) => tile({ on: vals.liveLook === l.id, art: lookArt(l), name: l.label, hint: l.hint, data: `data-look="${l.id}"` })).join('')}</div></section>
           <section><div class="label">Accent colour</div>
-            <div class="swatches">${ACCENTS.map((a) => `<button type="button" class="swatch${vals.liveAccent === a.id ? ' on' : ''}" data-accent="${a.id}" aria-label="${a.label}" title="${a.label}"><i style="background:${a.hex}"></i></button>`).join('')}</div></section>
+            <div class="swatches">${ACCENTS.map((a) => `<button type="button" class="swatch${vals.liveAccent === a.id ? ' on' : ''}" data-accent="${a.id}" aria-label="${a.label}" title="${a.label}"><i style="background:${a.hex || 'conic-gradient(#d97757, #0a84ff, #2f9e6a, #e011b8, #d97757)'}"></i></button>`).join('')}<span class="muted" style="font-size:12px;align-self:center">${esc(accent().label)}</span></div></section>
           <section><div class="label">HUD style</div>
-            <div class="tiles c4">${HUDS.map((h) => tile({ on: vals.liveHud === h.id, disabled: !h.ready, art: `<span class="hud-art">${hudArt(h.id)}</span>`, name: h.label, hint: h.hint, chip: h.ready ? null : { text: 'SOON', grey: true }, data: `data-hud="${h.id}"` })).join('')}</div></section>
+            <div class="tiles c3">${HUDS.map((h) => tile({ on: vals.liveHud === h.id, art: `<span class="hud-art">${hudArt(h.id)}</span>`, name: h.label, hint: h.hint, data: `data-hud="${h.id}"` })).join('')}</div></section>
         </div>
         <div class="preview">
           <div class="frame">
@@ -162,12 +200,22 @@
           <div class="cap">Live preview. Colour comes from your accent; states only change how it moves.</div>
         </div>
       </div>`,
-    brain: () => `<section><div class="tiles c4">${BRAINS.map((b) => {
-      const h = harnessOf(b), ok = b.id === 'mix' || (h && h.installed);
-      return tile({ on: vals.liveBrain === b.id, disabled: b.soon, art: `<span class="mono">${esc(b.mono)}</span>`, name: b.label, hint: brainStatus(b),
-        chip: b.soon ? { text: 'SOON', grey: true } : b.id === 'claude-code' && ok ? { text: 'RECOMMENDED' } : null, data: `data-brain="${b.id}"` });
-    }).join('')}</div></section>
-      <p class="muted" style="margin-top:16px;font-size:12.5px">Logos are placeholders. Brains other than Claude Code run through Reactor; Mix brains picks one per task.</p>`,
+    brain: () => {
+      const on = new Set(vals.liveBrains || [vals.liveBrain]);
+      const cards = BRAINS.map((b) => {
+        const st = brainStatus(b), enabled = on.has(b.id), def = vals.liveBrain === b.id;
+        const card = `<div class="brain${enabled ? ' on' : ''}${b.soon ? ' soon' : ''}" data-b="${b.id}">
+          <button type="button" class="brain-main" data-brain="${b.id}" ${b.soon ? 'disabled' : ''} aria-pressed="${enabled}">
+            <span class="brain-top">${brainMark(b)}${b.soon ? '' : `<span class="check" aria-hidden="true">${enabled ? '✓' : ''}</span>`}</span>
+            <span class="name">${esc(b.label)}${b.soon ? '<span class="chip grey">SOON</span>' : ''}${def && enabled ? '<span class="chip">DEFAULT</span>' : ''}</span>
+            <span class="brain-st ${st.st}"><i></i>${esc(st.text)}</span></button>
+          ${b.soon ? '' : `<span class="brain-acts">${enabled && !def ? `<button type="button" class="link" data-default="${b.id}">Make default</button>` : ''}<button type="button" class="link" data-connect="${b.id}" aria-expanded="${connectOpen === b.id}">${connectOpen === b.id ? 'Close' : 'Connect…'}</button></span>`}
+        </div>`;
+        return card + (connectOpen === b.id ? connectPanel(b) : '');
+      }).join('');
+      return `<section><div class="brains">${cards}</div></section>
+        <p class="muted" style="margin-top:14px;font-size:12.5px">Turn on as many as you like. Jarvis uses the default, and another when you name it (“Gemini se karo”). DeskBridge adds the sessions on your other computers.</p>`;
+    },
     voice: () => `<section><div class="label">Jarvis’s voice</div><div class="tiles c4">${VOICES.map((v) => tile({ on: vals.ttsEngine === v.id, art: waveArt(v.id), name: v.label, hint: v.hint, data: `data-tts="${v.id}"` })).join('')}</div></section>`,
     listening: () => `<section><div class="label">When to answer</div><div class="tiles c2" style="max-width:560px">
       ${tile({ on: !vals.requireEndWord, art: earArt(false), name: 'When I pause', hint: 'Answer as soon as you stop talking', data: 'data-endword="0"' })}
@@ -180,6 +228,29 @@
       <section style="margin-top:24px"><div class="label">Window</div><button class="btn soft" type="button" id="to-classic">Switch to the classic HUD</button>
       <button class="btn" type="button" id="redo-onboarding">Run setup again</button></section>`,
   };
+  function connectPanel(b) {
+    const f = connect[b.id] || {}, t = brainTest[b.id];
+    return `<div class="connect card" data-panel="${b.id}">
+      <div class="connect-fields">${(b.fields || []).map((k) => { const d = FIELD[k], saved = f[k] === '•saved';
+        return `<label class="cf"><span class="label">${esc(d.label)}</span><input data-field="${k}" type="${d.secret ? 'password' : 'text'}" autocomplete="off" spellcheck="false" placeholder="${esc(saved ? 'Saved in your keychain' : d.ph)}" value="${d.secret ? '' : esc(f[k] || '')}"></label>`; }).join('')}</div>
+      <div class="connect-acts"><button type="button" class="btn primary" data-test="${b.id}">Test connection</button><button type="button" class="btn soft" data-save="${b.id}">Save</button>
+        <span class="connect-msg ${t ? (t.busy ? '' : t.ok ? 'ok' : 'bad') : ''}">${t ? esc(t.busy ? 'Testing…' : t.message) : 'Keys are stored in your keychain and never logged.'}</span></div>
+      ${t && t.sessions && t.sessions.length ? `<div class="connect-sessions">${t.sessions.slice(0, 12).map((x) => `<span class="chip grey">${esc(typeof x === 'string' ? x : x.name || x.title || x.id || '')}</span>`).join('')}</div>` : ''}
+    </div>`;
+  }
+  /** A test result: only that brain's status line and message change, so typed fields stay. */
+  function brainNews(id) {
+    const b = BRAINS.find((x) => x.id === id); if (!b) return;
+    const st = brainStatus(b), t = brainTest[id] || {};
+    document.querySelectorAll(`[data-b="${id}"] .brain-st`).forEach((el) => { el.className = 'brain-st ' + st.st; el.innerHTML = `<i></i>${esc(st.text)}`; });
+    document.querySelectorAll(`[data-panel="${id}"] .connect-msg`).forEach((el) => { el.className = 'connect-msg ' + (t.busy ? '' : t.ok ? 'ok' : 'bad'); el.textContent = t.busy ? 'Testing…' : t.message || ''; });
+    if (t.sessions && t.sessions.length) document.querySelectorAll(`[data-panel="${id}"]`).forEach((p) => { let box = p.querySelector('.connect-sessions'); if (!box) { box = document.createElement('div'); box.className = 'connect-sessions'; p.append(box); } box.innerHTML = t.sessions.slice(0, 12).map((x) => `<span class="chip grey">${esc(typeof x === 'string' ? x : x.name || x.title || x.id || '')}</span>`).join(''); });
+  }
+  function panelValues(id) {
+    const out = {}, panel = document.querySelector(`[data-panel="${id}"]`);
+    if (panel) panel.querySelectorAll('input[data-field]').forEach((i) => { if (i.value.trim()) out[i.dataset.field] = i.value.trim(); });
+    return out;
+  }
   function waveArt(id) {
     const amp = { kokoro: 14, native: 9, edge: 11, elevenlabs: 16 }[id] || 10;
     let d = 'M4 40'; for (let x = 4; x <= 96; x += 4) d += ` L${x} ${(40 + Math.sin(x / 6 + amp) * amp * Math.sin(x / 31 * Math.PI)).toFixed(1)}`;
@@ -199,7 +270,17 @@
     else if (d.look) save({ liveLook: d.look });
     else if (d.accent) save({ liveAccent: d.accent });
     else if (d.hud) save({ liveHud: d.hud });
-    else if (d.brain) save({ liveBrain: d.brain });
+    else if (d.brain) {
+      const on = new Set(vals.liveBrains || [vals.liveBrain]);
+      if (on.has(d.brain) && on.size > 1) { on.delete(d.brain); } else on.add(d.brain);
+      const patch = { liveBrains: [...on] };
+      if (!on.has(vals.liveBrain)) patch.liveBrain = [...on][0];
+      save(patch);
+    }
+    else if (d.default) save({ liveBrain: d.default });
+    else if (d.connect) { connectOpen = connectOpen === d.connect ? '' : d.connect; }
+    else if (d.test) { brainTest[d.test] = { busy: true }; act('live:brain-test', { id: d.test, values: panelValues(d.test) }); brainNews(d.test); return; }
+    else if (d.save) { act('live:brain-save', { id: d.save, values: panelValues(d.save) }); brainTest[d.save] = { busy: true }; act('live:brain-test', { id: d.save, values: {} }); }
     else if (d.tts) save({ ttsEngine: d.tts });
     else if (d.endword) save({ requireEndWord: d.endword === '1' });
     else if (d.perm === 'mic') { act('live:mic'); return; }
@@ -226,11 +307,11 @@
         <div class="field"><label class="label" for="ob-name">What should I call you?</label><input id="ob-name" type="text" placeholder="Your name" value="${esc(vals.userName)}" maxlength="40" autocomplete="off"></div></div>
         <canvas id="welcome-orb" class="hero-orb" aria-hidden="true"></canvas></div>`,
     Appearance: () => `<h1>Make it yours</h1><p class="lead">Pick a design theme, an accent colour and how Jarvis looks while it listens and talks.</p>${PANES.appearance()}`,
-    Brain: () => `<h1>Who does the work?</h1><p class="lead">Jarvis hands your requests to a brain. Pick one now; you can switch any time from the Talk screen.</p>${PANES.brain()}`,
+    Brain: () => `<h1>Who does the work?</h1><p class="lead">Jarvis hands your requests to the brains you turn on. Pick one or several and mark a default; connect any that weren’t found right here.</p>${PANES.brain()}`,
     'Voice & Listening': () => `<h1>Voice and listening</h1><p class="lead">How Jarvis sounds, and when it answers.</p>${PANES.voice()}${PANES.listening()}`,
     Permissions: () => `<h1>Permissions</h1><p class="lead">Jarvis needs the microphone to hear you. Nothing is recorded or sent anywhere to listen.</p>${PANES.permissions()}`,
   };
-  const HINTS = { Welcome: 'Everything here can be changed later in Settings.', Appearance: 'The preview on the right is live.', Brain: 'Claude Code is the best tested.', Permissions: 'You can allow it later too.' };
+  const HINTS = { Welcome: 'Everything here can be changed later in Settings.', Appearance: 'The preview on the right is live.', Brain: 'Claude Code is the best tested. Several can be on at once.', Permissions: 'You can allow it later too.' };
 
   function renderOnboarding() {
     const name = STEPS[step];
@@ -391,11 +472,12 @@
         case 'live': {
           const first = !loaded; loaded = true;
           const wasOnboarded = vals.onboarded;
-          Object.assign(vals, e.values || {}); claude = e.claude || {};
+          Object.assign(vals, e.values || {}); claude = e.claude || {}; connect = e.connect || {};
           if (first || wasOnboarded !== vals.onboarded) render(); else { applyTheme(); rerenderPanes(); }
           break;
         }
         case 'reactor': if (Array.isArray(e.harnesses)) { harnesses = e.harnesses; if (loaded) rerenderPanes(); } break;
+        case 'live-brain': brainTest[e.id] = e; brainNews(e.id); break;
         case 'live-perm': micPerm = e.mic || ''; rerenderPanes(); break;
         case 'state': setState(e.state); break;
         case 'transcript':
