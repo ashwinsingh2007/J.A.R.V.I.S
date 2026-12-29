@@ -22,6 +22,8 @@ const BRAINS = {
 const FRONTLINE = {
   nano: { provider: 'nano', fields: [] },
   'claude-code': { provider: 'claude-code', fields: ['command'] },
+  // Gemini CLI as the brain: through its Reactor agent (the one on the gemini harness).
+  'gemini-cli': { provider: 'reactor', harness: 'gemini', fields: ['command'] },
   anthropic: { provider: 'anthropic', modelKey: 'anthropicModel', keyField: 'anthropicApiKey', fields: ['anthropicApiKey', 'model'] },
   openai: { provider: 'openai', base: 'https://api.openai.com/v1', keyField: 'openaiApiKey', fields: ['openaiApiKey', 'model'] },
   gemini: { provider: 'gemini', modelKey: 'geminiModel', keyField: 'geminiApiKey', fields: ['geminiApiKey', 'model'] },
@@ -107,6 +109,12 @@ async function test(id, values = {}, { testKey } = {}) {
       const want = pick('model') || conn.model || '';
       const have = models.list.some((m) => m.id === want);
       return { ok: true, models: models.list.slice(0, 300), message: `${models.what} · ${models.list.length} model${models.list.length === 1 ? '' : 's'}${want && !have ? ` · ${want} isn't there` : ''}` };
+    }
+    if (front && b.harness) {
+      const v = await version(pick('command') || 'gemini').catch((e) => { throw e; });
+      let agent = null;
+      try { agent = require('./live-route').agentFor(b.harness, require('./reactor-host').get().cfg); } catch {}
+      return agent ? { ok: true, message: `gemini: ${v} · agent ${agent}` } : { ok: false, message: `gemini: ${v}, but Reactor has no agent on Gemini CLI yet. Add one: jarvis agent gemini --profile <a gemini profile>.` };
     }
     if (front) { const v = await version(pick('command') || 'claude'); return { ok: true, message: `claude: ${v}` }; }
     if (id === 'deskbridge') {
@@ -217,6 +225,11 @@ function modelPatch(id, model) {
 function frontlinePatch(id, cfg = C.load()) {
   const f = FRONTLINE[id];
   if (!f) return null;
+  if (f.harness) {
+    let agent = null;
+    try { agent = require('./live-route').agentFor(f.harness, require('./reactor-host').get().cfg); } catch {}
+    return { liveFrontline: id, brainProvider: f.provider, reactorAgent: agent || '' };
+  }
   const chosen = ((cfg.liveConnect || {})['front:' + id] || {}).model;
   return { liveFrontline: id, brainProvider: f.provider, ...modelPatch(id, chosen) };
 }

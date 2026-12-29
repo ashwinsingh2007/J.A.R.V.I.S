@@ -172,7 +172,7 @@ const ENUMS = {
   liveAccent: ['theme', 'clay', 'blue', 'magenta', 'indigo', 'green', 'sienna', 'coral', 'violet', 'jarvis'],
   liveHud: ['original', 'cloud', 'fluid', 'glow', 'core'],
   liveBrain: ['claude-code', 'gemini', 'codex', 'opencode', 'hermes', 'openclaw', 'deskbridge'],
-  liveFrontline: ['nano', 'claude-code', 'anthropic', 'openai', 'gemini', 'groq', 'openrouter', 'ollama', 'custom'],
+  liveFrontline: ['nano', 'claude-code', 'gemini-cli', 'anthropic', 'openai', 'gemini', 'groq', 'openrouter', 'ollama', 'custom'],
   liveVoiceMode: ['own', 'ready'],
 };
 const RANGES = {

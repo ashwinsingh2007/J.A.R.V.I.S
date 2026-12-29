@@ -70,6 +70,8 @@
   const FRONT = [
     { id: 'nano', label: 'Gemini Nano', mono: 'N', desc: 'Built into Chrome: free, private, runs on this computer.', fields: [], recommended: true },
     { id: 'ollama', label: 'Ollama', logo: 'ollama', brand: 'var(--fg)', desc: 'Local models. Private, no key.', fields: ['ollamaUrl', 'model'] },
+    { id: 'claude-code', label: 'Claude Code', logo: 'claude', brand: '#D97757', harness: 'claude-code', desc: 'Slower but powerful. Uses your local Claude Code login, no API key.', fields: ['command'] },
+    { id: 'gemini-cli', label: 'Gemini CLI', logo: 'gemini', brand: '#8E75B2', harness: 'gemini', desc: 'Slower but powerful. Uses your local Gemini CLI login, no API key.', fields: ['command'] },
     { id: 'gemini', label: 'Gemini Flash', logo: 'gemini', brand: '#8E75B2', desc: 'Google’s fast model, by key. Has a free tier.', fields: ['geminiApiKey', 'model'] },
     { id: 'openrouter', label: 'OpenRouter', mono: 'OR', desc: 'One key, hundreds of models.', fields: ['openrouterApiKey', 'model'] },
     { id: 'groq', label: 'Groq', mono: 'GQ', desc: 'Open models on very fast hardware.', fields: ['groqApiKey', 'model'] },
@@ -239,7 +241,7 @@
     if (t && t.busy) return { text: 'Testing…', st: 'busy' };
     if (t) return { text: t.message, st: t.ok ? (t.partial ? 'warn' : 'ok') : 'bad' };
     if (b.id === 'deskbridge') return { text: 'Not checked yet', st: 'off' };
-    if (key.startsWith('front:') && b.id !== 'claude-code') {
+    if (key.startsWith('front:') && !b.harness) {
       const f = connect[key] || {}, keyed = b.fields.some((x) => FIELD[x] && FIELD[x].secret && f[x] === '•saved');
       if (b.id === 'ollama') return { text: 'Local: test to list models', st: 'off' };
       if (b.id === 'custom') return f.customBaseUrl ? { text: f.customBaseUrl, st: 'warn' } : { text: 'Not set up', st: 'off' };
