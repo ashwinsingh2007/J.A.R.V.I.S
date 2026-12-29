@@ -1,0 +1,12 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<!-- A canvas widget: brain-written HTML, run in a sandboxed frame (no same origin, no network). -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: https:; font-src data:">
+<style>html,body{margin:0;background:transparent}</style></head>
+<body><script>
+addEventListener('message', function (e) {
+  var d = e.data || {}, t = d.theme || {};
+  var base = '<style>:root{--fg:' + t.fg + ';--bg:' + t.bg + ';--muted:' + t.muted + ';--accent:' + t.accent + ';--border:' + t.border + '}body{margin:0;padding:12px;font:14px/1.45 ' + (t.font || 'system-ui') + ';color:var(--fg);background:transparent}</style>';
+  document.open(); document.write(base + String(d.html || '')); document.close();
+}, { once: true });
+</script></body></html>

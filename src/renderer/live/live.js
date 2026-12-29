@@ -573,8 +573,9 @@
   const STATUS = { booting: 'Starting…', idle: 'Say “Jarvis” to talk', listening: 'Listening…', thinking: 'Thinking…', speaking: 'Speaking…', muted: 'Microphone off', error: 'Something went wrong' };
   function setState(s) {
     jState = s || 'idle';
-    const o = orbs.orb; if (o) o.setState(jState);
+    for (const id of ['orb', 'mini-orb', 'panel-orb']) if (orbs[id]) orbs[id].setState(jState);
     $('status').innerHTML = esc(STATUS[jState] || '');
+    $('m-st').textContent = (STATUS[jState] || '').replace(/ —.*/, '');
     const off = jState === 'muted';
     $('mic-btn').classList.toggle('off', off);
     $('mic-btn').setAttribute('aria-label', off ? 'Turn the microphone on' : 'Turn the microphone off');
@@ -584,18 +585,96 @@
     e.preventDefault();
     const i = $('ask-input'), t = i.value.trim(); if (!t) return;
     post({ type: 'text', text: t }); i.value = '';
-    turns.push({ you: t, jarvis: '' }); renderConvo();
   });
-  function renderConvo(partial) {
-    const rows = [];
-    for (const t of turns.slice(-4)) {
-      if (t.you) rows.push(`<div class="row"><span class="who">YOU</span><span class="txt">${esc(t.you)}</span></div>`);
-      if (t.jarvis) rows.push(`<div class="row j"><span class="who">JARVIS</span><span class="txt">${esc(t.jarvis)}</span></div>`);
-    }
-    if (partial) rows.push(`<div class="row"><span class="who">YOU</span><span class="txt partial">${esc(partial)}</span></div>`);
-    const c = $('convo');
-    c.innerHTML = rows.join('') || '<div class="empty">What you say and what Jarvis answers shows here.</div>';
-    c.scrollTop = c.scrollHeight;
+  $('c-plus').addEventListener('click', () => act('live:pick'));
+
+  // ---------- the thread: messages, inline cards, the canvas ----------
+  // msgs: { id, role: 'you' | 'jarvis', text, cards: [canvas], kind?, appr?, at, reaction }. A Jarvis reply
+  // streams into the open message; a new turn, a hand-off or a card that comes later starts a new one, so
+  // Jarvis can send a few short messages in a row (progress, result, summary).
+  const msgs = []; let openId = null, partial = '', mid = 0, canvases = [], cpCurrent = null, cpPinned = false;
+  const now = () => Date.now();
+  function addMsg(m) { const x = { id: 'm' + (++mid), at: now(), cards: [], ...m }; msgs.push(x); if (msgs.length > 200) msgs.shift(); return x; }
+  function jarvisMsg() {
+    let m = openId && msgs.find((x) => x.id === openId);
+    if (!m) { m = addMsg({ role: 'jarvis', text: '' }); openId = m.id; }
+    return m;
+  }
+  function setMode(mode) {
+    const v = $('v-talk'); if (v.dataset.mode === mode) return;
+    v.dataset.mode = mode;
+    if (mode === 'chat') { orbOn('mini-orb', jState); } else orbOff('mini-orb');
+  }
+  $('mascot').addEventListener('click', () => setMode('hud'));
+  function cardHTML(c, i, m) {
+    return `<div class="tcard"><div class="tcard-h"><strong>${esc(window.CanvasRender.summary(c))}</strong><button type="button" class="link" data-open="${m.id}:${i}">Open</button></div><div class="tcard-b" data-cv="${m.id}:${i}"></div></div>`;
+  }
+  const ICONS = {
+    react: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M7 10v11H4V10zM7 10l4-7a2 2 0 0 1 3 2l-1 5h6a2 2 0 0 1 2 2.3l-1.4 7A2 2 0 0 1 17.6 21H7"/></svg>',
+    reply: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M9 14L4 9l5-5M4 9h11a5 5 0 0 1 5 5v6"/></svg>',
+    more: '<svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg>',
+  };
+  function msgHTML(m) {
+    if (m.role === 'you') return `<div class="msg you" data-m="${m.id}"><div class="bubble">${esc(m.text)}</div>${hover(m)}</div>`;
+    const appr = m.appr ? `<div class="tcard appr-card"><div class="label">${esc((m.appr.agent || 'An agent') + (m.appr.harness ? ' · ' + m.appr.harness : ''))} asks</div><div class="t">${esc(m.appr.title || 'Allow this?')}</div>${m.appr.detail ? `<div class="d">${esc(m.appr.detail)}</div>` : ''}${m.appr.done ? `<div class="faint">${m.appr.done}</div>` : `<div class="acts"><button class="btn primary sm" type="button" data-appr="${m.id}" data-allow="1">Allow</button><button class="btn soft sm" type="button" data-appr="${m.id}" data-allow="0">Not now</button></div>`}</div>` : '';
+    return `<div class="msg jarvis" data-m="${m.id}">${m.text ? `<div class="bubble">${window.CanvasRender.markdown(m.text)}</div>` : ''}${m.cards.map((c, i) => cardHTML(c, i, m)).join('')}${appr}${m.text || m.cards.length ? hover(m) : ''}</div>`;
+  }
+  function hover(m) {
+    return `<div class="hover-acts"><button type="button" data-react="${m.id}" class="${m.reaction ? 'on' : ''}" aria-label="Like">${ICONS.react}</button><button type="button" data-reply="${m.id}" aria-label="Reply">${ICONS.reply}</button><button type="button" data-more="${m.id}" aria-label="More">${ICONS.more}</button></div>`;
+  }
+  function renderThread() {
+    const t = $('thread');
+    const atBottom = t.scrollHeight - t.scrollTop - t.clientHeight < 80;
+    t.innerHTML = msgs.map(msgHTML).join('') + (partial ? `<div class="msg you partial"><div class="bubble">${esc(partial)}</div></div>` : '') || '<div class="thread-empty">Say “Jarvis” or type below. What you ask and what Jarvis answers shows here.</div>';
+    // Cards are drawn as DOM (tables sort, charts are SVG, widgets run sandboxed).
+    t.querySelectorAll('[data-cv]').forEach((el) => {
+      const [id, i] = el.dataset.cv.split(':'), m = msgs.find((x) => x.id === id);
+      if (m && m.cards[+i]) el.append(window.CanvasRender.canvas(m.cards[+i], { compact: true, act }));
+    });
+    if (atBottom || msgs.length < 3) t.scrollTop = t.scrollHeight;
+  }
+  $('thread').addEventListener('click', (e) => {
+    const b = e.target.closest('button'); if (!b) return;
+    const d = b.dataset, find = (id) => msgs.find((x) => x.id === id);
+    if (d.open) { const [id, i] = d.open.split(':'); const m = find(id); if (m) openCanvas(m.cards[+i], true); }
+    else if (d.react) { const m = find(d.react); if (m) { m.reaction = !m.reaction; renderThread(); } }
+    else if (d.reply) { const m = find(d.reply); const i = $('ask-input'); i.value = `Re “${(m.text || window.CanvasRender.summary(m.cards[0] || { blocks: [] })).slice(0, 60)}”: `; i.focus(); }
+    else if (d.more) { const m = find(d.more); if (!m) return; navigator.clipboard.writeText(m.text || '').catch(() => {}); if (m.cards[0]) openCanvas(m.cards[0], true); health(m.cards[0] ? 'Copied, and opened in the canvas' : 'Copied', false); }
+    else if (d.appr) { const m = find(d.appr); if (!m || !m.appr) return; act('reactor-approve', { id: m.appr.id, job: m.appr.job, allow: d.allow === '1' }); m.appr.done = d.allow === '1' ? 'Allowed' : 'Refused'; approvals = approvals.filter((x) => !(x.id === m.appr.id && x.job === m.appr.job)); renderApprovals(); renderThread(); }
+  });
+  /** The canvas panel: a card full size. A pinned canvas stays until it is closed. */
+  function openCanvas(c, user) {
+    if (!c) return;
+    if (cpPinned && !user && cpCurrent) return;
+    cpCurrent = c;
+    $('cp-title').textContent = window.CanvasRender.summary(c);
+    $('cp-body').replaceChildren(window.CanvasRender.canvas(c, { act }));
+    $('canvas-panel').hidden = false; $('v-talk').classList.add('has-canvas');
+    orbOn('panel-orb', jState);
+  }
+  function closeCanvas() { $('canvas-panel').hidden = true; $('v-talk').classList.remove('has-canvas'); $('app').classList.remove('expanded'); orbOff('panel-orb'); cpPinned = false; $('cp-pin').setAttribute('aria-pressed', 'false'); }
+  $('cp-close').addEventListener('click', closeCanvas);
+  $('cp-expand').addEventListener('click', () => $('app').classList.toggle('expanded'));
+  $('cp-pin').addEventListener('click', () => { cpPinned = !cpPinned; $('cp-pin').setAttribute('aria-pressed', String(cpPinned)); });
+  function canvasCmd(cmd) {
+    if (cmd === 'close') closeCanvas();
+    else if (cmd === 'expand') { if ($('canvas-panel').hidden && cpCurrent) openCanvas(cpCurrent, true); $('app').classList.add('expanded'); }
+    else if (cmd === 'shrink') $('app').classList.remove('expanded');
+    else if (cmd === 'open') { const last = canvases[canvases.length - 1]; if (last) openCanvas(last, true); }
+    else if (cmd === 'pin') { cpPinned = true; $('cp-pin').setAttribute('aria-pressed', 'true'); }
+  }
+  /** A canvas from the brain: a card on Jarvis's message; big ones open in the panel too. */
+  function gotCanvas(c) {
+    canvases.push(c); if (canvases.length > 80) canvases.shift();
+    let m = openId && msgs.find((x) => x.id === openId);
+    const last = [...msgs].reverse().find((x) => x.role === 'jarvis');
+    if (!m && last && now() - last.at < 30000) m = last;
+    if (!m) m = jarvisMsg();
+    m.cards.push(c);
+    setMode('chat'); renderThread();
+    // Cards stay in the thread; a widget, or a canvas already open, shows full size as well.
+    if (c.blocks.some((b) => b.type === 'html') || !$('canvas-panel').hidden) openCanvas(c, false);
+    renderCanvasHistory();
   }
   const unmd = (s) => String(s || '').replace(/\*\*|__|`/g, '').replace(/^#+\s*/gm, '');
 
@@ -607,7 +686,7 @@
     const recent = [...working, ...sessions.filter((s) => s.status !== 'working')].slice(0, Math.max(3, working.length));
     $('running').innerHTML = recent.length ? recent.map(row).join('') : '<div class="empty-note">No sessions running.</div>';
     $('sess-list').innerHTML = sessions.length ? sessions.map((s) => `<div class="card run"><span class="dot ${s.status === 'working' ? 'working' : 'idle'}"></span><div><div class="nm">${esc(s.name || 'session')}</div><div class="sub">${esc([s.status, s.cwd, s.ago].filter(Boolean).join(' · '))}</div></div></div>`).join('') : '<div class="empty-note">No Claude Code sessions found on this computer.</div>';
-    const o = orbs.orb; if (o) o.handoff(working.length > 0);
+    for (const id of ['orb', 'mini-orb', 'panel-orb']) if (orbs[id]) orbs[id].handoff(working.length > 0);
   }
   function renderApprovals() {
     $('needs-label').textContent = approvals.length ? `Needs you · ${approvals.length}` : 'Needs you';
@@ -619,7 +698,15 @@
     act('reactor-approve', { id: a.id, job: a.job, allow: b.dataset.allow === '1' });
     approvals = approvals.filter((x) => x !== a); renderApprovals();
   });
+  let histTab = 'talk';
+  document.getElementById('hist-tabs').addEventListener('click', (e) => { const b = e.target.closest('button[data-ht]'); if (!b) return; histTab = b.dataset.ht; document.querySelectorAll('#hist-tabs button').forEach((x) => x.classList.toggle('on', x === b)); renderHistory(); });
+  function renderCanvasHistory() { if (histTab === 'canvas') renderHistory(); }
+  $('hist-list').addEventListener('click', (e) => { const b = e.target.closest('button[data-hc]'); if (!b) return; const c = canvases.find((x) => x.id === b.dataset.hc); if (c) { showView('talk'); setMode('chat'); openCanvas(c, true); } });
   function renderHistory() {
+    if (histTab === 'canvas') {
+      $('hist-list').innerHTML = canvases.length ? canvases.slice().reverse().map((c) => `<div class="card hist-c"><div><strong>${esc(window.CanvasRender.summary(c))}</strong><div class="faint" style="font-size:11.5px">${esc([c.ask, c.at ? new Date(c.at).toLocaleString() : ''].filter(Boolean).join(' · '))}</div></div><button type="button" class="btn soft sm" data-hc="${esc(c.id)}">Open</button></div>`).join('') : '<div class="empty-note">No canvases yet. Ask for a table, a chart or a file.</div>';
+      return;
+    }
     $('hist-list').innerHTML = history.length ? history.slice().reverse().map((h) => `<div class="card"><div class="faint" style="font-size:11.5px">${esc(h.t ? new Date(h.t).toLocaleString() : '')}</div><div style="margin-top:4px"><strong>You:</strong> ${esc(h.you)}</div><div style="margin-top:4px;font-family:var(--font-serif);color:var(--fg-doc)">${esc(unmd(h.jarvis))}</div></div>`).join('') : '<div class="empty-note">Nothing yet.</div>';
   }
   function greet() {
@@ -646,8 +733,9 @@
     clearInterval(simTimer);
     $('app').hidden = false;
     orbOn('orb', jState);
+    if ($('v-talk').dataset.mode === 'chat') orbOn('mini-orb', jState);
     greet(); $('brain-name').textContent = brainLabel();
-    renderSessions(); renderApprovals(); renderHistory(); renderConvo();
+    renderSessions(); renderApprovals(); renderHistory(); renderThread();
     if (view === 'settings') renderSettings();
   }
 
@@ -676,23 +764,36 @@
         case 'live-perm': micPerm = e.mic || ''; rerenderPanes(); break;
         case 'state': setState(e.state); break;
         case 'transcript':
-          if (e.final && e.text) { turns.push({ you: e.text, jarvis: '' }); renderConvo(); }
-          else renderConvo(e.text || '');
+          if (e.final && e.text) { partial = ''; openId = null; addMsg({ role: 'you', text: e.text }); setMode('chat'); }
+          else partial = e.text || '';
+          renderThread();
           break;
         case 'reply': {
-          if (!e.text) break;
-          const t = turns[turns.length - 1];
-          if (t && !t.jarvis) t.jarvis = unmd(e.text); else turns.push({ you: '', jarvis: unmd(e.text) });
-          renderConvo();
+          if (!e.text) { openId = null; break; }       // a new turn: the next words start a new message
+          const m = jarvisMsg(); m.text = e.text; m.error = !!e.error;
+          setMode('chat'); renderThread();
           if (e.error) health(String(e.text).slice(0, 80), true);
           break;
         }
-        case 'mic': if (orbs.orb) orbs.orb.mic(e.level); break;
-        case 'voice': if (orbs.orb) orbs.orb.voice(e.level); break;
+        case 'tool': if (/^(Agent|Task|delegate)$/.test(e.name)) openId = null; break;   // after a hand-off, the next words are a new message
+        case 'canvas': gotCanvas(e); break;
+        case 'canvases': canvases = Array.isArray(e.data) ? e.data : []; renderCanvasHistory(); break;
+        case 'canvas-cmd': canvasCmd(e.cmd); break;
+        case 'live-card': {
+          openId = null;
+          gotCanvas({ id: 'card' + now(), title: e.kind === 'finished' ? `${e.name} finished` : e.name, at: now(), blocks: [{ type: 'status', items: [{ name: e.name, status: e.kind === 'finished' ? 'done' : 'waiting', detail: e.detail || '' }] }] });
+          openId = null; break;
+        }
+        case 'live-picked': { const i = $('ask-input'); i.value = (i.value ? i.value + ' ' : '') + (e.paths || []).join(' '); i.focus(); break; }
+        case 'mic': for (const id of ['orb', 'mini-orb', 'panel-orb']) if (orbs[id]) orbs[id].mic(e.level); break;
+        case 'voice': for (const id of ['orb', 'mini-orb', 'panel-orb']) if (orbs[id]) orbs[id].voice(e.level); break;
         case 'sessions': sessions = Array.isArray(e.data) ? e.data : []; renderSessions(); break;
         case 'approval':
           approvals = approvals.filter((a) => !(a.id === e.id && a.job === e.job));
-          if (e.open) approvals.push(e);
+          if (e.open) {
+            approvals.push(e);
+            if (!msgs.some((m) => m.appr && m.appr.id === e.id && m.appr.job === e.job)) { openId = null; addMsg({ role: 'jarvis', text: '', appr: { ...e } }); openId = null; setMode('chat'); renderThread(); }
+          }
           renderApprovals(); break;
         case 'history': history = Array.isArray(e.data) ? e.data : []; renderHistory(); break;
         case 'notice': if (e.text) health(e.text, true); break;

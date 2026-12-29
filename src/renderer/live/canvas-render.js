@@ -145,7 +145,7 @@
     const root = el('div', 'cv' + (opts.compact ? ' compact' : ''));
     for (const b of c.blocks) {
       const sec = el('section', 'cv-block cv-' + b.type);
-      if (b.title && !opts.compact) sec.append(el('div', 'label cv-h', esc(b.title)));
+      if (b.title && !opts.compact && b.type !== 'file') sec.append(el('div', 'label cv-h', esc(b.title)));
       sec.append(block(b, opts));
       root.append(sec);
     }
