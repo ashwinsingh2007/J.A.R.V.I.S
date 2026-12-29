@@ -31,7 +31,9 @@
   }
   async function ask(m) {
     const reply = (op, text) => window.__nanoSend({ op, id: m.id, text });
-    if (!LM()) return reply('error', 'This Chrome has no built-in AI. Pick another frontline in Settings.');
+    if (!LM()) return window.__nanoSend({ op: 'error', id: m.id, unavailable: true, text: 'This Chrome has no built-in AI. Pick another brain in Settings.' });
+    const av = await availability();
+    if (av !== 'available') return window.__nanoSend({ op: 'error', id: m.id, unavailable: true, text: av === 'unavailable' ? 'This computer can’t run Gemini Nano. Pick another brain in Settings.' : 'Gemini Nano isn’t downloaded yet. Finish the download in Settings, Brain.' });
     try {
       const s = await ensure(m.system);
       ctl = new AbortController();

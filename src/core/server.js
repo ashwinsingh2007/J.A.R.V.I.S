@@ -48,7 +48,7 @@ async function isJarvis(port) {
 function startJarvis(brains) {
   const { Ears, vocabulary } = require('./ears');
   const { Orchestrator } = require('./orchestrator');
-  require('./brain/nano-brain').attach(hub);
+  require('./brain/nano-brain').attach(hub, found);
   const brain = brains.create(cfg, found);
   // The LiveKit voice (src/core/voice) joins its room from the Chrome page; without it, the classic
   // Swift ears (macOS) and speaker. Tests that script the mic (JARVIS_EARS_BIN) use the classic one.
@@ -92,7 +92,7 @@ function sidecarPath() {
 // ---------- the window's settings (web/live.js) ----------
 // What the window may read and change. Keys are stored encrypted (secrets.js) and never sent back.
 const LIVE_KEYS = ['onboarded', 'userName', 'themeMode', 'liveLook', 'liveAccent', 'liveHud', 'liveBrain', 'liveBrains', 'liveFrontline', 'liveVoiceMode', 'liveQuiet', 'liveTts', 'liveStt', 'liveRealtime', 'brainProvider',
-  'voiceMuted', 'voiceVolume', 'ttsEngine', 'kokoroVoice', 'kokoroSpeed', 'sttEngine', 'requireEndWord', 'model'];
+  'voiceMuted', 'voiceVolume', 'ollamaModel', 'ttsEngine', 'kokoroVoice', 'kokoroSpeed', 'sttEngine', 'requireEndWord', 'model'];
 
 function liveSend() {
   const c = C.load();
@@ -104,7 +104,64 @@ function liveSend() {
     connect: require('./live-brains').fieldsOf(c),
     keys: require('./live-voice').keysSaved(c),
     azureSpeechRegion: c.azureSpeechRegion,
+    system: systemInfo(),
   });
+}
+
+/** What the window shows about this computer: free disk (Gemini Nano needs 22 GB), memory, chip. */
+function systemInfo() {
+  const os = require('os');
+  let freeDiskGb = null;
+  try { const st = fs.statfsSync(C.HOME); freeDiskGb = Math.round((st.bavail * st.bsize) / 1e9 * 10) / 10; } catch {}
+  return { freeDiskGb, ramGb: Math.round(os.totalmem() / 1e9), arch: process.arch, platform: process.platform };
+}
+
+/** Ollama for the Brain step: installed? running? its models; start it; pull a model with progress; test it. */
+async function ollamaAction(msg) {
+  const url = (cfg.ollamaUrl || 'http://127.0.0.1:11434').replace(/\/$/, '');
+  const send = (x) => hub.send('live-ollama', x);
+  const installed = () => {
+    if (process.platform === 'darwin' && fs.existsSync('/Applications/Ollama.app')) return true;
+    if (process.platform === 'win32' && process.env.LOCALAPPDATA && fs.existsSync(path.join(process.env.LOCALAPPDATA, 'Programs', 'Ollama', 'ollama.exe'))) return true;
+    return (process.env.PATH || '').split(path.delimiter).some((d) => fs.existsSync(path.join(d, process.platform === 'win32' ? 'ollama.exe' : 'ollama')));
+  };
+  const status = async () => {
+    const r = await fetch(`${url}/api/tags`, { signal: AbortSignal.timeout(2500) }).catch(() => null);
+    const models = r && r.ok ? ((await r.json()).models || []).map((m) => ({ name: m.name, gb: Math.round((m.size || 0) / 1e8) / 10 })) : [];
+    return { op: 'status', installed: installed() || !!(r && r.ok), running: !!(r && r.ok), models };
+  };
+  try {
+    if (msg.op === 'status') return send(await status());
+    if (msg.op === 'start') {
+      if (process.platform === 'darwin' && fs.existsSync('/Applications/Ollama.app')) execFile('/usr/bin/open', ['-a', 'Ollama'], () => {});
+      else spawn(process.platform === 'win32' ? 'ollama.exe' : 'ollama', ['serve'], { detached: true, stdio: 'ignore', windowsHide: true }).on('error', () => {}).unref();
+      for (let i = 0; i < 20; i++) { await new Promise((r) => setTimeout(r, 500)); const s = await status(); if (s.running) return send(s); }
+      return send({ ...(await status()), error: 'Ollama didn’t start. Open the Ollama app once yourself.' });
+    }
+    if (msg.op === 'pull' && /^[\w.:/-]{1,80}$/.test(String(msg.model || ''))) {
+      const r = await fetch(`${url}/api/pull`, { method: 'POST', body: JSON.stringify({ model: msg.model, stream: true }) });
+      if (!r.ok || !r.body) return send({ op: 'pull', model: msg.model, error: `Ollama: HTTP ${r.status}` });
+      let buf = '', last = 0;
+      for await (const chunk of r.body) {
+        buf += Buffer.from(chunk).toString();
+        let nl;
+        while ((nl = buf.indexOf('\n')) >= 0) {
+          const line = buf.slice(0, nl); buf = buf.slice(nl + 1);
+          let j; try { j = JSON.parse(line); } catch { continue; }
+          if (j.error) return send({ op: 'pull', model: msg.model, error: j.error });
+          if (Date.now() - last > 300 || j.status === 'success') { last = Date.now(); send({ op: 'pull', model: msg.model, status: j.status, completed: j.completed || 0, total: j.total || 0 }); }
+        }
+      }
+      return send(await status());
+    }
+    if (msg.op === 'test' && msg.model) {
+      const t0 = Date.now();
+      const r = await fetch(`${url}/api/generate`, { method: 'POST', body: JSON.stringify({ model: msg.model, prompt: 'Say hello in five words.', stream: false, keep_alive: '10m' }), signal: AbortSignal.timeout(120000) });
+      if (!r.ok) return send({ op: 'test', ok: false, message: `Ollama: HTTP ${r.status}` });
+      const j = await r.json();
+      return send({ op: 'test', ok: true, message: `${msg.model} answered in ${((Date.now() - t0) / 1000).toFixed(1)} s: “${String(j.response || '').trim().slice(0, 80)}”` });
+    }
+  } catch (e) { send({ op: msg.op, error: e.message }); }
 }
 
 /** Store a patch: known keys only, junk clamped, an empty secret keeps the stored one. */
@@ -147,6 +204,7 @@ async function liveAction(name, msg = {}) {
     case 'live:voice-save': voices().save(msg.values || {}); Object.assign(cfg, C.load()); liveSend(); return;
     case 'live:file': return openFile(msg);
     case 'live:pick': { const paths2 = await pickFiles(); if (paths2.length) hub.send('live-picked', { paths: paths2 }); return; }
+    case 'live:ollama': return ollamaAction(msg);
     case 'live:restart': relaunch(); return;
     // Settings › System › Run setup again: onboarding from step 1, the choices made so far kept.
     case 'live:reset-setup': C.save({ onboarded: false }); Object.assign(cfg, C.load()); liveSend(); return;

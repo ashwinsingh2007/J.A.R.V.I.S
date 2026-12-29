@@ -7,9 +7,9 @@ const EventEmitter = require('events');
 const { log } = require('../util');
 const { SentenceSplitter, fill, read } = require('./common');
 
-let hub = null;
-/** The server hands over its hub (src/core/hub.js) before any Nano brain is made. */
-function attach(h) { hub = h; }
+let hub = null, found = null;
+/** The server hands over its hub (src/core/hub.js) and what it found here, before any Nano brain is made. */
+function attach(h, f) { hub = h; found = f; }
 
 class NanoBrain extends EventEmitter {
   constructor(cfg) {
@@ -32,11 +32,26 @@ class NanoBrain extends EventEmitter {
 
   warmUp() { setTimeout(() => this.emit('ready', 0), 0); }
 
+  /** A brain for while Nano can't answer (not downloaded yet): its events pass through as this one's. */
+  fallbackBrain() {
+    if (this.fb !== undefined) return this.fb;
+    const brains = require('./index');
+    const kind = found ? brains.fallbackKind(this.cfg, found) : null;
+    this.fb = kind ? brains.makeKind(this.cfg, found, kind) : null;
+    if (this.fb) {
+      log(`brain: nano not ready; answering with ${this.fb.label} meanwhile`);
+      for (const ev of ['sentence', 'canvas', 'delta', 'tool', 'task', 'progress', 'job-result', 'handoff']) this.fb.on(ev, (...a) => this.emit(ev, ...a));
+      this.fb.on('done', (...a) => { this.isBusy = false; this.emit('done', ...a); });
+    }
+    return this.fb;
+  }
+
   ask(prompt) {
     if (this.isBusy) this.cancel();
+    this.lastPrompt = prompt;
     if (!hub || !hub.visible) { setImmediate(() => this.emit('done', 'Gemini Nano runs in the Jarvis window. Open it, and ask again.', true)); return; }
     this.isBusy = true;
-    this.id = `n${++this.turn}`;
+    this.id = `n${++this.turn}`; this.viaFallback = false;
     this.text = ''; this.held = ''; this.handoff = '';
     this.splitter.reset();
     log(`brain: nano asked '${String(prompt).split('\n')[0].slice(0, 80)}'`);
@@ -49,7 +64,12 @@ class NanoBrain extends EventEmitter {
     if (!m || m.id !== this.id || !this.isBusy) return;
     if (m.op === 'delta') this.push(String(m.text || ''));
     else if (m.op === 'done') this.finish(this.text, false);
-    else if (m.op === 'error') this.finish(String(m.text || 'Gemini Nano failed.'), true);
+    else if (m.op === 'error') {
+      // Nano isn't on this computer yet: the fallback answers, if there is one.
+      const fb = m.unavailable && this.fallbackBrain();
+      if (fb) { clearTimeout(this.timer); this.isBusy = true; this.viaFallback = true; fb.ask(this.lastPrompt); return; }
+      this.finish(String(m.text || 'Gemini Nano failed.'), true);
+    }
   }
 
   /** Streamed text: the HANDOFF line is kept out of the speech. */
@@ -80,6 +100,7 @@ class NanoBrain extends EventEmitter {
   }
 
   cancel() {
+    if (this.viaFallback && this.fb) { this.viaFallback = false; this.fb.cancel(); return; }
     if (!this.isBusy) return;
     if (hub) hub.broadcast({ ch: 'nano', m: { op: 'cancel', id: this.id } });
     this.isBusy = false;

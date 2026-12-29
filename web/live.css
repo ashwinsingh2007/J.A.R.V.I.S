@@ -499,3 +499,17 @@ html.offline body::before { content: 'Reconnecting to Jarvis…'; position: fixe
 .lp-list button span { flex: 1; }
 .lp-list button:hover { background: var(--hover); }
 .lp-list button.on { background: var(--accent-soft); font-weight: 600; }
+.nano-warn { flex-basis: 100%; font-size: 12.5px; color: var(--fg); background: color-mix(in srgb, #d4a55a 16%, transparent); border: 1px solid color-mix(in srgb, #d4a55a 45%, transparent); padding: 8px 10px; border-radius: var(--r-sm); line-height: 1.45; }
+.oll-model { min-width: 220px; flex: 1; }
+.oll-picks { display: flex; gap: 8px; flex-wrap: wrap; }
+.bgtask { margin-top: auto; font-size: 12px; color: var(--fg-muted); display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.bgtask i { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); animation: blink 1.2s infinite; }
+.bgtask i.warn { background: #d4a55a; animation: none; }
+.bt-bar { flex-basis: 100%; height: 4px; border-radius: 2px; background: var(--selected); overflow: hidden; }
+.bt-bar b { display: block; height: 100%; background: var(--accent); }
+.bgtask:not([hidden]) + .health { margin-top: 8px; }
+/* Theme step and Settings › Appearance: a large live preview on top, the options in rows below (as the HUD) */
+.look-grid { display: flex; flex-direction: column; gap: 18px; }
+.look-grid .preview { order: -1; position: static; width: 100%; max-width: 640px; align-self: center; }
+.look-grid .preview .frame { aspect-ratio: 16 / 7; }
+.look-grid .msec:first-child { padding-top: 0; }

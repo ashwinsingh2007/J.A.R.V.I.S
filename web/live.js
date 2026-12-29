@@ -155,7 +155,7 @@
 
   // ---------- state ----------
   const vals = { userName: '', themeMode: 'system', liveLook: 'classic', liveAccent: 'theme', liveHud: 'original', liveBrain: 'claude-code', liveBrains: ['claude-code'], liveFrontline: 'nano', liveVoiceMode: 'own', ttsEngine: 'kokoro', requireEndWord: false, onboarded: false, voiceMuted: false };
-  let loaded = false, keysSaved = {}, azureRegion = '', connect = {}, claude = {}, harnesses = [], micPerm = '', jState = 'booting', sessions = [], approvals = [], history = [], turns = [];
+  let loaded = false, sysInfo = {}, keysSaved = {}, azureRegion = '', connect = {}, claude = {}, harnesses = [], micPerm = '', jState = 'booting', sessions = [], approvals = [], history = [], turns = [];
   let step = 0, visited = new Set([0]);
   const orbs = {};   // canvas id -> LiveOrb
 
@@ -306,6 +306,7 @@
       const front = FRONT.map((b) => {
         const key = 'front:' + b.id, st = brainStatus(b, key), chosen = vals.liveFrontline === b.id;
         if (b.id === 'nano') return nanoTile(b, key, st, chosen);
+        if (b.id === 'ollama') return ollamaTile(b, key, chosen);
         return `<div class="brain${chosen ? ' on' : ''}" data-b="${key}">
           <button type="button" class="brain-main" data-front="${b.id}" aria-pressed="${chosen}">
             <span class="brain-top">${brainMark(b)}<span class="radio" aria-hidden="true"></span></span>
@@ -364,19 +365,53 @@
       <button class="btn" type="button" id="redo-onboarding">Run setup again</button></section>`,
   };
   // Gemini Nano: what this Chrome can do, and the download (it needs a click to start).
-  const nano = { state: '', progress: 0, error: '' };
-  async function nanoCheck() { nano.state = window.Nano ? await window.Nano.availability() : 'no-api'; rerenderPanes(); }
+  const nano = { state: '', progress: 0, error: '', startedAt: 0, stuck: false };
+  const NANO_DISK_GB = 22;
+  async function nanoCheck() { nano.state = window.Nano ? await window.Nano.availability() : 'no-api'; rerenderPanes(); nanoBadge(); }
+  // While it downloads: watch it (Chrome keeps downloading even if you move on), and call it stuck when
+  // nothing has arrived after half a minute.
+  let nanoWatch = null;
+  function watchNano() {
+    clearInterval(nanoWatch);
+    nanoWatch = setInterval(async () => {
+      const av = await window.Nano.availability();
+      if (av === 'available') { nano.state = 'available'; nano.stuck = false; clearInterval(nanoWatch); }
+      else if (!nano.progress && Date.now() - nano.startedAt > 30000) nano.stuck = true;
+      rerenderPanes(); nanoBadge();
+    }, 5000);
+  }
   async function nanoDownload() {
-    nano.state = 'downloading'; nano.progress = 0; nano.error = ''; rerenderPanes();
-    try { await window.Nano.download((p) => { nano.progress = p; const bar = document.querySelector('.nano-bar i'); if (bar) bar.style.width = Math.round(p * 100) + '%'; const t = document.querySelector('.nano-pct'); if (t) t.textContent = Math.round(p * 100) + '%'; }); nano.state = 'available'; }
-    catch (e) { nano.error = String(e && e.message || e); nano.state = await window.Nano.availability(); }
-    rerenderPanes();
+    nano.state = 'downloading'; nano.progress = 0; nano.error = ''; nano.startedAt = Date.now(); nano.stuck = false; rerenderPanes(); watchNano();
+    try {
+      await window.Nano.download((p) => {
+        nano.progress = p; nano.stuck = false;
+        const bar = document.querySelector('.nano-bar i'); if (bar) bar.style.width = Math.round(p * 100) + '%';
+        const t = document.querySelector('.nano-pct'); if (t) t.textContent = Math.round(p * 100) + '%';
+        nanoBadge();
+      });
+      nano.state = 'available';
+    } catch (e) { nano.error = String(e && e.message || e); nano.state = await window.Nano.availability(); }
+    rerenderPanes(); nanoBadge();
+  }
+  /** Why Nano can't come down, when we can tell. */
+  function nanoBlocker() {
+    if (sysInfo.freeDiskGb != null && sysInfo.freeDiskGb < NANO_DISK_GB) return `Chrome needs ${NANO_DISK_GB} GB of free disk to download Gemini Nano, and this computer has ${sysInfo.freeDiskGb} GB free. Free up ${Math.ceil(NANO_DISK_GB - sysInfo.freeDiskGb)} GB or more, then download again. Meanwhile pick another brain.`;
+    return '';
+  }
+  /** A small line under the activity panel while Nano downloads, wherever you are. */
+  function nanoBadge() {
+    const el = document.getElementById('bgtask'); if (!el) return;
+    const on = nano.state === 'downloading';
+    el.hidden = !on;
+    if (on) el.innerHTML = nano.stuck ? `<i class="warn"></i>Gemini Nano download stuck at 0%` : `<i></i>Gemini Nano downloading · ${Math.round(nano.progress * 100)}%<span class="bt-bar"><b style="width:${Math.round(nano.progress * 100)}%"></b></span>`;
   }
   function nanoTile(b, key, st, chosen) {
     const s = nano.state;
-    const status = { available: ['Ready on this computer', 'ok'], downloadable: ['Needs a one-time download', 'warn'], downloading: [`Downloading… ${Math.round(nano.progress * 100)}%`, 'busy'], unavailable: ['This computer can’t run it', 'bad'], 'no-api': ['Turn on Chrome’s built-in AI', 'warn'], '': ['Checking…', 'off'] }[s] || ['Checking…', 'off'];
-    const body = s === 'downloadable' ? `<button type="button" class="btn primary sm" data-nano-dl>Download Gemini Nano</button><span class="faint" style="font-size:12px">About 2 GB, once. Chrome keeps it.</span>`
-      : s === 'downloading' ? `<span class="nano-bar"><i style="width:${Math.round(nano.progress * 100)}%"></i></span><span class="nano-pct">${Math.round(nano.progress * 100)}%</span>`
+    const status = { available: ['Ready on this computer', 'ok'], downloadable: [nanoBlocker() ? 'Not enough free disk to download' : 'Needs a one-time download', nanoBlocker() ? 'bad' : 'warn'], downloading: [nano.stuck ? 'Stuck at 0%' : `Downloading… ${Math.round(nano.progress * 100)}%`, nano.stuck ? 'bad' : 'busy'], unavailable: ['This computer can’t run it', 'bad'], 'no-api': ['Turn on Chrome’s built-in AI', 'warn'], '': ['Checking…', 'off'] }[s] || ['Checking…', 'off'];
+    const block = nanoBlocker();
+    const body = s === 'downloadable' ? (block ? `<span class="nano-warn">${esc(block)}</span><button type="button" class="btn soft sm" data-nano-dl>Try anyway</button>` : `<button type="button" class="btn primary sm" data-nano-dl>Download Gemini Nano</button><span class="faint" style="font-size:12px">A few GB, once. Chrome keeps it; you can carry on while it downloads.</span>`)
+      : s === 'downloading' && nano.stuck ? `<span class="nano-warn">${esc(block || 'Stuck at 0%: Chrome hasn’t started the download. Open chrome://on-device-internals in a Chrome tab to see the model status and what it is waiting for, or pick another brain meanwhile.')}</span><button type="button" class="btn soft sm" data-nano-dl>Try again</button>`
+      : s === 'downloading' ? `<span class="nano-bar"><i style="width:${Math.round(nano.progress * 100)}%"></i></span><span class="nano-pct">${Math.round(nano.progress * 100)}%</span><span class="faint" style="font-size:12px">You can carry on; it keeps downloading.</span>`
       : s === 'unavailable' ? `<span class="faint" style="font-size:12px">Needs about 22 GB free disk and a GPU with 4 GB or more. Pick Ollama or a fast API model instead.</span>`
       : s === 'no-api' ? `<span class="faint" style="font-size:12px">In Chrome open <code>chrome://flags/#prompt-api-for-gemini-nano</code>, set it to Enabled and restart Chrome. Or pick another model.</span>`
       : '';
@@ -387,6 +422,29 @@
         <span class="brain-st ${status[1]}"><i></i>${esc(nano.error || status[0])}</span></button>
       ${body ? `<div class="nano-acts">${body}</div>` : ''}
     </div>`;
+  }
+  // Ollama: installed? running? models; start it; pull a small model with progress; test it.
+  const oll = { checked: false, installed: false, running: false, models: [], pull: null, msg: null };
+  const OLL_PICKS = [['llama3.2:3b', 'Llama 3.2 3B', '2.0 GB'], ['gemma3:4b', 'Gemma 3 4B', '3.3 GB'], ['qwen2.5:3b', 'Qwen 2.5 3B', '1.9 GB']];
+  const OLL_DL = { darwin: 'https://ollama.com/download/mac', win32: 'https://ollama.com/download/windows', linux: 'https://ollama.com/download/linux' };
+  function ollamaTile(b, key, chosen) {
+    let body;
+    if (!oll.checked) body = '<span class="faint" style="font-size:12px">Checking…</span>';
+    else if (!oll.installed) body = `<a class="btn primary sm" href="${OLL_DL[platform] || 'https://ollama.com/download'}" target="_blank" rel="noreferrer">Download Ollama</a><button type="button" class="btn soft sm" data-oll="status">I installed it</button>`;
+    else if (!oll.running) body = `<button type="button" class="btn primary sm" data-oll="start">Start Ollama</button><span class="faint" style="font-size:12px">It’s installed but not running.</span>`;
+    else {
+      const cur = vals.ollamaModel && oll.models.some((m) => m.name === vals.ollamaModel || m.name.startsWith(vals.ollamaModel + ':')) ? vals.ollamaModel : (oll.models[0] || {}).name;
+      const pull = oll.pull;
+      body = (oll.models.length ? `<label class="cf oll-model"><span class="label">Model</span><select data-oll-model>${oll.models.map((m) => `<option value="${esc(m.name)}" ${m.name === cur ? 'selected' : ''}>${esc(m.name)} · ${m.gb} GB</option>`).join('')}</select></label><button type="button" class="btn soft sm" data-oll="test">Test</button>` : '<span class="faint" style="font-size:12px">No models yet. Get a small one:</span>')
+        + (pull ? `<span class="nano-bar"><i style="width:${pull.total ? Math.round(pull.completed / pull.total * 100) : 0}%"></i></span><span class="nano-pct">${esc(pull.model)} · ${pull.total ? Math.round(pull.completed / pull.total * 100) + '%' : esc(pull.status || 'starting')}</span>`
+          : `<span class="oll-picks">${OLL_PICKS.filter(([id]) => !oll.models.some((m) => m.name === id)).map(([id, n, gb]) => `<button type="button" class="btn soft sm" data-oll="pull" data-model="${id}">Get ${n} · ${gb}</button>`).join('')}</span>`);
+    }
+    return `<div class="brain${chosen ? ' on' : ''} nano-card" data-b="${key}">
+      <button type="button" class="brain-main" data-front="${b.id}" aria-pressed="${chosen}">
+        <span class="brain-top">${brainMark(b)}<span class="radio" aria-hidden="true"></span></span>
+        <span class="name">${esc(b.label)}</span><span class="brain-desc">${esc(b.desc)}</span>
+        <span class="brain-st ${oll.running ? 'ok' : oll.installed ? 'warn' : 'off'}"><i></i>${esc(oll.msg ? oll.msg.message : !oll.checked ? 'Checking…' : !oll.installed ? 'Not installed' : !oll.running ? 'Installed, not running' : `Running · ${oll.models.length} model${oll.models.length === 1 ? '' : 's'}`)}</span></button>
+      <div class="nano-acts">${body}</div></div>`;
   }
   function connectPanel(b, key = b.id) {
     const f = connect[key] || {}, t = brainTest[key];
@@ -625,6 +683,7 @@
       save(patch);
     }
     else if ('nanoDl' in d) { nanoDownload(); return; }
+    else if (d.oll) { oll.msg = d.oll === 'test' ? { message: 'Testing…' } : null; act('live:ollama', { op: d.oll, model: d.oll === 'test' ? (document.querySelector('select[data-oll-model]') || {}).value : d.model }); if (d.oll === 'pull') oll.pull = { model: d.model, completed: 0, total: 0, status: 'starting' }; }
     else if (d.vmode) { save({ liveVoiceMode: d.vmode }); }
     else if (d.front) { save({ liveFrontline: d.front }); if (vals.onboarded) health('Restart Jarvis to use the new brain', true); }
     else if (d.default) save({ liveBrain: d.default });
@@ -680,7 +739,7 @@
     return big + `<section class="msec"><h2>Ready-made voice</h2><p class="desc">It still hands real work to your agents.</p>
       <div class="msec-body"><div class="brains dense">${REALTIME.map((p) => { const on = (rt.provider || 'gemini-live') === p.id; return providerTile(p, 'rt', on) + (on ? rtPanel(p) : ''); }).join('')}</div></div></section>`;
   }
-  const HINTS = { Welcome: 'Everything here can be changed later in Settings.', HUD: 'Try the states under the preview.', Brain: 'You can change it any time in Settings.', Theme: 'Optional: Continue keeps the default.', Brain: 'Claude Code is the best tested. Several can be on at once.', Permissions: 'You can allow it later too.' };
+  const HINTS = { Welcome: 'Everything here can be changed later in Settings.', HUD: 'Try the states under the preview.', Brain: 'You can change it any time in Settings.', Theme: 'Optional: Continue keeps the default.', Agents: 'Claude Code is the best tested. Several can be on at once.', Permissions: 'You can allow it later too.' };
 
   function renderOnboarding() {
     const name = STEPS[step];
@@ -703,7 +762,7 @@
     if (name === 'Welcome') { orbOn('welcome-orb', 'idle'); const i = $('ob-name'); i.focus(); i.addEventListener('change', () => save({ userName: i.value.trim() })); }
     if (name === 'HUD') { orbOn('preview-orb', 'idle'); previewState(previewSt); }
     if (name === 'Theme') orbOn('theme-orb', 'idle');
-    if (name === 'Brain' && !nano.state) nanoCheck();
+    if (name === 'Brain') { if (!nano.state) nanoCheck(); if (!oll.checked) act('live:ollama', { op: 'status' }); }
     $('ob-next').textContent = step === 0 ? 'Let’s set it up →' : name === 'Theme' ? 'Keep this look →' : 'Continue →';
   }
   function renderReady() {
@@ -739,6 +798,7 @@
   document.addEventListener('click', (e) => { if (!e.target.closest('[data-lp]')) document.querySelectorAll('.lp-pop').forEach((x) => { x.hidden = true; }); });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') document.querySelectorAll('.lp-pop').forEach((x) => { x.hidden = true; }); });
   document.addEventListener('change', (e) => {
+    if (e.target.matches('select[data-oll-model]')) save({ ollamaModel: e.target.value, liveFrontline: 'ollama' });
     if (e.target.matches('select[data-vmic]')) { save({ liveStt: { ...(vals.liveStt || {}), mic: e.target.value } }); act('live:voice-save', { values: { stt: vals.liveStt } }); }
   });
   document.addEventListener('input', (e) => {
@@ -768,7 +828,7 @@
     $('set-pane').innerHTML = `<h2>${title}</h2><p class="lead">${lead}</p>` + PANES[setSection]();
     if (setSection === 'appearance') orbOn('theme-orb', 'idle');
     if (setSection === 'hud') { orbOn('preview-orb', 'idle'); previewState(previewSt); }
-    if (setSection === 'frontline' && !nano.state) nanoCheck();
+    if (setSection === 'frontline') { if (!nano.state) nanoCheck(); if (!oll.checked) act('live:ollama', { op: 'status' }); }
   }
   $('set-nav').addEventListener('click', (e) => { const b = e.target.closest('button[data-sec]'); if (b) { setSection = b.dataset.sec; renderSettings(); } });
   $('set-pane').addEventListener('click', paneClick);
@@ -1000,7 +1060,7 @@
         case 'live': {
           const first = !loaded; loaded = true;
           const wasOnboarded = vals.onboarded;
-          Object.assign(vals, e.values || {}); claude = e.claude || {}; connect = e.connect || {}; keysSaved = e.keys || {}; azureRegion = e.azureSpeechRegion || '';
+          Object.assign(vals, e.values || {}); claude = e.claude || {}; connect = e.connect || {}; keysSaved = e.keys || {}; azureRegion = e.azureSpeechRegion || ''; sysInfo = e.system || {};
           if (first || wasOnboarded !== vals.onboarded) render(); else { applyTheme(); rerenderPanes(); }
           break;
         }
@@ -1013,6 +1073,12 @@
           if (e.ok) { const a = new Audio(`data:${e.mime};base64,${e.data}`); a.play().catch(() => {}); } else { vstate.msg['tts:' + e.provider] = { ok: false, message: e.message }; rerenderPanes(); }
           break;
         }
+        case 'live-ollama':
+          if (e.op === 'status') { Object.assign(oll, { checked: true, installed: e.installed, running: e.running, models: e.models || [], pull: null }); if (e.error) oll.msg = { message: e.error }; }
+          else if (e.op === 'pull') { if (e.error) { oll.pull = null; oll.msg = { message: e.error }; } else oll.pull = { model: e.model, completed: e.completed, total: e.total, status: e.status }; }
+          else if (e.op === 'test') oll.msg = { message: e.message };
+          else if (e.error) oll.msg = { message: e.error };
+          rerenderPanes(); break;
         case 'live-realtime': vstate.msg['rt:' + e.provider] = { ok: e.ok, message: e.message }; rerenderPanes(); break;
         case 'live-heard': vstate.heard = e.ok ? e.text : ''; vstate.msg['stt:' + e.provider] = { ok: e.ok, message: e.ok ? 'Heard you:' : e.message }; rerenderPanes(); break;
         case 'live-perm': micPerm = e.mic || ''; rerenderPanes(); break;

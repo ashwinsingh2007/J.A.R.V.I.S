@@ -100,4 +100,16 @@ async function tryAgent(cfg, found, text) {
   return ApiBrain.prototype.complete.call({ kind, cfg }, system, text);
 }
 
-module.exports = { detect, create, choose, unavailable, tryAgent };
+/** The brain to use while the chosen one can't answer (Gemini Nano still downloading): the first that is set
+ *  up here, an API key, then a running Ollama, then Claude Code. null when none is. */
+function fallbackKind(cfg, found) {
+  if (cfg.geminiApiKey) return 'gemini';
+  if (cfg.anthropicApiKey) return 'anthropic';
+  if (cfg.openaiApiKey) return 'openai';
+  if (found.ollama && found.ollama.running && found.ollama.models.length) return 'ollama';
+  if (found.claude && found.claude.path && found.claude.loggedIn) return 'claude-code';
+  return null;
+}
+function makeKind(cfg, found, kind) { return make(cfg, found, kind, {}); }
+
+module.exports = { detect, create, choose, unavailable, tryAgent, fallbackKind, makeKind };
