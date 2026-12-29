@@ -146,6 +146,8 @@ async function liveAction(name, msg = {}) {
     case 'live:file': return openFile(msg);
     case 'live:pick': { const paths2 = await pickFiles(); if (paths2.length) hub.send('live-picked', { paths: paths2 }); return; }
     case 'live:restart': relaunch(); return;
+    // Settings › System › Run setup again: onboarding from step 1, the choices made so far kept.
+    case 'live:reset-setup': C.save({ onboarded: false }); Object.assign(cfg, C.load()); liveSend(); return;
     case 'live:finish': C.save({ onboarded: true }); log('live: onboarding finished, restarting'); relaunch(); return;
     // The microphone is the Chrome window's own (it asks once per site); nothing to do here.
     case 'live:mic': case 'live:mic-status': hub.send('live-perm', { mic: 'page' }); return;

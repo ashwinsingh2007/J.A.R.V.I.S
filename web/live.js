@@ -480,7 +480,7 @@
     else if (d.perm === 'mic') { askMic(); return; }
     else if (d.st) { previewState(d.st); return; }
     else if (b.id === 'restart') { act('live:restart'); return; }
-    else if (b.id === 'redo-onboarding') { vals.onboarded = false; step = 0; render(); return; }
+    else if (b.id === 'redo-onboarding') { act('live:reset-setup'); vals.onboarded = false; step = 0; visited = new Set([0]); render(); return; }
     else return;
     rerenderPanes();
   }
