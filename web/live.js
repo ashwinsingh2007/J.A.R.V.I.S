@@ -562,7 +562,7 @@
     $('modal-body').innerHTML = m.body;
     const vl = $('modal-body').querySelector('.voice-list'); if (vl) vl.scrollTop = top;
   }
-  function closeModal() { modal = null; $('modal').hidden = true; $('modal-body').innerHTML = ''; try { speechSynthesis.cancel(); } catch {} }
+  function closeModal() { modal = null; $('modal').hidden = true; $('modal-body').innerHTML = ''; stopPreview(); }
   $('modal-x').addEventListener('click', closeModal);
   $('modal-done').addEventListener('click', () => {
     // Done saves what was typed: keys, endpoints (Brain and agents), then closes.
@@ -627,7 +627,7 @@
         <input class="vfilter" data-vfilter-text type="search" placeholder="Filter by language or name…" value="${esc(vstate.filterText || '')}" aria-label="Filter voices">
         <span class="connect-msg ${m ? (m.ok ? 'ok' : 'bad') : ''}">${esc(m ? m.message : 'Play any voice; pick the one you like.')}</span></div>
       ${shown.length ? `<div class="voice-list">${shown.slice(0, 120).map((v) => { const on = t.provider === p.id && t.voice === v.id;
-        return `<div class="voice-row${on ? ' on' : ''}" data-lang="${esc(langName(String(v.lang || '').split(/[,\s]/)[0]).toLowerCase())}"><button type="button" class="play" data-vplay="${p.id}|${esc(v.id)}" aria-label="Play ${esc(v.name)}">▶</button><span class="vn">${esc(v.name)}</span><span class="vl">${esc(v.lang || '')}${v.note ? ' · ' + esc(v.note) : ''}</span><button type="button" class="btn ${on ? 'primary' : 'soft'} sm" data-vuse="${p.id}|${esc(v.id)}">${on ? 'Chosen' : 'Use'}</button></div>`; }).join('')}</div>` : ''}
+        return `<div class="voice-row${on ? ' on' : ''}" data-lang="${esc(langName(String(v.lang || '').split(/[,\s]/)[0]).toLowerCase())}"><button type="button" class="play${vstate.playing === `${p.id}|${v.id}` ? ' on' : ''}" data-vplay="${p.id}|${esc(v.id)}" aria-label="${vstate.playing === `${p.id}|${v.id}` ? 'Stop' : 'Play'} ${esc(v.name)}">${vstate.playing === `${p.id}|${v.id}` ? '■' : '▶'}</button><span class="vn">${esc(v.name)}</span><span class="vl">${esc(v.lang || '')}${v.note ? ' · ' + esc(v.note) : ''}</span><button type="button" class="btn ${on ? 'primary' : 'soft'} sm" data-vuse="${p.id}|${esc(v.id)}">${on ? 'Chosen' : 'Use'}</button></div>`; }).join('')}</div>` : ''}
     </div>`;
   }
   function sttPanel(p) {
@@ -683,7 +683,7 @@
       setTimeout(() => res(get()), 1500);
     });
   }
-  const SAMPLES = { hi: 'Namaste! Main Jarvis hoon. Aaj kya karna hai?', es: 'Hola, soy Jarvis. ¿Qué hacemos hoy?', fr: 'Bonjour, je suis Jarvis. Que faisons-nous aujourd’hui ?', de: 'Hallo, ich bin Jarvis. Was machen wir heute?', pt: 'Olá, eu sou o Jarvis. O que vamos fazer hoje?', ja: 'こんにちは、ジャービスです。今日は何をしましょうか？', ar: 'مرحبًا، أنا جارفيس. ماذا نفعل اليوم؟', en: 'Hello, I’m Jarvis. What shall we do today?' };
+  const SAMPLES = { hi: 'Namaste, main Jarvis hoon.', es: 'Hola, soy Jarvis.', fr: 'Bonjour, je suis Jarvis.', de: 'Hallo, ich bin Jarvis.', pt: 'Olá, eu sou o Jarvis.', ja: 'こんにちは、ジャービスです。', ar: 'مرحبًا، أنا جارفيس.', en: 'Hello, I’m Jarvis. How can I help?' };
   async function chromeListVoices() {
     const mine = navigator.language.split('-')[0];
     const list = (await chromeVoices()).map((v) => ({ id: v.voiceURI, name: v.name, lang: v.lang, note: v.localService ? 'on this computer' : 'online' }));
@@ -695,13 +695,25 @@
     vstate.msg['tts:chrome'] = { ok: list.length > 0, message: list.length ? `${list.length} voices` : 'No voices found in this browser.' };
     rerenderPanes();
   }
+  // One preview at a time: ▶ plays, ■ stops; another voice, closing the modal or leaving the step stops it.
+  let previewAudio = null;
+  function stopPreview() {
+    try { speechSynthesis.cancel(); } catch {}
+    if (previewAudio) { previewAudio.pause(); previewAudio = null; }
+    vstate.playing = null;
+    document.querySelectorAll('button[data-vplay]').forEach((x) => { x.textContent = '▶'; x.classList.remove('on'); x.setAttribute('aria-label', x.getAttribute('aria-label').replace(/^Stop/, 'Play')); });
+  }
+  function markPlaying(key) {
+    vstate.playing = key;
+    document.querySelectorAll('button[data-vplay]').forEach((x) => { const on = x.dataset.vplay === key; x.textContent = on ? '■' : '▶'; x.classList.toggle('on', on); });
+  }
   async function chromeSpeak(voiceId, speed) {
     const v = (await chromeVoices()).find((x) => x.voiceURI === voiceId);
     speechSynthesis.cancel();
     const u = new SpeechSynthesisUtterance(SAMPLES[(v ? v.lang : 'en').split('-')[0]] || SAMPLES.en);
     if (v) { u.voice = v; u.lang = v.lang; }
     u.rate = speed || 1;
-    u.onend = () => document.querySelectorAll('button[data-vplay]').forEach((x) => { x.textContent = '▶'; });
+    u.onend = () => { if (vstate.playing === `chrome|${voiceId}`) stopPreview(); };
     speechSynthesis.speak(u);
   }
   function chromeHear(panel) {
@@ -747,8 +759,10 @@
     if (d.vload) { vstate.msg['tts:' + d.vload] = { ok: true, message: 'Loading voices…' }; act('live:voices', { provider: d.vload, values: vValues(panel) }); const vv = vValues(panel); if (Object.keys(vv).length) act('live:voice-save', { values: vv }); return true; }
     if (d.rttest) { const agent = (panel.querySelector('input[data-vagent]') || {}).value || ''; vstate.msg['rt:' + d.rttest] = { ok: true, message: 'Testing…' }; save({ liveRealtime: { provider: d.rttest, agent } }); act('live:voice-save', { values: { ...vValues(panel), realtime: { provider: d.rttest, agent } } }); act('live:realtime-test', { provider: d.rttest, values: vValues(panel) }); return true; }
     if (d.rtsave) { const agent = (panel.querySelector('input[data-vagent]') || {}).value || ''; save({ liveRealtime: { provider: d.rtsave, agent } }); act('live:voice-save', { values: { ...vValues(panel), realtime: { provider: d.rtsave, agent } } }); vstate.msg['rt:' + d.rtsave] = { ok: true, message: 'Saved.' }; return true; }
-    if (d.vplay && d.vplay.startsWith('chrome|')) { b.textContent = '…'; chromeSpeak(d.vplay.slice(7), +(panel.querySelector('input[data-vspeed]') || {}).value || 1); return 'keep'; }
-    if (d.vplay) { const [prov, voice] = d.vplay.split('|'); b.textContent = '…'; act('live:preview', { provider: prov, voice, speed: +(panel.querySelector('input[data-vspeed]') || {}).value || 1, values: vValues(panel) }); return 'keep'; }
+    if (d.vplay && vstate.playing === d.vplay) { stopPreview(); return 'keep'; }
+    if (d.vplay) { stopPreview(); markPlaying(d.vplay); }
+    if (d.vplay && d.vplay.startsWith('chrome|')) { chromeSpeak(d.vplay.slice(7), +(panel.querySelector('input[data-vspeed]') || {}).value || 1); return 'keep'; }
+    if (d.vplay) { const [prov, voice] = d.vplay.split('|'); act('live:preview', { provider: prov, voice, speed: +(panel.querySelector('input[data-vspeed]') || {}).value || 1, values: vValues(panel) }); return 'keep'; }
     if (d.vuse) { const [prov, voice] = d.vuse.split('|'); const speed = +(panel.querySelector('input[data-vspeed]') || {}).value || 1; save({ liveTts: { provider: prov, voice, speed } }); act('live:voice-save', { values: { ...vValues(panel), tts: vals.liveTts } }); return true; }
     if (d.vhear === 'chrome') { chromeHear(panel); return 'keep'; }
     if (d.vhear) { micTest(d.vhear, panel); return 'keep'; }
@@ -888,7 +902,7 @@
     // With a ready-made voice the frontline is part of it: its step is skipped.
     const dir = i >= step ? 1 : -1;
     while (i > 0 && i < STEPS.length - 1 && skipped(STEPS[i])) i += dir;
-    const from = step;
+    const from = step; stopPreview();
     step = Math.max(0, Math.min(STEPS.length - 1, i)); visited.add(step); clearInterval(simTimer);
     // Into Voice & Listening going back: its last screen; going forward or from the list: its first.
     if (STEPS[step] === 'Voice & Listening' && step !== from) sub = step < from && dir < 0 ? subCount() - 1 : 0;
@@ -923,6 +937,7 @@
   let view = 'home', setSection = 'voice';
   const SET_SECTIONS = [['voice', 'Voice'], ['listening', 'Listening'], ['frontline', 'Speech brain'], ['agents', 'Harness agents'], ['appearance', 'Appearance'], ['hud', 'HUD'], ['permissions', 'Permissions'], ['system', 'System']];
   function showView(v) {
+    stopPreview();
     view = v;
     document.querySelectorAll('.rail a[data-view]:not(.rail-logo)').forEach((a) => a.classList.toggle('on', a.dataset.view === v));
     for (const id of ['home', 'talk', 'sessions', 'history', 'settings']) $('v-' + id).hidden = id !== v;
@@ -1183,8 +1198,8 @@
         case 'live-restart': health('Restart Jarvis to use the new speech brain (Settings → System)', true); break;
         case 'live-voices': vstate.voices[e.provider] = e.voices || vstate.voices[e.provider] || []; vstate.msg['tts:' + e.provider] = { ok: e.ok, message: e.message }; rerenderPanes(); break;
         case 'live-preview': {
-          document.querySelectorAll('button[data-vplay]').forEach((x) => { x.textContent = '▶'; });
-          if (e.ok) { const a = new Audio(`data:${e.mime};base64,${e.data}`); a.play().catch(() => {}); } else { vstate.msg['tts:' + e.provider] = { ok: false, message: e.message }; rerenderPanes(); }
+          if (vstate.playing !== `${e.provider}|${e.voice}`) break;   // stopped, or another voice started meanwhile
+          if (e.ok) { previewAudio = new Audio(`data:${e.mime};base64,${e.data}`); previewAudio.onended = () => stopPreview(); previewAudio.play().catch(() => stopPreview()); } else { stopPreview(); vstate.msg['tts:' + e.provider] = { ok: false, message: e.message }; rerenderPanes(); }
           break;
         }
         case 'live-ollama':

@@ -11,7 +11,7 @@ const path = require('path');
 const C = require('./config');
 const { run, paths } = require('./util');
 
-const SAMPLE = 'Hello, I’m Jarvis. What shall we work on today? I can hand it to your agents right away.';
+const SAMPLE = 'Hello, I’m Jarvis. How can I help?';
 const T = (ms = 15000) => AbortSignal.timeout(ms);
 const speechUrl = (cfg) => `http://127.0.0.1:${cfg.speechPort}/v1`;
 const audio = (buf, mime) => ({ ok: true, mime, data: Buffer.from(buf).toString('base64') });

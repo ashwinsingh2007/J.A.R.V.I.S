@@ -538,3 +538,4 @@ a.btn { text-decoration: none; }
 .modal footer { display: flex; justify-content: flex-end; gap: 10px; padding: 10px 18px 16px; border-top: 1px solid var(--border); }
 .sel-sum { display: flex; align-items: center; gap: 10px; margin: 0 12px 10px; padding: 7px 10px; border-radius: var(--r-sm); background: var(--accent-soft); font-size: 12.5px; }
 .sel-sum span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.voice-row .play.on { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
