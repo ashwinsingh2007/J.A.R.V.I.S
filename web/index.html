@@ -131,6 +131,14 @@
     <section class="view" id="v-system" hidden>
       <div class="v-head"><div><div class="label">This computer, live</div><h1>System</h1></div><span class="sys-live" id="sys-live"><i></i>Live</span></div>
       <div class="sys-grid" id="sys-grid"></div>
+      <section class="disk card" id="disk">
+        <div class="hc-h"><div><span class="label">What’s using my disk</span><p class="faint dk-lead">Biggest folders, and things that are usually safe to clear. Nothing is removed unless you pick it and confirm.</p></div><button type="button" class="btn primary sm" id="disk-scan">Scan</button></div>
+        <div class="dk-prog" id="disk-prog" hidden><span class="nano-bar"><i></i></span><span class="dk-pt"></span></div>
+        <div class="dk-cols"><div><div class="label">Folders</div><div class="dk-crumbs" id="disk-crumbs"></div><div id="disk-list" class="dk-list"><p class="faint">Press Scan to see what takes the room.</p></div></div>
+        <div><div class="label">Worth clearing</div><div id="disk-cands" class="dk-list"><p class="faint">Press Scan to look for caches, build files and old downloads.</p></div></div></div>
+        <p class="dk-msg" id="disk-msg" hidden></p>
+      </section>
+      <dialog class="confirm card" id="confirm"><h3 id="cf-title"></h3><div id="cf-body"></div><div class="cf-acts"><button type="button" class="btn" value="no" id="cf-no">Cancel</button><button type="button" class="btn primary" id="cf-yes">Confirm</button></div></dialog>
     </section>
     <section class="view" id="v-settings" hidden>
       <div class="v-head"><div><div class="label">Jarvis</div><h1>Settings</h1></div></div>
@@ -156,7 +164,7 @@
     <footer><button type="button" class="btn primary" id="modal-done">Done</button></footer>
   </div>
 </div>
-<div class="wake-pill" id="wake-pill" hidden data-state="off"><span class="wp-meter" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span><span class="wp-txt">Listening for “Jarvis”</span><select id="wake-gain" aria-label="Mic boost" title="Mic boost, for speaking from across the room"><option value="1">1×</option><option value="1.5">1.5×</option><option value="2">2×</option><option value="3">3×</option></select><button type="button" id="wake-toggle" class="wp-x" aria-label="Stop listening" title="Stop listening">✕</button></div>
+<div class="wake-pill" id="wake-pill" hidden data-state="off"><span class="wp-meter" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span><span class="wp-txt">Listening for “Jarvis”</span><span class="wp-heard" hidden></span><select id="wake-gain" aria-label="Mic boost" title="Mic boost, for speaking from across the room"><option value="1">1×</option><option value="1.5">1.5×</option><option value="2">2×</option><option value="3">3×</option></select><button type="button" id="wake-toggle" class="wp-x" aria-label="Stop listening" title="Stop listening">✕</button></div>
 <div class="install-bar" id="install-bar" hidden><img src="icon.svg" alt="" width="22" height="22"><span>Install Jarvis as an app: its own icon in the Dock, and it opens like any app.</span><button type="button" class="btn primary sm" id="install-yes">Install</button><button type="button" class="btn sm" id="install-no">Not now</button></div>
 <script src="bridge.js"></script>
 <script src="vendor/three.min.js"></script>

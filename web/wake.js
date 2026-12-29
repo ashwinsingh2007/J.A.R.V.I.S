@@ -62,7 +62,7 @@
     rec = new SR();
     rec.lang = cfg.lang || navigator.language || 'en-GB';
     rec.continuous = true; rec.interimResults = true; rec.maxAlternatives = 3;
-    rec.onstart = () => { restarts = 0; if (state !== 'awake') set('listening'); };
+    rec.onstart = () => { console.info('[wake] listening in', rec.lang); restarts = 0; if (state !== 'awake') set('listening'); };
     rec.onresult = (e) => {
       for (let i = e.resultIndex; i < e.results.length; i++) {
         const r = e.results[i];
@@ -82,6 +82,7 @@
       if (awaitUntil && Date.now() > awaitUntil) { awaitUntil = 0; set('listening'); }
     };
     rec.onerror = (e) => {
+      console.warn('[wake] recognition error:', e.error, e.message || '');
       if (e.error === 'no-speech' || e.error === 'aborted') return;
       if (e.error === 'not-allowed' || e.error === 'service-not-allowed') { running = false; set('error', 'The mic is blocked for Jarvis. Allow it in Settings › Permissions.'); return; }
       if (e.error === 'network') set('error', 'Chrome’s speech service can’t be reached (offline?). Retrying…');

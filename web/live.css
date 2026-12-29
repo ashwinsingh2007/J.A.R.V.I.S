@@ -616,3 +616,36 @@ a.btn { text-decoration: none; }
 @media (max-width: 1100px) { .home-hero { flex-wrap: wrap; } }
 #v-home .hcard-d { min-height: 0; }
 #v-home .home-grid { align-items: start; }
+.wp-heard { max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--fg-muted); font-style: italic; }
+/* What's using my disk */
+.disk { margin: 4px 0 24px; padding: 18px 20px; display: flex; flex-direction: column; gap: 14px; }
+.disk .hc-h { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; }
+.dk-lead { margin: 4px 0 0; font-size: 12.5px; }
+.dk-prog { display: flex; align-items: center; gap: 10px; font-size: 12px; color: var(--fg-muted); }
+.dk-prog .nano-bar { flex: 1; max-width: 360px; }
+.dk-cols { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 24px; }
+@media (max-width: 1100px) { .dk-cols { grid-template-columns: 1fr; } }
+.dk-crumbs { margin: 6px 0 8px; font-size: 12.5px; }
+.dk-list { display: flex; flex-direction: column; gap: 4px; max-height: 460px; overflow-y: auto; }
+.dk-row { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(60px, 1fr) 70px auto; align-items: center; gap: 10px; padding: 5px 4px; border-radius: 6px; font-size: 13px; }
+.dk-row:hover { background: var(--hover); }
+.dk-row.sm { grid-template-columns: minmax(0, 1fr) 70px auto; font-size: 12px; }
+.dk-name { border: 0; background: none; color: var(--fg); font: inherit; text-align: left; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0; }
+.dk-name:disabled { cursor: default; }
+.dk-bar { height: 6px; border-radius: 3px; background: var(--selected); overflow: hidden; }
+.dk-bar i { display: block; height: 100%; background: var(--accent); border-radius: 3px; }
+.dk-size { text-align: right; font-variant-numeric: tabular-nums; color: var(--fg-muted); font-size: 12.5px; }
+.dk-act { font-size: 12px; white-space: nowrap; opacity: 0; }
+.dk-row:hover .dk-act, .dk-act:focus { opacity: 1; }
+.dk-path { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11.5px; }
+.dk-cand { padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--r-md); display: flex; flex-direction: column; gap: 6px; }
+.dk-ch { display: flex; justify-content: space-between; gap: 10px; font-size: 13.5px; }
+.dk-cand p { margin: 0; font-size: 12px; }
+.dk-cand code, .confirm code { font-family: var(--font-mono); font-size: 11.5px; background: var(--selected); padding: 0 4px; border-radius: 4px; }
+.dk-group { display: flex; flex-direction: column; gap: 2px; max-height: 220px; overflow-y: auto; }
+.dk-msg { margin: 0; font-size: 13px; } .dk-msg.ok { color: var(--success); } .dk-msg.bad { color: #d9534f; }
+.confirm { max-width: 460px; padding: 20px 22px; border: 1px solid var(--border); background: var(--bg-raised); color: var(--fg); }
+.confirm::backdrop { background: rgba(0,0,0,.35); }
+.confirm h3 { margin: 0 0 10px; font-size: 16px; }
+.confirm p { font-size: 13.5px; line-height: 1.5; margin: 0 0 8px; word-break: break-all; }
+.cf-acts { display: flex; justify-content: flex-end; gap: 10px; margin-top: 14px; }

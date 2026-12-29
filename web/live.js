@@ -1018,6 +1018,58 @@
     ].join('');
     $('sys-live').classList.toggle('off', !n);
   }
+  // ---------- What's using my disk: the server scans; removing needs a click and a confirm ----------
+  const disk = { list: null, cands: null, busy: '' };
+  const fmt = (b) => b >= 1e9 ? (b / 1e9).toFixed(1) + ' GB' : b >= 1e6 ? Math.round(b / 1e6) + ' MB' : Math.round(b / 1e3) + ' KB';
+  const short = (p) => String(p).replace(/^\/Users\/[^/]+/, '~');
+  function confirmBox(title, html, yes) {
+    return new Promise((resolve) => {
+      const d = $('confirm'); $('cf-title').textContent = title; $('cf-body').innerHTML = html; $('cf-yes').textContent = yes;
+      const done = (v) => { d.close(); $('cf-yes').onclick = $('cf-no').onclick = null; resolve(v); };
+      $('cf-yes').onclick = () => done(true); $('cf-no').onclick = () => done(false); d.oncancel = () => done(false);
+      d.showModal();
+    });
+  }
+  function renderDisk() {
+    const l = disk.list;
+    if (l) {
+      const max = l.items.length ? l.items[0].bytes : 1;
+      $('disk-crumbs').innerHTML = (l.parent ? `<button type="button" class="link" data-dk-dir="${esc(l.parent)}">↑ Up</button> · ` : '') + `<span class="mono">${esc(short(l.dir))}</span>`;
+      $('disk-list').innerHTML = l.items.map((x) => `<div class="dk-row"><button type="button" class="dk-name" ${x.dir ? `data-dk-dir="${esc(x.path)}"` : 'disabled'}>${x.dir ? '📁' : '📄'} ${esc(x.name)}</button><span class="dk-bar"><i style="width:${Math.max(2, x.bytes / max * 100)}%"></i></span><span class="dk-size">${fmt(x.bytes)}</span>${l.parent ? `<button type="button" class="link dk-act" data-dk-trash="${esc(x.path)}" data-dk-size="${x.bytes}">Move to Trash…</button>` : '<span></span>'}</div>`).join('') || '<p class="faint">Empty.</p>';
+    }
+    if (disk.cands) {
+      $('disk-cands').innerHTML = disk.cands.map((c, i) => `<div class="dk-cand"><div class="dk-ch"><strong>${esc(c.label)}</strong><span class="dk-size">${c.sizeText || fmt(c.bytes)}</span></div>${c.note ? `<p class="faint">${esc(c.note)}</p>` : ''}
+        ${c.group ? `<div class="dk-group">${c.group.map((g) => `<div class="dk-row sm"><span class="mono dk-path" title="${esc(g.path)}">${esc(short(g.path))}</span><span class="dk-size">${fmt(g.bytes)}</span><button type="button" class="link dk-act" data-dk-trash="${esc(g.path)}" data-dk-size="${g.bytes}">Move to Trash…</button></div>`).join('')}</div>`
+          : c.action === 'trash' ? `<button type="button" class="btn soft sm" data-dk-trash="${esc(c.path)}" data-dk-size="${c.bytes}">Move to Trash…</button>`
+          : c.action === 'cmd' ? `<button type="button" class="btn soft sm" data-dk-clean="${i}">Run <code>${esc(c.cmd)}</code>…</button>`
+          : `<button type="button" class="btn soft sm" data-dk-reveal="${esc(c.path)}">Show in Finder</button>`}</div>`).join('') || '<p class="faint">Nothing big to clear. Nice.</p>';
+    }
+  }
+  $('disk').addEventListener('click', async (e) => {
+    const b = e.target.closest('button'); if (!b) return;
+    const d = b.dataset;
+    if (b.id === 'disk-scan') { act('disk:list', {}); disk.pending = 'candidates'; $('disk-msg').hidden = true; return; }
+    if (d.dkDir) { act('disk:list', { dir: d.dkDir }); return; }
+    if (d.dkReveal) { act('disk:reveal', { path: d.dkReveal }); return; }
+    if (d.dkTrash) {
+      const ok = await confirmBox('Move to the Trash?', `<p><span class="mono">${esc(short(d.dkTrash))}</span></p><p><b>${fmt(+d.dkSize)}</b> goes to the Trash. It stays there until you empty the Trash, so you can still put it back.</p>`, 'Move to Trash');
+      if (ok) act('disk:trash', { path: d.dkTrash });
+      return;
+    }
+    if (d.dkClean !== undefined) {
+      const c = disk.cands[+d.dkClean]; if (!c) return;
+      const ok = await confirmBox(`Clean ${c.label}?`, `<p>Jarvis runs <code>${esc(c.cmd)}</code>${c.bytes ? `, which frees up to <b>${fmt(c.bytes)}</b>` : c.sizeText ? ` (it uses ${esc(c.sizeText)} now)` : ''}.</p><p>${esc(c.note || 'The tool removes only its own cached files; it downloads them again if it needs them.')}</p>`, 'Run it');
+      if (ok) { act('disk:clean', { id: c.id }); $('disk-msg').hidden = false; $('disk-msg').textContent = `Running ${c.cmd}…`; }
+    }
+  });
+  function diskEvent(e) {
+    const prog = $('disk-prog');
+    if (e.op === 'progress') { prog.hidden = false; prog.querySelector('i').style.width = `${Math.round(e.done / Math.max(1, e.total) * 100)}%`; prog.querySelector('.dk-pt').textContent = e.what === 'list' ? `Measuring folders… ${e.done}/${e.total}` : `Looking for things to clear… ${e.done}/${e.total}`; return; }
+    if (e.op === 'list') { disk.list = e; prog.hidden = true; renderDisk(); if (disk.pending === 'candidates') { disk.pending = ''; act('disk:candidates'); } return; }
+    if (e.op === 'candidates') { disk.cands = e.items; prog.hidden = true; renderDisk(); return; }
+    if (e.op === 'error') { prog.hidden = true; $('disk-msg').hidden = false; $('disk-msg').textContent = e.message; return; }
+    if (e.op === 'done') { $('disk-msg').hidden = false; $('disk-msg').className = 'dk-msg ' + (e.ok ? 'ok' : 'bad'); $('disk-msg').textContent = e.message; if (disk.list) act('disk:list', { dir: disk.list.dir }); act('live:sysinfo'); }
+  }
   // ---------- The activity panel on the right: hide or show, remembered ----------
   function applyRight() {
     const hidden = localStorage.getItem('jarvis-right-hidden') === '1';
@@ -1136,6 +1188,7 @@
     el.dataset.state = w.state;
     const txt = { starting: 'Starting the mic…', listening: 'Listening for “Jarvis”', awake: 'Yes? Go ahead…', error: w.error || 'Listening stopped' }[w.state] || '';
     const label = el.querySelector('.wp-txt'); if (label && label.textContent !== txt) label.textContent = txt;
+    const heard = el.querySelector('.wp-heard'); if (heard) { const h = w.heard && w.state !== 'error' ? `“${w.heard.slice(-60)}”` : ''; if (heard.textContent !== h) heard.textContent = h; heard.hidden = !h; }
     if (w.level !== undefined) el.querySelectorAll('.wp-meter i').forEach((b, i) => { b.style.transform = `scaleY(${Math.max(0.15, Math.min(1, w.level * 1.6 - i * 0.12))})`; });
   }
   $('wake-gain').addEventListener('change', (e) => { save({ liveStt: { ...(vals.liveStt || {}), gain: +e.target.value } }); act('live:voice-save', { values: { stt: vals.liveStt } }); });
@@ -1376,6 +1429,7 @@
         }
         case 'reactor': if (Array.isArray(e.harnesses)) { harnesses = e.harnesses; if (loaded) rerenderPanes(); } break;
         case 'autostart': autostart = e; rerenderPanes(); break;
+        case 'disk': diskEvent(e); break;
         case 'sysinfo': sys = e; if (view === 'system') renderSys(); break;
         case 'live-brain': brainTest[e.id] = e; brainNews(e.id); if (modal && modal.kind === 'model') renderModal(); { const fb = FRONT.find((x) => 'front:' + x.id === e.id); if (fb && e.models) document.querySelectorAll(`[data-b="${e.id}"] .sel-sum`).forEach((el) => { el.outerHTML = modelSum(fb); }); } break;
         case 'live-restart': health('Restart Jarvis to use the new speech brain (Settings → System)', true); break;

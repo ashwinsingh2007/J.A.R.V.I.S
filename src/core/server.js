@@ -58,7 +58,7 @@ function startJarvis(brains) {
   hub.send('info', { claude: found.claude.version || 'not installed', model: brain.label, voice: cfg.ttsEngine });
   if (brain.fallback) hub.send('notice', { text: `Jarvis needs ${brain.fallback}, so it is thinking with ${brain.label} for now.` });
 
-  hub.on('action', (name, msg) => { if (name.startsWith('live:')) liveAction(name, msg); else if (name.startsWith('rx:')) reactorAction(name, msg); });
+  hub.on('action', (name, msg) => { if (name.startsWith('live:') || name.startsWith('disk:')) liveAction(name, msg); else if (name.startsWith('rx:')) reactorAction(name, msg); });
   hub.on('show', () => require('./chrome-app').open(hub.url));
   orch.on('notify', (title, body) => hub.send('notice', { text: `${title}: ${body}` }));
   orch.on('open-setup', (section) => hub.send('open-settings', { section }));
@@ -233,6 +233,22 @@ async function liveAction(name, msg = {}) {
     }
     case 'live:brain-test': hub.send('live-brain', { id: msg.id, ...(await brains().test(String(msg.id), msg.values || {}, { testKey })) }); return;
     case 'live:autostart': hub.send('autostart', msg.on === undefined ? require('./autostart').status() : await require('./autostart').set(!!msg.on)); return;
+    case 'disk:list': {
+      // Folder sizes, one level, with progress (the window shows a bar).
+      const id = Date.now();
+      hub.send('disk', { op: 'progress', what: 'list', done: 0, total: 1 });
+      try { hub.send('disk', { op: 'list', ...(await require('./diskscan').list(msg.dir, (done, total) => hub.send('disk', { op: 'progress', what: 'list', done, total, id }))) }); }
+      catch (e) { hub.send('disk', { op: 'error', message: e.message }); }
+      return;
+    }
+    case 'disk:candidates':
+      hub.send('disk', { op: 'progress', what: 'candidates', done: 0, total: 1 });
+      hub.send('disk', { op: 'candidates', items: await require('./diskscan').candidates((done, total) => hub.send('disk', { op: 'progress', what: 'candidates', done, total })) });
+      return;
+    // Only after the person confirmed in the window: one item to the Trash, or one tool's clean command.
+    case 'disk:trash': try { const r = require('./diskscan').trash(msg.path); log(`disk: moved to the Trash: ${r.moved}`); hub.send('disk', { op: 'done', ok: true, message: `Moved to the Trash: ${require('path').basename(r.moved)}` }); } catch (e) { hub.send('disk', { op: 'done', ok: false, message: e.message }); } return;
+    case 'disk:clean': { const r = await require('./diskscan').clean(String(msg.id)).catch((e) => ({ ok: false, text: e.message })); log(`disk: clean ${msg.id}: ${r.ok ? 'ok' : 'failed'}`); hub.send('disk', { op: 'done', ok: r.ok, message: r.text }); return; }
+    case 'disk:reveal': { const p = String(msg.path || ''); if (p.startsWith(require('os').homedir())) execFile('/usr/bin/open', ['-R', p], () => {}); return; }
     case 'live:sysinfo': hub.send('sysinfo', await require('./sysinfo').read()); return;
     case 'live:model': {
       // The speech brain's model: kept per brain; used now when that brain is the one Jarvis talks with.
