@@ -41,7 +41,7 @@ class ApiBrain extends EventEmitter {
     try { this.history = fresh ? [] : JSON.parse(fs.readFileSync(this.historyFile, 'utf8')); } catch { this.history = []; }
     this.context = new Context('conversation', () => this.emit('context', this.contextInfo()), { learn: true });
     this.rollTimer = setInterval(() => { if (!this.isBusy) this.maybeRoll(); }, RETRY_MS).unref();
-    this.splitter = new SentenceSplitter((s) => this.emit('sentence', s));
+    this.splitter = new SentenceSplitter((s) => this.emit('sentence', s), (c) => this.emit('canvas', c));
   }
 
   warmUp() { setTimeout(() => this.emit('ready', 0), 0); }

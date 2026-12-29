@@ -5,6 +5,7 @@ const fs = require('fs');
 const path = require('path');
 const EventEmitter = require('events');
 const C = require('./config');
+const canvas = require('./canvas');
 const { log, run, clean, cutSources, SOURCES_START, paths, hhmm } = require('./util');
 const { Wake, matches, isCommand, WAKE_PHRASES, SLEEP_PHRASES, STANDBY_PHRASES } = require('./wake');
 const Speaker = require('./speaker');
@@ -111,7 +112,7 @@ class Orchestrator extends EventEmitter {
     this.muted = false;
     this.disabled = false;
     this.source = VOICE;
-    this.replyText = '';
+    this.replyText = ''; this.canvasThisTurn = false;
     this.spoken = 0;
     this.fillerSpoken = false;
     this.pendingCommand = null;
@@ -255,6 +256,8 @@ class Orchestrator extends EventEmitter {
   /** The brain's events. A brain is wired again when another assistant takes over. */
   wireBrain(brain) {
     const { speaker, hud } = this;
+    // Something to see: drawn on the canvas and in the thread, never spoken (canvas.js).
+    brain.on('canvas', (c) => this.showCanvas(c));
     brain.on('sentence', (s) => {
       if (/^\W*SILENT\W*$/i.test(s)) return;
       if (SOURCES_START.test(s)) this.inSources = true;     // the rest of the reply is a list of links
@@ -294,7 +297,12 @@ class Orchestrator extends EventEmitter {
         hud.send('reply', { text, error: true });
         if (this.speaksAloud && this.awake) speaker.speak(clean(text) ? text : `Something went wrong, ${this.cfg.honorific}.`);
       }
-      if (BY_TEXT.has(this.source.kind)) this.emit(`${this.source.kind}-reply`, this.source.chat, this.replyText || text);
+      if (BY_TEXT.has(this.source.kind)) this.emit(`${this.source.kind}-reply`, this.source.chat, String(text || '').replace(/```jarvis-canvas[\s\S]*?(```|$)/g, '').trim() || this.replyText);
+      // A plain-text answer with a long list: drawn too (tables and code already were, as they streamed).
+      if (!isError && !this.canvasThisTurn && this.cfg.ui === 'live' && text) {
+        const lists = canvas.detect(text).filter((b) => b.type === 'markdown');
+        if (lists.length) this.showCanvas({ title: '', blocks: lists });
+      }
       // The sentences went out as they came; the whole text only when none did.
       if (this.source.out) this.source.out({ t: 'done', text: isError || (!this.replyText && !isSilent(text)) ? text : '', error: !!isError });
       // Said on another computer: its answer goes back there to be spoken.
@@ -677,6 +685,7 @@ class Orchestrator extends EventEmitter {
       }
     }
     this.hud.send('transcript', { text: command, final: true });
+    this.lastAsk = command;
 
     // Another computer's tab is open: what is said here goes to that computer's JARVIS, and its answer
     // is spoken here. Waking, sleeping and standby stay with this one.
@@ -738,7 +747,7 @@ class Orchestrator extends EventEmitter {
     this.lastActivity = Date.now();
     this.source = source;
     this.currentCommand = command;
-    this.replyText = '';
+    this.replyText = ''; this.canvasThisTurn = false;
     this.spoken = 0;
     this.fillerSpoken = false;
     this.inSources = false;
@@ -798,7 +807,7 @@ class Orchestrator extends EventEmitter {
     log(`proactive: ${opts.label}`);
     this.source = { kind: 'proactive', ...opts };
     this.currentCommand = opts.label;
-    this.replyText = '';
+    this.replyText = ''; this.canvasThisTurn = false;
     this.spoken = 0;
     this.fillerSpoken = true;
     this.inSources = false;
@@ -943,7 +952,7 @@ class Orchestrator extends EventEmitter {
     const q = a.question ? `${who} asks: ${a.title}` : `${who} wants to ${a.title.replace(/^[A-Z]/, (c) => c.toLowerCase())}. Shall I let it, ${this.cfg.honorific}?`;
     // The jarvis terminal chat can't answer (a script must never approve): it's told where to.
     if (this.source && this.source.out) this.source.out({ t: 'tool', text: `${q} Answer on the Mac: say or type yes or no in the HUD.` });
-    if (this.speaksAloud && this.awake && !this.disabled) this.speaker.speak(q);
+    if (this.speaksAloud && this.awake && !this.disabled && !(this.cfg.ui === 'live' && this.cfg.liveQuiet)) this.speaker.speak(q);
   }
 
   /**
@@ -1008,8 +1017,18 @@ class Orchestrator extends EventEmitter {
     }
   }
 
+  /** A canvas from the brain: to the Live window, and kept for History. */
+  showCanvas(c) {
+    if (!c || !Array.isArray(c.blocks) || !c.blocks.length) return;
+    this.canvasThisTurn = true;
+    const shown = { ...c, id: `c${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, at: Date.now(), ask: this.lastAsk || '' };
+    this.hud.send('canvas', shown);
+    canvas.remember(shown);
+  }
+
   announceFinished(sessions) {
-    if (!this.cfg.announceSessions) return;
+    const live = this.cfg.ui === 'live';
+    if (!this.cfg.announceSessions && !live) return;
     for (const s of sessions) {
       const prev = this.lastStatus.get(s.cwd);
       this.lastStatus.set(s.cwd, s.status);
@@ -1017,7 +1036,9 @@ class Orchestrator extends EventEmitter {
       const name = s.name.toLowerCase();
       if (![...this.watchedTargets].some((w) => name.includes(w) || s.cwd.toLowerCase().includes(w))) continue;
       const last = clean(s.last);
-      this.notice(`The ${s.name} session has finished. ${last.slice(0, 160)}`);
+      // The Live window shows a card in the thread; quiet mode keeps it silent.
+      if (live) this.hud.send('live-card', { kind: 'finished', name: s.name, detail: last.slice(0, 300), cwd: s.cwd });
+      if (this.cfg.announceSessions && !(live && this.cfg.liveQuiet)) this.notice(`The ${s.name} session has finished.${live ? '' : ' ' + last.slice(0, 160)}`);
     }
   }
 
@@ -1037,6 +1058,9 @@ class Orchestrator extends EventEmitter {
       if (['no', 'nope', 'deny', "don't", 'do not', 'cancel', 'stop', 'reject'].some((w) => startsWord(t, w))) return () => this.answerApproval(false);
     }
     const asked = t.replace(/[^a-z' ]/g, ' ').replace(/\b(jarvis|sir|please|hey|so|okay|ok)\b/g, ' ').replace(/\s+/g, ' ').trim();
+    // "Close it", "bigger": the canvas in the Live window, without the brain.
+    const cv = this.cfg.ui === 'live' && canvas.command(asked);
+    if (cv) return () => { this.hud.send('canvas-cmd', { cmd: cv }); done(); };
     if (this.progress.size && STATUS_ASKS.has(asked)) return () => { const line = this.statusLine(); log(`status: '${line}'`); this.speaker.speak(line); done(); };
     if (BRIEF_ASKS.includes(asked)) return () => { done(); this.briefing(); };
     if (STOP_WORDS.some((w) => t === w || t.startsWith(w + ' ') || t.endsWith(' ' + w))) return () => this.interrupt();

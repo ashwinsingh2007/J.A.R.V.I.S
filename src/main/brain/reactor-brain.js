@@ -16,7 +16,7 @@ class ReactorBrain extends EventEmitter {
     this.isBusy = false;
     this.isReady = true;
     this.job = null;
-    this.splitter = new SentenceSplitter((s) => this.emit('sentence', s));
+    this.splitter = new SentenceSplitter((s) => this.emit('sentence', s), (c) => this.emit('canvas', c));
     this.label = `reactor · ${this.agent}`;
     this.onEvent = (job, e) => { if (this.job && job.id === this.job.id) this.handle(job, e); };
     host.get().on('event', this.onEvent);

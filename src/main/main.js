@@ -145,7 +145,7 @@ function liveState() {
 /** Theme for new windows; "system" resolved now (the page keeps following macOS). */
 // ---------- Jarvis Live (src/renderer/live) ----------
 // What the Live window may read and change. Keys, Telegram and the rest stay in Setup.
-const LIVE_KEYS = ['onboarded', 'userName', 'themeMode', 'liveLook', 'liveAccent', 'liveHud', 'liveBrain', 'brainProvider',
+const LIVE_KEYS = ['onboarded', 'userName', 'themeMode', 'liveLook', 'liveAccent', 'liveHud', 'liveBrain', 'liveQuiet', 'brainProvider',
   'voiceMuted', 'voiceVolume', 'ttsEngine', 'kokoroVoice', 'kokoroSpeed', 'sttEngine', 'requireEndWord', 'model'];
 function liveSend() {
   if (!hud) return;
@@ -158,7 +158,21 @@ function liveSend() {
   });
 }
 async function liveAction(name, msg = {}) {
-  if (name === 'live:get') { liveSend(); reactorAction('rx:list'); return; }
+  if (name === 'live:get') { liveSend(); reactorAction('rx:list'); hud.send('canvases', { data: require('./canvas').recent() }); return; }
+  // A file card: open a document (never a program) or show it in Finder / Explorer.
+  if (name === 'live:file' && typeof msg.path === 'string' && msg.path) {
+    const p = msg.path.startsWith('~/') ? path.join(C.HOME, msg.path.slice(2)) : msg.path;
+    if (!path.isAbsolute(p) || !fs.existsSync(p)) { hud.send('notice', { text: `Can't find ${path.basename(p)}` }); return; }
+    if (msg.op === 'open' && /\.(md|markdown|txt|pdf|png|jpe?g|gif|webp|svg|csv|json|html?|docx?|xlsx?|pptx?|key|pages|numbers|rtf|log)$/i.test(p)) shell.openPath(p);
+    else shell.showItemInFolder(p);
+    return;
+  }
+  // The + in the message box: pick a file to mention.
+  if (name === 'live:pick') {
+    const r = await dialog.showOpenDialog(hud.win, { properties: ['openFile', 'multiSelections'] });
+    if (!r.canceled) hud.send('live-picked', { paths: r.filePaths });
+    return;
+  }
   if (name === 'live:save') {
     const patch = {};
     for (const [k, v] of Object.entries(msg.patch || {})) if (LIVE_KEYS.includes(k) && k !== 'onboarded') patch[k] = v;

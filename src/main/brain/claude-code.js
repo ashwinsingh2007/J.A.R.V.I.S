@@ -54,7 +54,7 @@ class ClaudeCodeBrain extends EventEmitter {
     this.tasks = new Map();      // running background agents: task_id -> description
     this.jobs = new Map();       // task_id -> { description } until its result arrives
     this.agentTools = new Map(); // Agent tool_use_id -> task_id, to place subagent messages
-    this.splitter = new SentenceSplitter((s) => { if (!this.discard) this.emit('sentence', s); });
+    this.splitter = new SentenceSplitter((s) => { if (!this.discard) this.emit('sentence', s); }, (c) => { if (!this.discard) this.emit('canvas', c); });
     try { this._sessionId = fresh ? null : fs.readFileSync(C.SESSION_FILE, 'utf8').trim() || null; } catch { this._sessionId = null; }
     if (fresh) try { fs.writeFileSync(C.SESSION_FILE, ''); } catch {}
     this.context = new Context('conversation', () => this.emit('context', this.contextInfo()), { learn: true });

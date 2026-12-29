@@ -22,6 +22,7 @@ const DEFAULTS = {
   liveLook: 'glass',              // design theme: glass | minimal | soft | bold
   liveAccent: 'clay',             // accent colour (live.js ACCENTS)
   liveHud: 'original',            // HUD style: original | cloud | fluid | gyro | saturn | nebula | lattice
+  liveQuiet: false,               // Live: cards only, no spoken notes when a session finishes or asks
   liveBrain: 'claude-code',       // the brain picked in onboarding: claude-code | gemini | codex | opencode | hermes | openclaw | mix
   wakeWords: ['jarvis', 'jervis', 'jarvus', 'jar vis'],
   assistant: 'jarvis',            // which assistant is in use: jarvis | friday | karen | edith | vision (assistants.js)

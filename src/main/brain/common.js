@@ -10,13 +10,57 @@ const path = require('path');
 const C = require('../config');
 const { paths } = require('../util');
 const { assistantOf } = require('../assistants');
+const canvas = require('../canvas');
 
 /** Emits complete sentences as soon as they appear so speech starts early. */
+/**
+ * Splits streamed text into sentences to speak. Fenced blocks (```jarvis-canvas JSON, or code) and
+ * markdown tables are never spoken: they go to onCanvas, cleaned (canvas.js), to be drawn instead.
+ */
 class SentenceSplitter {
-  constructor(onSentence) { this.onSentence = onSentence; this.reset(); }
-  reset() { this.buf = ''; this.spokeFirst = false; }
-  push(text) { this.buf += text; this.flush(false); }
+  constructor(onSentence, onCanvas) { this.onSentence = onSentence; this.onCanvas = onCanvas || null; this.reset(); }
+  reset() { this.buf = ''; this.line = ''; this.midLine = false; this.fence = null; this.table = []; this.spokeFirst = false; }
+  push(text) {
+    this.line += text;
+    let nl;
+    while ((nl = this.line.indexOf('\n')) >= 0) { const l = this.line.slice(0, nl); this.line = this.line.slice(nl + 1); this.takeLine(l); }
+    // A line still arriving is spoken as it comes, unless it may open a fence or a table row.
+    if (!this.fence && this.line && (this.midLine || !/^\s*[`|]/.test(this.line))) {
+      this.endTable(); this.buf += this.line; this.line = ''; this.midLine = true;
+    }
+    this.flush(false);
+  }
+  takeLine(l) {
+    const mid = this.midLine; this.midLine = false;
+    if (this.fence) {
+      if (/^\s*```\s*$/.test(l)) { const f = this.fence; this.fence = null; this.emitFence(f); } else this.fence.body.push(l);
+      return;
+    }
+    if (!mid) {
+      const m = /^\s*```\s*([\w+-]*)\s*$/.exec(l);
+      if (m) { this.endTable(); this.fence = { lang: m[1], body: [] }; return; }
+      if (canvas.TABLE_LINE.test(l)) { this.table.push(l); return; }
+    }
+    this.endTable();
+    this.buf += l + '\n';
+  }
+  endTable() {
+    if (!this.table.length) return;
+    const t = this.table; this.table = [];
+    const b = canvas.tableOf(t);
+    if (b && this.onCanvas) this.onCanvas({ title: '', blocks: [b] });
+  }
+  emitFence(f) {
+    if (!this.onCanvas) return;
+    const c = f.lang === 'jarvis-canvas' ? canvas.parse(f.body.join('\n')) : (() => { const b = canvas.block({ type: 'code', lang: f.lang, code: f.body.join('\n') }); return b && { title: '', blocks: [b] }; })();
+    if (c) this.onCanvas(c);
+  }
   flush(force) {
+    if (force) {
+      if (this.line) { const l = this.line; this.line = ''; this.takeLine(l); }
+      if (this.fence) { const f = this.fence; this.fence = null; this.emitFence(f); }
+      this.endTable();
+    }
     // A long first sentence: speak up to a comma so the user hears something quickly.
     if (!this.spokeFirst && this.buf.length > 70 && !/[.!?]\s/.test(this.buf)) {
       const comma = this.buf.lastIndexOf(',');
@@ -103,6 +147,8 @@ function systemPrompt(cfg, extra = '', { file = 'system.md', worker = false } = 
   if (cfg.userName) text += `\n\nThe user's name is ${cfg.userName}.`;
   text += agentBlock(cfg) + devicesBlock(cfg);
   if (extra) text += '\n\n' + extra;
+  // The Live window draws a canvas beside the answer (canvas.js).
+  if (cfg.ui === 'live' && !worker) text += '\n\n' + canvas.PROMPT;
   text += require('../memory').promptFor(cfg);
   return text;
 }
