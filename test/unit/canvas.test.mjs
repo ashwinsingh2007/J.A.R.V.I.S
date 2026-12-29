@@ -77,3 +77,17 @@ test('remember keeps the last canvases for History', () => {
   assert.equal(r.length, 60);
   assert.equal(r[59].id, 'c64');
 });
+
+test('"Gemini se karo" and "use Codex" name a background brain', () => {
+  const { parse, agentFor } = require('../../src/main/live-route.js');
+  assert.equal(parse('Signalyst ka bug Gemini se karo').brain, 'gemini');
+  assert.equal(parse('ye kaam codex ko de do').brain, 'codex');
+  assert.equal(parse('use Open Code for the refactor').brain, 'opencode');
+  assert.equal(parse('ask Claude Code to fix the tests').brain, 'claude-code');
+  assert.equal(parse('Gemini kya hai?'), null);
+  assert.equal(parse('what is the weather'), null);
+  const rcfg = { agents: { gem: { profile: 'g' }, coder: { profile: 'c' } }, profiles: { g: { harness: 'gemini' }, c: { harness: 'codex' } } };
+  assert.equal(agentFor('gemini', rcfg), 'gem');
+  assert.equal(agentFor('codex', rcfg), 'coder');
+  assert.equal(agentFor('hermes', rcfg), null);
+});
