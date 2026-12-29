@@ -1,4 +1,4 @@
-// Unit tests for the LiveKit voice's JARVIS side (src/main/voice, Wake.turn): no LiveKit, no audio.
+// Unit tests for the LiveKit voice's JARVIS side (src/core/voice, Wake.turn): no LiveKit, no audio.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
@@ -10,12 +10,12 @@ import path from 'node:path';
 
 process.env.JARVIS_STATE_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'jarvis-voice-unit-'));
 const require = createRequire(import.meta.url);
-const util = require('../../src/main/util');
+const util = require('../../src/core/util');
 util.initPaths(path.resolve(import.meta.dirname, '..', '..'));
-const C = require('../../src/main/config');
-const { Wake } = require('../../src/main/wake');
-const { LiveKitSpeaker } = require('../../src/main/voice/speaker');
-const { token } = require('../../src/main/voice/stack');
+const C = require('../../src/core/config');
+const { Wake } = require('../../src/core/wake');
+const { LiveKitSpeaker } = require('../../src/core/voice/speaker');
+const { token } = require('../../src/core/voice/stack');
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 

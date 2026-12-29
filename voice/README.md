@@ -15,7 +15,7 @@ It is the default voice (`voiceEngine: "livekit"`). Until `./setup.sh` has insta
 
 ## Inside JARVIS
 
-JARVIS (`src/main/voice/stack.js`) starts the three processes, sends the agent to the room and stops them all when it quits. The agent sends each finished turn to JARVIS, and JARVIS decides what it means exactly as before: asleep or awake, "stop", music, a question for the brain. JARVIS sends back what to say, sentence by sentence, and also speaks on its own (a job that finished, a reminder). They talk over a local HTTP channel with a fresh token:
+JARVIS (`src/core/voice/stack.js`) starts the three processes, sends the agent to the room and stops them all when it quits. The agent sends each finished turn to JARVIS, and JARVIS decides what it means exactly as before: asleep or awake, "stop", music, a question for the brain. JARVIS sends back what to say, sentence by sentence, and also speaks on its own (a job that finished, a reminder). They talk over a local HTTP channel with a fresh token:
 
 - `POST /voice/event`: `turn`, `heard` (a stretch of speech), `user` and `agent` (state), `said` (an utterance finished, or was talked over), `ready`
 - `GET /voice/events` (server-sent events): `say` (`id`, `text`, `end`), `stop`, `awake`, `voice`

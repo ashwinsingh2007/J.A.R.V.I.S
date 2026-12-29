@@ -419,3 +419,6 @@ html[data-mode="dark"] .msg.jarvis .bubble { background: color-mix(in srgb, var(
 .cv-file-pre { margin: 0; padding: 10px 12px; border-radius: 10px; background: var(--bg-soft); font: 12.5px/1.5 var(--font-mono); white-space: pre-wrap; max-height: 170px; overflow: hidden; }
 .cv-file-acts { display: flex; align-items: center; gap: 8px; } .cv-path { flex: 1; font-size: 12px; color: var(--fg-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cv-widget { width: 100%; border: 1px solid var(--border); border-radius: 10px; background: var(--bg-raised); }
+.needs-chrome { position: fixed; z-index: 100; top: 0; left: 0; right: 0; padding: 10px 16px; background: var(--accent-strong); color: var(--on-accent); font-size: 13px; text-align: center; }
+.needs-chrome a { color: inherit; font-weight: 600; }
+html.offline body::before { content: 'Reconnecting to Jarvis…'; position: fixed; z-index: 99; bottom: 14px; left: 50%; transform: translateX(-50%); padding: 6px 14px; border-radius: 999px; background: var(--bg-raised); border: 1px solid var(--border); font-size: 12px; color: var(--fg-muted); }

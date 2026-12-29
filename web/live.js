@@ -305,10 +305,10 @@
       ${tile({ on: !!vals.requireEndWord, art: earArt(true), name: 'When I say “over”', hint: 'Wait for the end word, for long thoughts', data: 'data-endword="1"' })}</div></div></section>
       <section class="msec"><h2>Wake word</h2><div class="tiles c2" style="max-width:560px">${tile({ on: true, art: `<span style="font:600 22px var(--font-serif);color:var(--accent-strong)">“Jarvis”</span>`, name: 'Say “Jarvis, wake up”', hint: 'Speech is heard on this computer (Whisper)', data: 'data-noop' })}</div></section>`,
     permissions: () => `<section><div class="tiles c3" style="max-width:760px">
-      ${tile({ on: micPerm === 'granted', art: micArt(), name: 'Microphone', hint: micPerm === 'granted' ? 'Allowed' : micPerm === 'denied' ? 'Blocked: allow it in System Settings → Privacy' : 'Needed to hear you', chip: micPerm === 'granted' ? null : { text: 'ALLOW' }, data: 'data-perm="mic"' })}
+      ${tile({ on: micPerm === 'granted', art: micArt(), name: 'Microphone', hint: micPerm === 'granted' ? 'Allowed' : micPerm === 'denied' ? 'Blocked: click the icon left of the window title and allow the mic' : 'Needed to hear you', chip: micPerm === 'granted' ? null : { text: 'ALLOW' }, data: 'data-perm="mic"' })}
       ${tile({ on: !!claude.loggedIn, art: `<span class="mono">CC</span>`, name: 'Claude Code', hint: claude.loggedIn ? 'Signed in on this computer' : claude.installed ? 'Run “claude” once in a terminal to sign in' : 'Not installed', data: 'data-noop' })}</div></section>`,
     system: () => `<dl class="kv"><dt>Platform</dt><dd>${esc(platform)}</dd><dt>Claude Code</dt><dd>${esc(claude.version || 'not found')}</dd><dt>Settings file</dt><dd>~/.jarvis/config.json</dd><dt>Log</dt><dd>~/.jarvis/jarvis.log</dd></dl>
-      <section style="margin-top:24px"><div class="label">Window</div><button class="btn primary" type="button" id="restart">Restart Jarvis</button> <button class="btn soft" type="button" id="to-classic">Switch to the classic HUD</button>
+      <section style="margin-top:24px"><div class="label">Window</div><button class="btn primary" type="button" id="restart">Restart Jarvis</button>
       <button class="btn" type="button" id="redo-onboarding">Run setup again</button></section>`,
   };
   function connectPanel(b, key = b.id) {
@@ -433,6 +433,16 @@
     if (d.vsavestt) { save({ liveStt: { provider: d.vsavestt, lang: panel.querySelector('select[data-vlang]').value, mic: panel.querySelector('select[data-vmic]').value } }); act('live:voice-save', { values: { ...vValues(panel), stt: vals.liveStt } }); vstate.msg['stt:' + d.vsavestt] = { ok: true, message: 'Saved.' }; return true; }
     return false;
   }
+  /** The microphone is this window's own: Chrome asks once for the page and remembers. */
+  async function micStatus() {
+    try { const p = await navigator.permissions.query({ name: 'microphone' }); micPerm = p.state; p.onchange = () => { micPerm = p.state; rerenderPanes(); }; } catch { micPerm = ''; }
+    rerenderPanes();
+  }
+  async function askMic() {
+    try { const st = await navigator.mediaDevices.getUserMedia({ audio: true }); st.getTracks().forEach((t) => t.stop()); micPerm = 'granted'; }
+    catch { micPerm = 'denied'; }
+    rerenderPanes();
+  }
   function waveArt(id) {
     const amp = { kokoro: 14, native: 9, edge: 11, elevenlabs: 16 }[id] || 10;
     let d = 'M4 40'; for (let x = 4; x <= 96; x += 4) d += ` L${x} ${(40 + Math.sin(x / 6 + amp) * amp * Math.sin(x / 31 * Math.PI)).toFixed(1)}`;
@@ -467,10 +477,9 @@
     else if (d.save) { act('live:brain-save', { id: d.save, values: panelValues(d.save) }); brainTest[d.save] = { busy: true }; act('live:brain-test', { id: d.save, values: {} }); }
     else if (d.tts) save({ ttsEngine: d.tts });
     else if (d.endword) save({ requireEndWord: d.endword === '1' });
-    else if (d.perm === 'mic') { act('live:mic'); return; }
+    else if (d.perm === 'mic') { askMic(); return; }
     else if (d.st) { previewState(d.st); return; }
     else if (b.id === 'restart') { act('live:restart'); return; }
-    else if (b.id === 'to-classic') { act('live:ui', { ui: 'classic' }); return; }
     else if (b.id === 'redo-onboarding') { vals.onboarded = false; step = 0; render(); return; }
     else return;
     rerenderPanes();
@@ -804,5 +813,5 @@
   applyTheme();
   post({ type: 'ready' });
   act('live:get');
-  act('live:mic-status');
+  micStatus();
 })();

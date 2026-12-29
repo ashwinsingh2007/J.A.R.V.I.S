@@ -1,5 +1,5 @@
 // Syntax check for every JavaScript file, so CI catches typos without
-// starting Electron. Usage: npm run check
+// starting Jarvis. Usage: npm run check
 import { readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';

@@ -1,0 +1,43 @@
+/* The page's line to the Jarvis server: one WebSocket to 127.0.0.1, opened with the token from the
+   URL (the launcher puts it there; it is kept for this tab only). Messages:
+     server -> page  { ch: 'hud', e }      HUD events, to window.hud.event (live.js)
+                     { ch: 'audio', m }    voice and sound, to host listeners (room.js, sound.js)
+     page -> server  { ch: 'hud', m }      what live.js posts (text, actions, ready)
+                     { ch: 'audio', m }    what room.js and sound.js report
+   It reconnects on its own if the server restarts. */
+(function () {
+  'use strict';
+  const q = new URLSearchParams(location.search);
+  if (q.get('t')) { sessionStorage.setItem('jarvis-token', q.get('t')); history.replaceState(null, '', location.pathname + (q.get('platform') ? `?platform=${q.get('platform')}` : '')); }
+  const token = sessionStorage.getItem('jarvis-token') || '';
+  const audioListeners = [];
+  let ws = null, queue = [], tries = 0;
+  function connect() {
+    ws = new WebSocket(`ws://${location.host}/ws?t=${encodeURIComponent(token)}`);
+    ws.onopen = () => { tries = 0; const q2 = queue; queue = []; q2.forEach((m) => ws.send(m)); document.documentElement.classList.remove('offline'); };
+    ws.onmessage = (ev) => {
+      let msg; try { msg = JSON.parse(ev.data); } catch { return; }
+      if (msg.ch === 'hud' && window.hud) window.hud.event(msg.e);
+      else if (msg.ch === 'audio') audioListeners.forEach((fn) => { try { fn(msg.m); } catch (e) { console.error(e); } });
+      else if (msg.ch === 'reload') location.reload();
+    };
+    ws.onclose = (ev) => {
+      document.documentElement.classList.add('offline');
+      if (ev.code === 4001) { document.body.innerHTML = '<p style="font:15px system-ui;padding:40px">This window lost its key. Open Jarvis again from the launcher.</p>'; return; }
+      setTimeout(connect, Math.min(5000, 300 * 2 ** tries++));
+    };
+  }
+  const send = (o) => { const s = JSON.stringify(o); if (ws && ws.readyState === 1) ws.send(s); else queue.push(s); };
+  // What live.js was written against (it posts to webkit.messageHandlers.jarvis).
+  window.webkit = { messageHandlers: { jarvis: { postMessage: (m) => send({ ch: 'hud', m }) } } };
+  // What room.js and sound.js use.
+  window.host = { send: (type, v) => send({ ch: 'audio', m: { type, v } }), on: (fn) => audioListeners.push(fn) };
+  connect();
+  // Jarvis is made for Chrome (and Edge): its built-in speech and AI live there.
+  if (!/Chrome\/|Edg\//.test(navigator.userAgent) || /OPR\//.test(navigator.userAgent)) addEventListener('DOMContentLoaded', () => {
+    const bar = document.createElement('div');
+    bar.className = 'needs-chrome';
+    bar.innerHTML = 'Jarvis needs Google Chrome for its voice and built-in AI. <a href="https://www.google.com/chrome/" target="_blank" rel="noreferrer">Download Chrome</a>, then open Jarvis again.';
+    document.body.prepend(bar);
+  });
+})();

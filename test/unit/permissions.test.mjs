@@ -9,8 +9,8 @@ import path from 'node:path';
 process.env.JARVIS_STATE_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'jarvis-unit-'));
 const ROOT = path.resolve(import.meta.dirname, '..', '..');
 const require = createRequire(import.meta.url);
-require(path.join(ROOT, 'src/main/util.js')).initPaths(ROOT);
-const perms = require(path.join(ROOT, 'src/main/permissions.js'));
+require(path.join(ROOT, 'src/core/util.js')).initPaths(ROOT);
+const perms = require(path.join(ROOT, 'src/core/permissions.js'));
 
 test('microphone and speech report no-helper when the speech helper is not built', async () => {
   const s = await perms.state(path.join(os.tmpdir(), 'no-such-jarvis-ears'));

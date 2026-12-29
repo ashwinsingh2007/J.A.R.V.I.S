@@ -1,0 +1,364 @@
+#!/usr/bin/env node
+// Jarvis: a local server for the web app. It runs the brains, the voice, Reactor and the approvals, and
+// serves the window (web/) to Google Chrome in app mode (chrome-app.js). The Chrome window is the UI:
+// mic, HUD and chat. Nothing listens beyond 127.0.0.1.
+//
+//   npm start                     start Jarvis and open its window
+//   npm start -- --no-window      start without opening a window (open it later with: jarvis hud)
+//   npm start -- --no-voice       no microphone
+const fs = require('fs');
+const path = require('path');
+const { spawn, execFile } = require('child_process');
+const C = require('./config');
+const { log, initPaths, paths, run } = require('./util');
+
+const flags = new Set(process.argv.slice(2));
+let cfg, hub, orch, voice, found = null, telegram = null, imessage = null;
+
+// ---------- start ----------
+async function main() {
+  initPaths(path.join(__dirname, '..', '..'));
+  fs.mkdirSync(C.STATE_DIR, { recursive: true });
+  cfg = C.load();
+  const { Hub } = require('./hub');
+  hub = new Hub({ port: cfg.webPort });
+  // Already running: open its window instead of starting a second Jarvis.
+  try { await hub.listen(); }
+  catch (e) {
+    if (e.code === 'EADDRINUSE' && await isJarvis(cfg.webPort)) {
+      log('jarvis: already running; opening its window');
+      require('./chrome-app').open(`http://127.0.0.1:${cfg.webPort}/?t=${hub.token}&platform=${process.platform}`);
+      process.exit(0);
+    }
+    if (e.code === 'EADDRINUSE') { log(`web: port ${cfg.webPort} is taken; using another`); hub.wantPort = 0; await hub.listen(); }
+    else throw e;
+  }
+  try { fs.writeFileSync(C.LOG_FILE, ''); } catch {}
+  log(`jarvis: starting, root ${paths.root}`);
+  const brains = require('./brain');
+  found = await brains.detect(cfg);
+  startJarvis(brains);
+  if (!flags.has('--no-window')) require('./chrome-app').open(hub.url);
+}
+
+async function isJarvis(port) {
+  try { const r = await fetch(`http://127.0.0.1:${port}/health`, { signal: AbortSignal.timeout(1500) }); return r.ok && (await r.json()).jarvis === true; } catch { return false; }
+}
+
+function startJarvis(brains) {
+  const { Ears, vocabulary } = require('./ears');
+  const { Orchestrator } = require('./orchestrator');
+  const brain = brains.create(cfg, found);
+  // The LiveKit voice (src/core/voice) joins its room from the Chrome page; without it, the classic
+  // Swift ears (macOS) and speaker. Tests that script the mic (JARVIS_EARS_BIN) use the classic one.
+  voice = process.env.JARVIS_EARS_BIN ? null : require('./voice').create(cfg, hub.audio);
+  const ears = voice ? voice.ears : new Ears(cfg, sidecarPath(), vocabulary(cfg));
+  orch = new Orchestrator({ cfg, brain, ears, audio: hub.audio, hud: hub, found, speaker: voice && voice.speaker });
+  hub.send('info', { claude: found.claude.version || 'not installed', model: brain.label, voice: cfg.ttsEngine });
+  if (brain.fallback) hub.send('notice', { text: `Jarvis needs ${brain.fallback}, so it is thinking with ${brain.label} for now.` });
+
+  hub.on('action', (name, msg) => { if (name.startsWith('live:')) liveAction(name, msg); else if (name.startsWith('rx:')) reactorAction(name, msg); });
+  hub.on('show', () => require('./chrome-app').open(hub.url));
+  orch.on('notify', (title, body) => hub.send('notice', { text: `${title}: ${body}` }));
+  orch.on('open-setup', (section) => hub.send('open-settings', { section }));
+  orch.on('settings', (patch) => { setupSave(patch); Object.assign(cfg, C.load()); liveSend(); });
+  orch.on('telegram-push', (text) => { if (telegram && cfg.telegramChatId) telegram.send(cfg.telegramChatId, text); });
+
+  if (cfg.telegramToken) {
+    const Telegram = require('./telegram');
+    telegram = new Telegram(cfg, orch);
+    telegram.on('status', (s) => { orch.telegramStatus = s; });
+    telegram.start();
+  }
+  if (process.platform === 'darwin' && cfg.imessageEnabled && cfg.imessageHandles.length) {
+    const IMessage = require('./imessage');
+    imessage = new IMessage(cfg, orch);
+    imessage.on('status', (s) => { orch.imessageStatus = s; });
+    imessage.start();
+  }
+  watchReactorApprovals();
+  serveInbox();
+  // Quiet until onboarding is done; then the mic, unless started with --no-voice.
+  orch.start(!flags.has('--no-voice') && cfg.onboarded);
+  watchRestart();
+}
+
+function sidecarPath() {
+  if (process.env.JARVIS_EARS_BIN) return process.env.JARVIS_EARS_BIN;
+  return path.join(paths.root, 'resources', 'jarvis-ears');
+}
+
+// ---------- the window's settings (web/live.js) ----------
+// What the window may read and change. Keys are stored encrypted (secrets.js) and never sent back.
+const LIVE_KEYS = ['onboarded', 'userName', 'themeMode', 'liveLook', 'liveAccent', 'liveHud', 'liveBrain', 'liveBrains', 'liveFrontline', 'liveQuiet', 'liveTts', 'liveStt', 'brainProvider',
+  'voiceMuted', 'voiceVolume', 'ttsEngine', 'kokoroVoice', 'kokoroSpeed', 'sttEngine', 'requireEndWord', 'model'];
+
+function liveSend() {
+  const c = C.load();
+  const f = found || {};
+  hub.send('live', {
+    values: Object.fromEntries(LIVE_KEYS.map((k) => [k, c[k]])),
+    claude: { installed: !!(f.claude && f.claude.path), loggedIn: !!(f.claude && f.claude.loggedIn), version: (f.claude && f.claude.version) || '' },
+    platform: process.platform,
+    connect: require('./live-brains').fieldsOf(c),
+    keys: require('./live-voice').keysSaved(c),
+    azureSpeechRegion: c.azureSpeechRegion,
+  });
+}
+
+/** Store a patch: known keys only, junk clamped, an empty secret keeps the stored one. */
+function setupSave(patch) {
+  if (!patch || typeof patch !== 'object') return false;
+  const clean = {};
+  for (const [k, v] of Object.entries(patch)) {
+    if (!(k in C.DEFAULTS)) continue;
+    if (C.SECRET_KEYS.has(k) && v === '') continue;
+    clean[k] = v;
+  }
+  const fixed = C.sanitize({ ...C.DEFAULTS, ...clean });
+  for (const k of Object.keys(clean)) if (!C.SECRET_KEYS.has(k)) clean[k] = fixed[k];
+  C.save(clean);
+  return true;
+}
+
+async function liveAction(name, msg = {}) {
+  const brains = () => require('./live-brains'), voices = () => require('./live-voice');
+  switch (name) {
+    case 'live:get': liveSend(); reactorAction('rx:list'); hub.send('canvases', { data: require('./canvas').recent() }); return;
+    case 'live:save': {
+      const patch = {};
+      for (const [k, v] of Object.entries(msg.patch || {})) if (LIVE_KEYS.includes(k) && k !== 'onboarded') patch[k] = v;
+      // The frontline picks the provider and its model (live-brains.js).
+      if (patch.liveFrontline) Object.assign(patch, brains().frontlinePatch(patch.liveFrontline) || {});
+      const brainChanged = 'brainProvider' in patch && patch.brainProvider !== cfg.brainProvider;
+      setupSave(patch);
+      Object.assign(cfg, C.load());
+      liveSend();
+      if (brainChanged && cfg.onboarded) hub.send('live-restart', { why: 'brain' });
+      return;
+    }
+    case 'live:brain-test': hub.send('live-brain', { id: msg.id, ...(await brains().test(String(msg.id), msg.values || {}, { testKey })) }); return;
+    case 'live:brain-save': brains().save(String(msg.id), msg.values || {}); Object.assign(cfg, C.load()); liveSend(); return;
+    case 'live:voices': hub.send('live-voices', { provider: msg.provider, ...(await voices().voices(String(msg.provider), msg.values || {})) }); return;
+    case 'live:preview': hub.send('live-preview', { provider: msg.provider, voice: msg.voice, ...(await voices().preview(String(msg.provider), String(msg.voice || ''), msg.speed, msg.values || {})) }); return;
+    case 'live:hear': hub.send('live-heard', { provider: msg.provider, ...(await voices().hear(String(msg.provider), msg.audio, String(msg.lang || ''), msg.values || {})) }); return;
+    case 'live:voice-save': voices().save(msg.values || {}); Object.assign(cfg, C.load()); liveSend(); return;
+    case 'live:file': return openFile(msg);
+    case 'live:pick': { const paths2 = await pickFiles(); if (paths2.length) hub.send('live-picked', { paths: paths2 }); return; }
+    case 'live:restart': relaunch(); return;
+    case 'live:finish': C.save({ onboarded: true }); log('live: onboarding finished, restarting'); relaunch(); return;
+    // The microphone is the Chrome window's own (it asks once per site); nothing to do here.
+    case 'live:mic': case 'live:mic-status': hub.send('live-perm', { mic: 'page' }); return;
+  }
+}
+
+/** A file card: open a document (never a program), or show it in Finder / Explorer. */
+function openFile(msg) {
+  if (typeof msg.path !== 'string' || !msg.path) return;
+  const p = msg.path.startsWith('~/') ? path.join(C.HOME, msg.path.slice(2)) : msg.path;
+  if (!path.isAbsolute(p) || !fs.existsSync(p)) { hub.send('notice', { text: `Can't find ${path.basename(p)}` }); return; }
+  const doc = /\.(md|markdown|txt|pdf|png|jpe?g|gif|webp|svg|csv|json|html?|docx?|xlsx?|pptx?|key|pages|numbers|rtf|log)$/i.test(p);
+  const open = msg.op === 'open' && doc;
+  if (process.platform === 'darwin') execFile('/usr/bin/open', open ? [p] : ['-R', p], () => {});
+  else if (process.platform === 'win32') execFile('explorer.exe', open ? [p] : [`/select,${p}`], () => {});
+  else execFile('xdg-open', [open ? p : path.dirname(p)], () => {});
+}
+
+/** The + in the message box: the system's own file picker (the browser's can't give a path). */
+async function pickFiles() {
+  if (process.platform === 'darwin') {
+    const r = await run('/usr/bin/osascript', ['-e', 'set fs to choose file with multiple selections allowed', '-e', 'set out to ""', '-e', 'repeat with f in fs', '-e', 'set out to out & POSIX path of f & linefeed', '-e', 'end repeat', '-e', 'out'], { timeout: 300000 });
+    return r.out.split('\n').map((l) => l.trim()).filter(Boolean);
+  }
+  if (process.platform === 'win32') {
+    const r = await run('powershell', ['-NoProfile', '-STA', '-Command', 'Add-Type -AssemblyName System.Windows.Forms; $d = New-Object System.Windows.Forms.OpenFileDialog; $d.Multiselect = $true; if ($d.ShowDialog() -eq "OK") { $d.FileNames -join "`n" }'], { timeout: 300000 });
+    return r.out.split('\n').map((l) => l.trim()).filter(Boolean);
+  }
+  return [];
+}
+
+/** Checks a key with its provider (live-brains.js uses it). */
+async function testKey(kind, key) {
+  const stored = C.load();
+  try {
+    if (kind === 'anthropic') {
+      const r = await fetch('https://api.anthropic.com/v1/models?limit=50', { headers: { 'x-api-key': key || stored.anthropicApiKey, 'anthropic-version': '2023-06-01' }, signal: AbortSignal.timeout(10000) });
+      if (!r.ok) return { ok: false, msg: `HTTP ${r.status}` };
+      return { ok: true, models: ((await r.json()).data || []).map((m) => m.id) };
+    }
+    if (kind === 'gemini') {
+      const r = await fetch('https://generativelanguage.googleapis.com/v1beta/openai/models', { headers: { authorization: `Bearer ${key || stored.geminiApiKey}` }, signal: AbortSignal.timeout(10000) });
+      if (!r.ok) return { ok: false, msg: `HTTP ${r.status}` };
+      const ids = ((await r.json()).data || []).map((m) => String(m.id).replace(/^models\//, ''));
+      return { ok: true, models: ids.filter((id) => /^gemini/.test(id) && !/embedding|image|tts|audio|live/.test(id)) };
+    }
+  } catch (err) { return { ok: false, msg: err.message }; }
+  return { ok: false };
+}
+
+/** Restart: a new Jarvis with the same arguments, once this one has let go of its port. */
+function relaunch() {
+  log('jarvis: restarting');
+  const args = process.argv.slice(1).filter((a) => a !== '--no-window');
+  // The window is already open: the new Jarvis tells it to reload instead of opening another.
+  hub.reload();
+  shutdown(() => { spawn(process.execPath, [...args, '--no-window'], { detached: true, stdio: 'ignore', env: process.env }).unref(); process.exit(0); });
+}
+function shutdown(then) {
+  try { if (voice) voice.stack.stop(); } catch {}
+  try { if (orch) orch.shutdown(); } catch {}
+  try { hub.close(); } catch {}
+  setTimeout(then || (() => process.exit(0)), 300);
+}
+for (const sig of ['SIGTERM', 'SIGINT', 'SIGHUP']) process.on(sig, () => shutdown());
+
+// ---------- Reactor: harness status, approvals ----------
+function watchReactorApprovals() {
+  const reactor = require('./reactor-host').get();
+  // Reactor raises an approval only after the profile's hooks let it through.
+  reactor.on('approval', (job, e) => {
+    orch.raiseHarnessApproval({ job: job.id, id: e.id, title: e.title, detail: e.detail, agent: job.agent, harness: job.harness, answer: (allow) => reactor.answer(job.id, e.id, allow) });
+  });
+  reactor.on('event', (job, e) => { if (e.type === 'approval.answered' && e.by !== 'person') orch.dropHarnessApproval(e.id, job.id); });
+}
+
+async function reactorAction(name, msg = {}) {
+  const host = require('./reactor-host');
+  const reply = async (extra = {}) => { try { hub.send('reactor', { ...(await host.status()), ...extra }); } catch (e) { hub.send('reactor', { error: e.message }); } };
+  try {
+    if (name === 'rx:list') await reply();
+    else if (name === 'rx:test' && typeof msg.id === 'string') {
+      hub.send('reactor', { testing: msg.id });
+      const r = await host.test(msg.id);
+      await reply({ test: { id: msg.id, ok: r.ok, text: r.text } });
+    }
+  } catch (e) { log(`reactor: ${name} failed: ${e.message}`); hub.send('reactor', { error: e.message }); }
+}
+
+// ---------- the local socket: the jarvis command and Reactor's MCP server ----------
+// Owner only: a Unix socket in STATE_DIR (a named pipe on Windows). Each request is one JSON line.
+const sockPath = () => (process.platform === 'win32' ? `\\\\.\\pipe\\jarvis-${require('os').userInfo().username}` : path.join(C.STATE_DIR, 'jarvis.sock'));
+function serveInbox() {
+  const net = require('net');
+  const sock = sockPath();
+  if (process.platform !== 'win32') try { fs.unlinkSync(sock); } catch {}
+  const server = net.createServer((c) => {
+    let buf = '', got = false;
+    c.on('error', () => {});
+    c.on('data', async (d) => {
+      if (got) return;
+      buf += d;
+      if (buf.length > 64000) return c.destroy();
+      if (!buf.includes('\n')) return;
+      got = true;
+      let q = {};
+      try { q = JSON.parse(buf.slice(0, buf.indexOf('\n'))); } catch {}
+      if (q.op === 'say') return terminalSay(c, String(q.text || ''));
+      if (q.op === 'watch') return terminalWatch(c);
+      let out;
+      if (RX_OPS[q.op]) out = await RX_OPS[q.op](q);
+      else if (TERMINAL_OPS[q.op]) out = TERMINAL_OPS[q.op]();
+      else out = { ok: false, text: 'Unknown request.' };
+      try { c.end(JSON.stringify(out) + '\n'); } catch {}
+    });
+  });
+  server.on('error', (e) => log(`inbox: ${e.message}`));
+  const mask = process.umask(0o077);
+  server.listen(sock, () => { if (process.platform !== 'win32') try { fs.chmodSync(sock, 0o600); } catch {} });
+  process.umask(mask);
+}
+
+/** Requests from Reactor's MCP server (src/reactor/mcp/server.js): hand a task to another agent, see the
+ *  jobs, tell or ask the user, remember a fact. Each still goes through approvals. */
+const RX_OPS = {
+  'rx-run': async (q) => {
+    const text = String(q.text || '').slice(0, 8000);
+    if (!text) return { ok: false, text: 'No task given.' };
+    const reactor = require('./reactor-host').get();
+    // An agent handing work to itself would wait behind its own running job for good.
+    const target = require('../reactor/core/router').route(reactor.cfg, { agent: q.agent || undefined, work: q.work || undefined, text });
+    if (target && q.from && target.agent === q.from) return { ok: false, text: `That would hand the task to ${q.from} itself, which is busy with this job. Do it yourself, or name another agent.` };
+    const job = reactor.run({ agent: q.agent || undefined, work: q.work || undefined, text, title: String(q.title || '').slice(0, 80) });
+    hub.send('tool', { name: 'delegate', summary: `delegate: ${job.agent || '?'} · ${text.slice(0, 80)}` });
+    let timer;
+    const r = await Promise.race([job.done, new Promise((res) => { timer = setTimeout(() => { reactor.cancel(job.id); res({ ok: false, error: 'it took longer than 30 minutes and was stopped' }); }, 30 * 60000); })]).finally(() => clearTimeout(timer));
+    return { ok: !!r.ok, text: r.ok ? r.text : r.error || 'It did not finish.', agent: job.agent, harness: job.harness, job: job.id };
+  },
+  'rx-jobs': async () => ({ ok: true, jobs: require('./reactor-host').get().list().slice(-20) }),
+  notify: async (q) => {
+    const text = String(q.text || '').slice(0, 500);
+    if (!text) return { ok: false, text: 'Nothing to say.' };
+    hub.send('notice', { text });
+    orch.speakNow(text);
+    return { ok: true, text: 'Told the user.' };
+  },
+  remember: async (q) => {
+    const fact = String(q.text || '').slice(0, 500);
+    if (!fact) return { ok: false, text: 'Nothing to remember.' };
+    orch.memory.add(fact, 'other');
+    return { ok: true, text: 'Remembered.' };
+  },
+  'ask-person': (q) => new Promise((resolve) => {
+    const question = String(q.text || '').slice(0, 300);
+    if (!question) return resolve({ ok: false, text: 'No question given.' });
+    const id = `ask-${Date.now()}`;
+    const timer = setTimeout(() => { orch.answerHarnessApproval(false, id, null); }, 5 * 60000);
+    orch.raiseHarnessApproval({ job: null, id, title: question, question: true, agent: String(q.from || 'an agent').slice(0, 30), answer: (yes) => { clearTimeout(timer); resolve({ ok: true, answer: yes ? 'yes' : 'no', text: yes ? 'The user said yes.' : 'The user said no (or did not answer).' }); return true; } });
+  }),
+};
+
+/** The jarvis command's requests besides 'say'. */
+const TERMINAL_OPS = {
+  hud: () => { require('./chrome-app').open(hub.url); return { ok: true, text: 'Window open.' }; },
+  listen: () => { orch.listen(); return { ok: true, text: 'Listening. Say the wake word when you need me.' }; },
+  mute: () => { orch.setStandby(true); return { ok: true, text: 'Standby: the mic is off.' }; },
+  stop: () => { orch.interrupt(); return { ok: true, text: 'Stopped.' }; },
+  new: () => { orch.brain.reset(); return { ok: true, text: 'Starting a new conversation.' }; },
+  quit: () => { setTimeout(() => shutdown(), 200); return { ok: true, text: 'Jarvis is quitting.' }; },
+  info: () => ({
+    ok: true, agent: orch.name, brain: orch.brain.label, state: orch._state, window: hub.visible,
+    context: orch.brain.contextInfo ? (({ tokens, limit }) => ({ tokens, limit }))(orch.brain.contextInfo()) : null,
+    mic: !orch.voiceOn ? 'off' : orch.muted ? 'standby' : 'on', jobs: [...orch.progress.values()].map((j) => j.description),
+  }),
+};
+
+/** The jarvis chat's second connection: what happens outside its own turns, as JSON lines. */
+function terminalWatch(c) {
+  const send = (ev) => { try { c.write(JSON.stringify(ev) + '\n'); } catch {} };
+  orch.on('feed', send);
+  c.on('close', () => orch.removeListener('feed', send));
+  c.on('error', () => orch.removeListener('feed', send));
+}
+
+/** A line typed in the terminal: the reply streams back as it comes. Closing early stops the turn. */
+function terminalSay(c, text) {
+  let open = true;
+  const source = orch.typed(text, (ev) => {
+    if (!open) return;
+    try { c.write(JSON.stringify(ev) + '\n'); } catch {}
+    if (ev.t === 'done') { open = false; try { c.end(); } catch {} }
+  });
+  c.on('close', () => { if (open && orch.source === source) { open = false; orch.interrupt(); } });
+}
+
+// ---------- restart when the maintainer asks (scripts/maintain.sh restart) ----------
+const RESTART_FILE = path.join(C.STATE_DIR, 'restart-request.json');
+function watchRestart() {
+  try { fs.unlinkSync(RESTART_FILE); } catch {}
+  let going = false;
+  setInterval(() => {
+    if (going || !orch || !fs.existsSync(RESTART_FILE)) return;
+    if (!orch.isIdle || orch.progress.size) return;
+    let why = 'maintenance';
+    try { why = String(JSON.parse(fs.readFileSync(RESTART_FILE, 'utf8')).reason || why).slice(0, 200); } catch {}
+    try { fs.unlinkSync(RESTART_FILE); } catch {}
+    going = true;
+    log(`restart: for ${why}`);
+    hub.send('notice', { text: `Restarting for ${why}.` });
+    orch.speaker.speak(`Restarting for an update, ${cfg.honorific}. Back in a moment.`);
+    setTimeout(relaunch, 4000);
+  }, 3000);
+}
+
+if (require.main === module) main().catch((e) => { log(`jarvis: failed to start: ${e.stack || e}`); console.error(e); process.exit(1); });
+module.exports = { setupSave, LIVE_KEYS };

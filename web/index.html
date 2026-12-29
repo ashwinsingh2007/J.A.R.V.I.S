@@ -2,8 +2,11 @@
 <html lang="en" data-mode="dark">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https: file:; media-src 'self' data: blob:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; connect-src 'self' ws://127.0.0.1:* ws://localhost:* wss: https:; style-src 'self' 'unsafe-inline'; img-src 'self' data: https: file:; media-src 'self' data: blob:">
 <title>Jarvis</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<meta name="theme-color" content="#d97757">
 <link rel="stylesheet" href="live.css">
 <link rel="stylesheet" href="looks.css">
 </head>
@@ -107,9 +110,13 @@
   </aside>
 </div>
 
-<script src="../hud/three.min.js"></script>
+<script src="bridge.js"></script>
+<script src="vendor/three.min.js"></script>
+<script src="vendor/livekit-client.umd.js"></script>
 <script src="orbs.js"></script>
 <script src="canvas-render.js"></script>
 <script src="live.js"></script>
+<script src="sound.js"></script>
+<script src="room.js"></script>
 </body>
 </html>

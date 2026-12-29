@@ -10,9 +10,9 @@ import path from 'node:path';
 process.env.JARVIS_STATE_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'jarvis-unit-'));
 const ROOT = path.resolve(import.meta.dirname, '..', '..');
 const require = createRequire(import.meta.url);
-const C = require('../../src/main/config');
-require('../../src/main/util').initPaths(ROOT);
-const ApiBrain = require('../../src/main/brain/api-brain');
+const C = require('../../src/core/config');
+require('../../src/core/util').initPaths(ROOT);
+const ApiBrain = require('../../src/core/brain/api-brain');
 
 const cfg = { ...C.DEFAULTS, anthropicApiKey: 'test-key' };
 const sse = (events) => new Response(events.map((e) => `data: ${JSON.stringify(e)}\n\n`).join(''));
@@ -110,7 +110,7 @@ test('the Gemini brain runs a tool call and speaks the answer', async (t) => {
 });
 
 test('brain choice: Gemini comes after Claude Code and the Anthropic API, before Ollama', () => {
-  const { choose } = require('../../src/main/brain');
+  const { choose } = require('../../src/core/brain');
   const none = { claude: { path: null, loggedIn: false } };
   const cc = { claude: { path: '/x/claude', loggedIn: true } };
   const base = { ...C.DEFAULTS, brainProvider: 'auto' };

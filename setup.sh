@@ -69,4 +69,4 @@ for t in "Airport Lounge" "Carefree" "Dreamer" "Easy Lemon" "Fresh Air" "Inspire
   [ -f "$f" ] || curl -fsL -o "$f" "https://incompetech.com/music/royalty-free/mp3-royaltyfree/$(echo "$t" | sed 's/ /%20/g').mp3" || echo "  could not download $t (skipped)"
 done
 
-echo "Done. Run 'npm start' to try it, or './build.sh' to make JARVIS.app."
+echo "Done. Run 'npm start': Jarvis opens in a Chrome window."

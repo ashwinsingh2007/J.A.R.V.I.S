@@ -3,8 +3,8 @@
 import { createRequire } from 'node:module';
 
 const require = createRequire(import.meta.url);
-const A = require('../src/main/assistants.js');
-const C = require('../src/main/config.js');
+const A = require('../src/core/assistants.js');
+const C = require('../src/core/config.js');
 
 /** The 'assistants' event main.js sends, for a fresh install with `current` in use. */
 export function assistantsEvent(current = 'jarvis') {

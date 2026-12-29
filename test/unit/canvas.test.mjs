@@ -1,4 +1,4 @@
-// Unit tests for the visual canvas (src/main/canvas.js) and the speech filter in SentenceSplitter.
+// Unit tests for the visual canvas (src/core/canvas.js) and the speech filter in SentenceSplitter.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
@@ -8,8 +8,8 @@ import path from 'node:path';
 
 process.env.JARVIS_STATE_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'jarvis-canvas-unit-'));
 const require = createRequire(import.meta.url);
-const canvas = require('../../src/main/canvas.js');
-const { SentenceSplitter } = require('../../src/main/brain/common.js');
+const canvas = require('../../src/core/canvas.js');
+const { SentenceSplitter } = require('../../src/core/brain/common.js');
 
 test('parse keeps known blocks, cleans them and drops the rest', () => {
   const c = canvas.parse(JSON.stringify({ title: 'Jobs', blocks: [
@@ -79,7 +79,7 @@ test('remember keeps the last canvases for History', () => {
 });
 
 test('"Gemini se karo" and "use Codex" name a background brain', () => {
-  const { parse, agentFor } = require('../../src/main/live-route.js');
+  const { parse, agentFor } = require('../../src/core/live-route.js');
   assert.equal(parse('Signalyst ka bug Gemini se karo').brain, 'gemini');
   assert.equal(parse('ye kaam codex ko de do').brain, 'codex');
   assert.equal(parse('use Open Code for the refactor').brain, 'opencode');

@@ -10,10 +10,10 @@ import EventEmitter from 'node:events';
 process.env.JARVIS_STATE_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'jarvis-unit-'));
 const ROOT = path.resolve(import.meta.dirname, '..', '..');
 const require = createRequire(import.meta.url);
-const C = require('../../src/main/config');
-require('../../src/main/util').initPaths(ROOT);
-const { workerPrompt, systemPrompt, claudeDisallowed } = require('../../src/main/brain/common');
-const ApiBrain = require('../../src/main/brain/api-brain');
+const C = require('../../src/core/config');
+require('../../src/core/util').initPaths(ROOT);
+const { workerPrompt, systemPrompt, claudeDisallowed } = require('../../src/core/brain/common');
+const ApiBrain = require('../../src/core/brain/api-brain');
 
 test('the worker gets the shared rules and what used to be the crew\'s know-how', () => {
   const p = workerPrompt(C.DEFAULTS);
@@ -59,14 +59,14 @@ test('delegate hands the job to the worker, and retelling a report gets no tools
 });
 
 test('one worker with every tool, as a subagent and as a separate process', async () => {
-  const ClaudeCodeBrain = require('../../src/main/brain/claude-code');
+  const ClaudeCodeBrain = require('../../src/core/brain/claude-code');
   const agents = JSON.parse(new ClaudeCodeBrain(C.DEFAULTS, '/bin/false').agents());
   assert.deepEqual(Object.keys(agents), ['worker']);
   assert.equal(agents.worker.tools, undefined);
   assert.equal(agents.worker.background, true);
   assert.match(agents.worker.prompt, /^You are JARVIS's background worker/);
   // A stand-in for claude that writes its arguments to a file.
-  const { Worker } = require('../../src/main/brain/worker');
+  const { Worker } = require('../../src/core/brain/worker');
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'jarvis-claude-'));
   const fake = path.join(dir, 'claude');
   fs.writeFileSync(fake, `#!/bin/sh\nprintf '%s\\n' "$@" > "${dir}/args.$$"\n`, { mode: 0o755 });

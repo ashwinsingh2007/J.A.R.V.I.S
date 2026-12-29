@@ -405,7 +405,7 @@ describe('fixes from the review', () => {
   });
 
   test('only a short, whole answer counts as yes or no', () => {
-    const { approvalAnswer } = require(path.resolve(import.meta.dirname, '../../src/main/orchestrator.js'));
+    const { approvalAnswer } = require(path.resolve(import.meta.dirname, '../../src/core/orchestrator.js'));
     for (const y of ['yes', 'Yes.', 'yes please', 'go ahead, Jarvis', 'allow it']) assert.equal(approvalAnswer(y), true, y);
     for (const n of ['no', "No, don't.", 'not now', 'no thank you']) assert.equal(approvalAnswer(n), false, n);
     for (const x of ["okay, what's the weather?", 'sure', 'ok', 'yes and also delete the logs', 'stop the music']) assert.equal(approvalAnswer(x), null, x);
@@ -469,7 +469,7 @@ describe('fixes from the second review', () => {
   });
 
   test('a yes goes to the question asked last: a newer terminal prompt wins for two minutes, then the harness again', () => {
-    const { Orchestrator } = require(path.resolve(import.meta.dirname, '../../src/main/orchestrator.js'));
+    const { Orchestrator } = require(path.resolve(import.meta.dirname, '../../src/core/orchestrator.js'));
     const asked = (h, p) => Orchestrator.prototype.harnessIsAsked.call({ get pendingHarnessApproval() { return h; }, pendingApproval: p });
     const now = Date.now();
     assert.equal(asked({ at: now - 1000 }, null), true);
@@ -481,7 +481,7 @@ describe('fixes from the second review', () => {
 });
 
 describe('fixes from the third review', () => {
-  const orch = () => require(path.resolve(import.meta.dirname, '../../src/main/orchestrator.js'));
+  const orch = () => require(path.resolve(import.meta.dirname, '../../src/core/orchestrator.js'));
 
   test('with two questions waiting, only an answer that names one counts', () => {
     const { targetedAnswer } = orch();

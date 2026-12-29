@@ -1,6 +1,5 @@
 // Runtime configuration: ~/.jarvis/config.json over the defaults below.
-// Secrets (API keys, bot tokens) are encrypted with the macOS Keychain via
-// Electron safeStorage and stored as "enc:<base64>".
+// Secrets (API keys, bot tokens) are encrypted with a key the OS keeps (secrets.js).
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
@@ -17,8 +16,7 @@ const DEFAULTS = {
   honorific: 'sir',
   theme: 'jarvis',                // jarvis | terminal | neon | stark | minimal | glass, or one in themes.css
   themeMode: 'dark',              // dark | light | system
-  // Jarvis Live: the talk-only window (src/renderer/live). classic = the original HUD.
-  ui: 'live',                     // live | classic
+  webPort: 8620,                  // the web app, on 127.0.0.1 (a fixed port, so Chrome keeps the mic permission)
   liveLook: 'classic',            // design theme, MeetInk's: classic | liquid | neon | … (live.js LOOKS)
   liveAccent: 'theme',            // accent colour: theme (the design theme's own) or one of live.js ACCENTS
   liveHud: 'original',            // HUD style: original | cloud | fluid | glow | core
@@ -106,34 +104,7 @@ const DEFAULTS = {
   imessageHandles: [],
 };
 
-let safeStorage = null;
-function attachSafeStorage(s) { safeStorage = s; }
-
-// The first use of safeStorage reads JARVIS's key from the Keychain. When macOS doesn't recognise the
-// app (a build signed ad hoc gets a new signature each time), it asks the user first, and the whole
-// main process waits, frozen, until they answer. Say so beforehand, so a frozen start isn't a mystery.
-let keychainAsked = false;
-function keychain() {
-  if (keychainAsked || !safeStorage) return;
-  keychainAsked = true;
-  try { fs.appendFileSync(path.join(STATE_DIR, 'jarvis.log'), `[${new Date().toTimeString().slice(0, 8)}] keychain: reading JARVIS's key. If macOS asks "JARVIS wants to use your confidential information", click Always Allow; JARVIS waits until then.\n`); } catch {}
-  if (onKeychain) try { onKeychain(); } catch {}
-}
-let onKeychain = null;
-const onFirstKeychain = (fn) => { onKeychain = fn; };
-
-function decrypt(v) {
-  if (typeof v !== 'string' || !v.startsWith('enc:')) return v;
-  keychain();
-  try { return safeStorage ? safeStorage.decryptString(Buffer.from(v.slice(4), 'base64')) : ''; } catch { return ''; }
-}
-
-function encrypt(v) {
-  if (!v || !safeStorage) return v;
-  keychain();
-  if (!safeStorage.isEncryptionAvailable()) return v;
-  return 'enc:' + safeStorage.encryptString(v).toString('base64');
-}
+const { encrypt, decrypt } = require('./secrets');
 
 function readRaw() {
   try { return JSON.parse(fs.readFileSync(CONFIG_FILE, 'utf8')); } catch { return {}; }
@@ -194,7 +165,6 @@ const ENUMS = {
   checkIns: ['off', 'sometimes', 'often'],
   theme: ['jarvis', 'terminal', 'neon', 'stark', 'minimal', 'glass', 'volt', 'midnight', 'forest', 'sunset', 'ivory', 'aurora', 'paper', 'cyberpunk', 'brutalist', 'neopop', 'clay', 'neumorphic', 'retro', 'swiss', 'material'],
   themeMode: ['dark', 'light', 'system'],
-  ui: ['live', 'classic'],
   liveLook: ['classic', 'liquid', 'neon', 'midnight', 'forest', 'paper', 'sunset', 'jarvis', 'stark', 'terminal', 'minimal', 'maximal', 'brutalist', 'neopop', 'neumorphic', 'clay', 'skeuo', 'retro', 'cyber', 'material', 'flat', 'swiss'],
   liveAccent: ['theme', 'clay', 'blue', 'magenta', 'indigo', 'green', 'sienna', 'coral', 'violet', 'jarvis'],
   liveHud: ['original', 'cloud', 'fluid', 'glow', 'core'],
@@ -340,5 +310,5 @@ module.exports = {
   BRAIN_SESSIONS_FILE: path.join(STATE_DIR, 'brain-sessions.txt'),
   MEMORY_FILE: path.join(STATE_DIR, 'memory.md'),
   EVENTS_FILE: path.join(STATE_DIR, 'events.jsonl'),
-  attachSafeStorage, onFirstKeychain, encrypt, decrypt, load, save, saveSettings, resetAssistant, saveProfile, saveCustom, sanitize, findProjectRoot,
+  encrypt, decrypt, load, save, saveSettings, resetAssistant, saveProfile, saveCustom, sanitize, findProjectRoot,
 };

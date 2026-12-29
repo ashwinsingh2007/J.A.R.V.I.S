@@ -1,6 +1,6 @@
-// The LiveKit room (the LiveKit voice, src/main/voice): this window sends the microphone, with the
+// The LiveKit room (the LiveKit voice, src/core/voice): this page sends the microphone, with the
 // browser's echo cancellation, and plays the agent's voice, with level meters for the HUD.
-// Driven by the main process: lk-join, lk-leave, lk-mute, lk-input, lk-volume, lk-devices.
+// Driven by the server: lk-join, lk-leave, lk-mute, lk-input, lk-volume, lk-devices.
 (() => {
   const LK = window.LivekitClient;
   if (!LK) { host.send('log', 'livekit-client did not load'); return; }

@@ -32,7 +32,7 @@ The README explains how the pieces fit together. Design rules for the HUD and fo
 
 | Folder | What it is |
 |---|---|
-| `src/main/` | Electron main process: orchestrator, brains, ears, speaker, memory, scheduler, music, session radar |
+| `src/core/` | Electron main process: orchestrator, brains, ears, speaker, memory, scheduler, music, session radar |
 | `src/renderer/` | HUD, setup wizard, hidden audio player |
 | `native/` | Swift helpers: microphone and speech recognition (`ears`), app control through Accessibility (`hands`) |
 | `scripts/` | Shell and Python tools the brain calls (sessions, iTerm, Mac controls, memory, reminders) |

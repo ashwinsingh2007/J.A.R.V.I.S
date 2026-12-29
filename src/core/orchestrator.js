@@ -9,8 +9,6 @@ const canvas = require('./canvas');
 const { log, run, clean, cutSources, SOURCES_START, paths, hhmm } = require('./util');
 const { Wake, matches, isCommand, WAKE_PHRASES, SLEEP_PHRASES, STANDBY_PHRASES } = require('./wake');
 const Speaker = require('./speaker');
-const Music = require('./music');
-const YouTube = require('./youtube');
 const Radar = require('./radar');
 const { SystemMonitor, EventInbox } = require('./monitors');
 const { Memory, day } = require('./memory');
@@ -23,7 +21,7 @@ const SWITCH_TO = /^(?:(?:please |can you |could you )?(?:switch|change|swap)(?:
 const STOP_WORDS = ['wait', 'stop', 'hold on', 'cancel', 'never mind', 'nevermind', 'quiet', 'shut up', "that's all", 'thats all', 'enough', 'okay stop', 'ok stop'];
 const FILLERS = ['On it.', 'One moment.', 'Right away.', 'Let me see.'];
 const ACK_MS = 1800;             // say a filler if the brain hasn't spoken by then
-const ECHO_OFF_MS = 5000;        // echo cancellation stays on this long after JARVIS and the music go quiet
+const ECHO_OFF_MS = 5000;        // echo cancellation stays on this long after JARVIS goes quiet
 const CHECKIN_EVERY = { sometimes: 3 * 3600000, often: 90 * 60000 };
 const CHECKIN_AFTER_IDLE = 20 * 60000;
 const PROACTIVE_FILE = path.join(C.STATE_DIR, 'proactive.json');
@@ -69,26 +67,6 @@ const nowText = () => new Date().toLocaleString('en-GB', { weekday: 'long', day:
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 const startsWord = (t, w) => t === w || t.startsWith(w + ' ') || t.startsWith(w + ',');
 
-/** "play radio mirchi", "play 98.3 fm", "tune in to vividh bharati" → station search text. */
-function radioQuery(input) {
-  const t = input.toLowerCase().replace(/,/g, ' ');
-  const trig = ['tune in to ', 'tune into ', 'tune to ', 'play the radio station ', 'play radio station ', 'play station ', 'put on ', 'play '].find((x) => t.startsWith(x));
-  if (!trig) return null;
-  let q = t.slice(trig.length);
-  const isRadio = q.includes('radio') || q.includes(' fm') || q.endsWith('fm') || /\b\d{2,3}(\.\d)?\b/.test(q)
-    || ['vividh bharati', 'mirchi', 'akashvani', 'all india radio', 'big fm', 'red fm', 'radio city'].some((x) => q.includes(x));
-  if (!isRadio || ['music', 'some music', 'background music'].includes(q)) return null;
-  for (const junk of [' on the radio', ' radio station', ' station', ' please', ' for me', ' on radio']) q = q.replaceAll(junk, '');
-  q = q.trim();
-  // Common Indian metro FM frequencies → names (the directory has no frequencies).
-  const freq = { '98.3': 'radio mirchi', '93.5': 'red fm', '91.1': 'radio city', '92.7': 'big fm', '94.3': 'radio one', '104.8': 'ishq', '104': 'fever', '102.6': 'aaj tak radio', '100.1': 'fm gold', '106.4': 'fm rainbow', '102.8': 'vividh bharati' };
-  const m = /\d{2,3}(\.\d)?/.exec(q);
-  if (m && freq[m[0]]) q = freq[m[0]];
-  q = q.replace(/\s*\bfm\b\s*$/, '').trim();
-  if (q === 'red' || q === 'big') q += ' fm';
-  return q || null;
-}
-
 class Orchestrator extends EventEmitter {
   constructor({ cfg, brain, ears, audio, hud, found, speaker }) {
     super();
@@ -102,8 +80,6 @@ class Orchestrator extends EventEmitter {
     // The LiveKit voice brings its own speaker (src/main/voice); the classic voice uses Speaker.
     this.speaker = speaker || new Speaker(cfg, audio);
     if (this.speaker.setBusy) this.speaker.setBusy(() => this.brain.isBusy);
-    this.music = new Music(cfg, audio);
-    this.youtube = new YouTube(cfg.musicVolume);
     this.radar = new Radar();
     this.monitor = new SystemMonitor();
     this.inbox = new EventInbox();
@@ -148,19 +124,16 @@ class Orchestrator extends EventEmitter {
     this._state = s;
     this.hud.send('state', { state: s });
     this.emit('state', s);
-    const duck = s === 'listening' || s === 'speaking' || s === 'thinking';
-    this.music.duck(duck);
-    this.youtube.duck(duck);
     this.updateEcho();
   }
 
-  /** Echo cancellation is needed only while JARVIS talks or music plays, and costs about a quarter of a
+  /** Echo cancellation is needed only while JARVIS talks, and costs about a quarter of a
    *  CPU core, so the sidecar runs it only then. Switching restarts the mic for a moment, so it is
    *  switched off only once nobody is speaking. echoCancel "always" keeps it on. */
   updateEcho() {
     if (!this.ears || !this.ears.echo) return;
     const need = () => this.cfg.echoCancel === 'always' || this._state === 'thinking' || this._state === 'speaking'
-      || (this.speaker && this.speaker.isSpeaking) || (this.music && this.music.playing) || (this.youtube && this.youtube.playing);
+      || (this.speaker && this.speaker.isSpeaking);
     clearTimeout(this.echoTimer);
     if (need()) { this.ears.echo(true); return; }
     const off = () => {
@@ -241,9 +214,6 @@ class Orchestrator extends EventEmitter {
     if (hud.on) hud.on('visible', (on) => this.monitor.pace(on ? 3000 : 15000));
     this.inbox.on('event', (ev) => this.handleHookEvent(ev));
 
-    this.music.on('stations', () => this.sendMusicStations());
-    this.music.on('change', (playing) => { if (playing) this.youtube.stopIfPlaying(); this.sendNowPlaying(); this.updateEcho(); });
-    this.youtube.on('change', (playing) => { if (playing && this.music.playing) this.music.stop(); this.sendNowPlaying(); this.updateEcho(); });
 
     this.memory.on('change', (facts) => { hud.sendRaw('memory', facts); this.sendStats(); });
     this.scheduler.on('change', (items) => hud.sendRaw('schedule', items));
@@ -453,17 +423,6 @@ class Orchestrator extends EventEmitter {
       case 'schedule-cancel': if (body.id) this.scheduler.cancel(body.id); break;
       case 'hands-permit': this.emit('hands-permit'); break;
       case 'test-voice': this.speaker.stop(); this.speaker.speak(`This is how I sound, ${this.cfg.honorific}.`); break;
-      case 'music': if (this.youtube.playing) this.youtube.stop(); else this.music.toggle(); break;
-      case 'youtube-play': if (body.id) this.youtube.playPreset(body.id); break;
-      case 'youtube-stop': this.youtube.stop(); break;
-      case 'youtube-window': this.youtube.toggleWindow(); break;
-      case 'music-next': this.music.next(); break;
-      case 'music-select': if (body.id) this.music.select(body.id); break;
-      case 'music-volume': {
-        const v = Number(body.value);
-        if (!isNaN(v)) { this.music.setVolume(v / 100); this.youtube.setVolume(v / 100); C.save({ musicVolume: v / 100 }); }
-        break;
-      }
       case 'watch': {
         const key = String(body.key || (body.cwd ? `cc:${body.cwd}` : 'jarvis'));
         this.view = key === 'jarvis' || key === 'jobs' || key.startsWith('cc:') ? key : 'jarvis';
@@ -512,23 +471,6 @@ class Orchestrator extends EventEmitter {
     this.sendStats();
   }
 
-  sendMusicStations() {
-    this.hud.send('music_stations', { stations: this.music.stations.map(({ id, name, note, group }) => ({ id, name, note, group })), credit: Music.credit });
-    this.hud.send('youtube_presets', { presets: YouTube.presets.map(({ id, name, note }) => ({ id, name, note })) });
-    this.sendNowPlaying();
-  }
-
-  sendNowPlaying() {
-    const volume = Math.round(this.music.baseVolume * 100);
-    if (this.youtube.playing) {
-      const t = this.youtube.title;
-      this.hud.send('music', { playing: true, source: 'youtube', id: 'yt', name: 'YouTube · ' + t, note: 'in the YouTube mini-player', title: t, volume });
-    } else {
-      const st = this.music.current;
-      this.hud.send('music', { playing: this.music.playing, source: 'radio', id: st.id, name: st.name, note: st.note, title: this.music.nowPlaying, volume });
-    }
-  }
-
   /** The right panel: the conversation being viewed, plus how many background jobs run, for the picker. */
   sendConversation() {
     const jobs = this.conv.running();
@@ -546,9 +488,7 @@ class Orchestrator extends EventEmitter {
   }
 
   start(withVoice = true) {
-    this.sendMusicStations();
     this.sendConversation();
-    this.music.loadDirectory();
     this.radar.start();
     this.monitor.start();
     this.inbox.start();
@@ -1107,25 +1047,6 @@ class Orchestrator extends EventEmitter {
         done();
       };
     }
-    const yt = /^(?:play|put on|open)\s+(.+?)\s+(?:on|from)\s+youtube$/.exec(t);
-    if (yt) return () => { this.youtube.playQuery(yt[1]); this.speaker.speak(`Playing ${yt[1]} on YouTube, ${this.cfg.honorific}.`); done(); };
-    if (t.includes('stop youtube') || t.includes('close youtube')) return () => { this.youtube.stop(); done(); };
-    const rq = radioQuery(t);
-    if (rq) {
-      return async () => {
-        const name = await this.music.playSearch(rq);
-        this.speaker.speak(name ? `Playing ${name}, ${this.cfg.honorific}.` : `I could not find a station called ${rq}.`);
-        done();
-      };
-    }
-    const has = (list) => list.some((x) => t.includes(x));
-    if (has(['play music', 'play some music', 'music on', 'start music', 'turn on music', 'put on some music', 'play background music'])) return () => { this.music.play(); done(); };
-    if (has(['stop music', 'stop the music', 'music off', 'turn off music', 'turn off the music', 'pause music', 'pause the music'])) return () => { this.music.stop(); done(); };
-    const vol = (d) => () => { const v = Math.max(0.05, Math.min(1, this.music.baseVolume + d)); this.music.setVolume(v); this.youtube.setVolume(v); C.save({ musicVolume: v }); this.sendNowPlaying(); done(); };
-    if (has(['music louder', 'louder music', 'turn up the music', 'increase music volume', 'music volume up'])) return vol(0.15);
-    if (has(['music quieter', 'quieter music', 'turn down the music', 'lower the music', 'decrease music volume', 'music volume down', 'music softer'])) return vol(-0.15);
-    if (has(['next song', 'next track', 'skip song', 'skip this song'])) return () => { this.music.nextTrack(); done(); };
-    if (has(['next station', 'change music', 'change the music', 'next music', 'different music', 'change station'])) return () => { this.music.next(); done(); };
     if (isCommand(t, SLEEP_PHRASES)) {
       return () => {
         this.speaker.stop();
@@ -1147,10 +1068,9 @@ class Orchestrator extends EventEmitter {
   shutdown() {
     this.speaker.shutdown();
     this.ears.stop();
-    this.youtube.destroy();
     if (this.brain.kill) this.brain.kill(); else this.brain.cancel();
     if (this.brain.worker) this.brain.worker.stopAll();
   }
 }
 
-module.exports = { Orchestrator, radioQuery, approvalAnswer, targetedAnswer };
+module.exports = { Orchestrator, approvalAnswer, targetedAnswer };
