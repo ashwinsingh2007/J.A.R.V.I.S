@@ -142,9 +142,36 @@ footer.ob-foot .hint { flex: 1; font-size: 12px; color: var(--fg-muted); }
 .hero-orb { width: 260px; height: 260px; }
 
 /* Appearance: controls left, live preview right */
-.look-grid { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 28px; align-items: start; }
-.preview { position: sticky; top: 0; }
-.preview .frame { height: 420px; display: flex; overflow: hidden; border-radius: var(--r-lg); border: var(--line-w) solid var(--border); background: var(--bg); box-shadow: 0 18px 50px rgba(0, 0, 0, 0.16); }
+.ob-step.wide { max-width: 1240px; }
+/* Controls left, the live preview right; one column when the space is narrow (container query). */
+.look-wrap, .pane, .ob-step { container-type: inline-size; }
+.look-grid { display: grid; grid-template-columns: minmax(0, 1fr) clamp(240px, 36%, 400px); gap: 28px; align-items: start; }
+.preview { position: sticky; top: 8px; width: 100%; }
+@container (max-width: 600px) { .look-grid { grid-template-columns: 1fr; } .preview { position: static; max-width: 420px; margin: 0 auto; } }
+/* MeetInk's Section and Choice */
+.msec { padding: 24px 0; border-bottom: 1px solid var(--border); }
+.msec:first-child { padding-top: 4px; }
+.msec:last-child { border-bottom: 0; }
+:is(.pane, .ob-step) .msec h2 { margin: 0; font-size: 15px; font-weight: 600; letter-spacing: 0; text-transform: none; }
+.msec .desc { margin: 4px 0 0; color: var(--fg-muted); line-height: 1.55; }
+.msec-body { margin-top: 16px; }
+.choice { display: grid; gap: 8px; }
+.choice.c3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.choice button { display: flex; flex-direction: column; text-align: left; padding: 10px 12px; border-radius: var(--r-md); border: var(--line-w) solid var(--border); background: none; }
+.choice button:hover { background: var(--hover); }
+.choice button.on { border-color: var(--accent); background: var(--accent-soft); box-shadow: 0 0 0 1px var(--accent), var(--shadow); }
+.choice .cl { font-weight: 500; display: flex; gap: 6px; } .choice .cl span { margin-left: auto; }
+.choice .ch { margin-top: 2px; font-size: 12px; color: var(--fg-muted); line-height: 1.35; }
+/* MeetInk's theme cards */
+.themes { display: grid; grid-template-columns: repeat(auto-fill, minmax(124px, 1fr)); gap: 10px; }
+.theme { padding: 8px; text-align: left; border-radius: var(--r-md); border: var(--line-w) solid var(--border); background: none; transition: transform .15s, border-color .15s; display: flex; flex-direction: column; }
+.theme:hover { transform: translateY(-2px); border-color: var(--fg-faint); }
+.theme.on { border-color: var(--accent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 30%, transparent); }
+.theme-art { position: relative; height: 68px; border-radius: var(--r-sm); overflow: hidden; display: block; }
+.theme-name { margin-top: 8px; padding: 0 2px; font-size: 13px; font-weight: 500; display: flex; gap: 4px; align-items: center; }
+.theme-name span { color: var(--accent-strong); }
+.theme-hint { padding: 0 2px; font-size: 11.5px; color: var(--fg-muted); line-height: 1.35; }
+.preview .frame { aspect-ratio: 5 / 6; width: 100%; display: flex; overflow: hidden; border-radius: var(--r-lg); border: var(--line-w) solid var(--border); background: var(--bg); box-shadow: 0 18px 50px rgba(0, 0, 0, 0.16); }
 .preview .frame .p-rail { width: 34px; display: flex; flex-direction: column; align-items: center; gap: 9px; padding-top: 30px; }
 .preview .frame .p-rail i { width: 14px; height: 14px; border-radius: 4px; background: var(--selected); }
 .preview .frame .p-rail i:first-child { background: var(--accent); }
@@ -243,7 +270,7 @@ footer.ob-foot .hint { flex: 1; font-size: 12px; color: var(--fg-muted); }
 .kv dt { color: var(--fg-muted); }
 .kv dd { margin: 0; font-family: var(--font-mono); font-size: 12px; user-select: text; word-break: break-all; }
 
-@media (max-width: 1100px) { #app > .right { width: 250px; } .look-grid { grid-template-columns: 1fr; } .preview { position: static; max-width: 360px; } }
+@media (max-width: 1100px) { #app > .right { width: 250px; } }
 
 /* Theme groups, logos, brains (multi-select with an inline connect panel) */
 .label.sub { margin: 14px 0 8px; font-size: 10.5px; }
@@ -275,3 +302,6 @@ footer.ob-foot .hint { flex: 1; font-size: 12px; color: var(--fg-muted); }
 .connect-msg.ok { color: var(--success); } .connect-msg.bad { color: var(--danger); }
 .connect-sessions { display: flex; flex-wrap: wrap; gap: 6px; }
 @media (max-width: 1100px) { .brains { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+/* A narrow preview drops its mock activity column, so the HUD gets the room. */
+.preview { container-type: inline-size; }
+@container (max-width: 360px) { .preview .frame .p-side { display: none; } }

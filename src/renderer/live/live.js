@@ -131,12 +131,19 @@
     }
     return '';
   }
+  /** A theme card, as MeetInk's ThemePicker draws it: preview, name with a tick, hint. */
+  function themeCard(l) {
+    const on = vals.liveLook === l.id;
+    return `<button type="button" class="theme${on ? ' on' : ''}" data-look="${l.id}" aria-pressed="${on}"><span class="theme-art">${lookArt(l)}</span>
+      <span class="theme-name">${esc(l.label)}${on ? '<span>✓</span>' : ''}</span><span class="theme-hint">${esc(l.hint)}</span></button>`;
+  }
   /** A theme card's art, as MeetInk draws it: a small window (sidebar, card, accent) in the theme. */
   function lookArt(look) {
     const dark = !isLight(), [bg, surface, acc] = dark ? look.dark : look.light, sh = look.shape, ink = dark ? '#ffffff' : '#111111';
     const piece = sh ? `border-radius:${sh.radius}px;${sh.border ? `border:${sh.border.replace('currentColor', ink)};` : ''}${sh.shadow ? `box-shadow:${sh.shadow.replaceAll('currentColor', ink)};` : ''}` : 'border-radius:6px;';
-    return `<span style="position:absolute;inset:0;background:${bg}">
-      <span style="position:absolute;left:0;top:0;bottom:0;width:30%;background:${surface};border-right:1px solid ${acc}22"></span>
+    const back = look.id === 'liquid' ? `linear-gradient(135deg, ${bg}, ${acc}55 60%, ${bg})` : (look.id === 'neon' || look.id === 'maximal') && dark ? `radial-gradient(circle at 20% 0%, ${acc}40, transparent 60%), ${bg}` : look.id === 'maximal' ? `radial-gradient(circle at 10% 0%, #ec489933, transparent 60%), radial-gradient(circle at 100% 0%, #f59e0b33, transparent 60%), ${bg}` : bg;
+    return `<span style="position:absolute;inset:0;background:${back}">
+      <span style="position:absolute;left:0;top:0;bottom:0;width:30%;background:${surface};border-right:1px solid ${acc}22;backdrop-filter:blur(6px)"></span>
       ${sh && sh.font ? `<span style="position:absolute;left:38%;top:7px;font:700 11px/1 ${sh.font};color:${ink}">Aa</span>` : `<span style="position:absolute;left:38%;right:8px;top:10px;height:8px;border-radius:99px;background:${dark ? '#ffffff30' : '#00000018'}"></span>`}
       <span style="position:absolute;left:38%;right:24px;top:26px;height:22px;background:${surface};${piece}"></span>
       <span style="position:absolute;left:38%;bottom:8px;height:12px;width:40px;border-radius:${sh ? Math.min(sh.radius, 6) : 99}px;background:${acc};${look.id === 'neon' ? `box-shadow:0 0 10px ${acc};` : ''}"></span></span>`;
@@ -174,18 +181,19 @@
       ${hint ? `<span class="hint">${esc(hint)}</span>` : ''}</button>`;
   }
   const PANES = {
+    // As MeetInk's Settings → General: sections with a title and a line, Appearance as a choice,
+    // one theme grid (its colour themes, then its design styles), then the accent and the HUD.
     appearance: () => `
       <div class="look-grid">
-        <div>
-          <section><div class="label">Design theme <span class="seg" style="margin-left:auto" id="mode-seg">${MODES.map(([v, l]) => `<button type="button" data-mode="${v}" class="${vals.themeMode === v ? 'on' : ''}">${l}</button>`).join('')}</span></div>
-            <div class="label sub">Colour themes</div>
-            <div class="tiles c4">${LOOKS.filter((l) => l.group === 'colour').map((l) => tile({ on: vals.liveLook === l.id, art: lookArt(l), name: l.label, hint: l.hint, data: `data-look="${l.id}"` })).join('')}</div>
-            <div class="label sub">Design styles</div>
-            <div class="tiles c4">${LOOKS.filter((l) => l.group === 'style').map((l) => tile({ on: vals.liveLook === l.id, art: lookArt(l), name: l.label, hint: l.hint, data: `data-look="${l.id}"` })).join('')}</div></section>
-          <section><div class="label">Accent colour</div>
-            <div class="swatches">${ACCENTS.map((a) => `<button type="button" class="swatch${vals.liveAccent === a.id ? ' on' : ''}" data-accent="${a.id}" aria-label="${a.label}" title="${a.label}"><i style="background:${a.hex || 'conic-gradient(#d97757, #0a84ff, #2f9e6a, #e011b8, #d97757)'}"></i></button>`).join('')}<span class="muted" style="font-size:12px;align-self:center">${esc(accent().label)}</span></div></section>
-          <section><div class="label">HUD style</div>
-            <div class="tiles c3">${HUDS.map((h) => tile({ on: vals.liveHud === h.id, art: `<span class="hud-art">${hudArt(h.id)}</span>`, name: h.label, hint: h.hint, data: `data-hud="${h.id}"` })).join('')}</div></section>
+        <div class="msecs">
+          <section class="msec"><h2>Theme</h2><p class="desc">Colour themes change the palette. Design styles also reshape corners, borders, shadows and type. Each comes in light and dark.</p>
+            <div class="msec-body"><div class="themes">${LOOKS.map((l) => themeCard(l)).join('')}</div></div></section>
+          <section class="msec"><h2>Accent colour</h2><p class="desc">The theme’s own colour, or one you pick. The HUD is drawn in it.</p>
+            <div class="msec-body"><div class="swatches">${ACCENTS.map((a) => `<button type="button" class="swatch${vals.liveAccent === a.id ? ' on' : ''}" data-accent="${a.id}" aria-label="${a.label}" title="${a.label}"><i style="background:${a.hex || 'conic-gradient(#d97757, #0a84ff, #2f9e6a, #e011b8, #d97757)'}"></i></button>`).join('')}<span class="muted" style="font-size:12px;align-self:center">${esc(accent().label)}</span></div></div></section>
+          <section class="msec"><h2>Appearance</h2><p class="desc">Light or dark version of your theme. “System” switches with ${platform === 'win32' ? 'Windows' : 'macOS'}.</p>
+            <div class="msec-body"><div class="choice c3">${[['system', 'System', platform === 'win32' ? 'Match Windows' : 'Match macOS'], ['light', 'Light', 'Always light'], ['dark', 'Dark', 'Always dark']].map(([v, l, h]) => `<button type="button" data-mode="${v}" aria-pressed="${vals.themeMode === v}" class="${vals.themeMode === v ? 'on' : ''}"><span class="cl">${l}${vals.themeMode === v ? '<span>✓</span>' : ''}</span><span class="ch">${h}</span></button>`).join('')}</div></div></section>
+          <section class="msec"><h2>HUD style</h2><p class="desc">How Jarvis looks while it listens, thinks and talks. Its state changes how it moves, never its colour.</p>
+            <div class="msec-body"><div class="tiles c3">${HUDS.map((h) => tile({ on: vals.liveHud === h.id, art: `<span class="hud-art">${hudArt(h.id)}</span>`, name: h.label, hint: h.hint, data: `data-hud="${h.id}"` })).join('')}</div></div></section>
         </div>
         <div class="preview">
           <div class="frame">
@@ -306,7 +314,7 @@
         <div style="flex:1;min-width:320px"><h1>Hi, I’m Jarvis.</h1><p class="lead">Talk to me and I’ll hand the work to the coding agents already on this computer, then tell you how it went. Let’s set me up: it takes a minute.</p>
         <div class="field"><label class="label" for="ob-name">What should I call you?</label><input id="ob-name" type="text" placeholder="Your name" value="${esc(vals.userName)}" maxlength="40" autocomplete="off"></div></div>
         <canvas id="welcome-orb" class="hero-orb" aria-hidden="true"></canvas></div>`,
-    Appearance: () => `<h1>Make it yours</h1><p class="lead">Pick a design theme, an accent colour and how Jarvis looks while it listens and talks.</p>${PANES.appearance()}`,
+    Appearance: () => `<h1>Make it yours</h1><p class="lead">Pick a theme, an accent colour and how Jarvis looks while it listens and talks.</p>${PANES.appearance()}`,
     Brain: () => `<h1>Who does the work?</h1><p class="lead">Jarvis hands your requests to the brains you turn on. Pick one or several and mark a default; connect any that weren’t found right here.</p>${PANES.brain()}`,
     'Voice & Listening': () => `<h1>Voice and listening</h1><p class="lead">How Jarvis sounds, and when it answers.</p>${PANES.voice()}${PANES.listening()}`,
     Permissions: () => `<h1>Permissions</h1><p class="lead">Jarvis needs the microphone to hear you. Nothing is recorded or sent anywhere to listen.</p>${PANES.permissions()}`,
@@ -324,6 +332,7 @@
     for (const id of ['welcome-orb', 'preview-orb']) orbOff(id);
     if (readyPage) { renderReady(); return; }
     orbOff('ready-orb');
+    $('ob-body').classList.toggle('wide', name === 'Appearance' || name === 'Brain');
     $('ob-body').innerHTML = `<div class="label" style="margin-bottom:12px">Step ${step + 1} of ${STEPS.length}${step ? ' · ' + esc(name) : ''}</div>` + STEP_BODY[name]();
     $('ob-hint').textContent = HINTS[name] || '';
     $('ob-back').hidden = step === 0;
@@ -379,7 +388,7 @@
   }
   function refreshAppearanceControls(root) {
     const tmp = document.createElement('div'); tmp.innerHTML = PANES.appearance();
-    const fresh = tmp.querySelector('.look-grid > div'), old = root.querySelector('.look-grid > div');
+    const fresh = tmp.querySelector('.look-grid > .msecs'), old = root.querySelector('.look-grid > .msecs');
     if (fresh && old) old.replaceWith(fresh);
   }
 
