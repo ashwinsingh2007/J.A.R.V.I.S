@@ -17,6 +17,12 @@ const DEFAULTS = {
   honorific: 'sir',
   theme: 'jarvis',                // jarvis | terminal | neon | stark | minimal | glass, or one in themes.css
   themeMode: 'dark',              // dark | light | system
+  // Jarvis Live: the talk-only window (src/renderer/live). classic = the original HUD.
+  ui: 'live',                     // live | classic
+  liveLook: 'glass',              // design theme: glass | minimal | soft | bold
+  liveAccent: 'clay',             // accent colour (live.js ACCENTS)
+  liveHud: 'original',            // HUD style: original | cloud | fluid | gyro | saturn | nebula | lattice
+  liveBrain: 'claude-code',       // the brain picked in onboarding: claude-code | gemini | codex | opencode | hermes | openclaw | mix
   wakeWords: ['jarvis', 'jervis', 'jarvus', 'jar vis'],
   assistant: 'jarvis',            // which assistant is in use: jarvis | friday | karen | edith | vision (assistants.js)
   assistantSettings: {},          // the user's own changes, per assistant: { friday: { model: 'sonnet', persona: '…' } }
@@ -172,6 +178,11 @@ const ENUMS = {
   checkIns: ['off', 'sometimes', 'often'],
   theme: ['jarvis', 'terminal', 'neon', 'stark', 'minimal', 'glass', 'volt', 'midnight', 'forest', 'sunset', 'ivory', 'aurora', 'paper', 'cyberpunk', 'brutalist', 'neopop', 'clay', 'neumorphic', 'retro', 'swiss', 'material'],
   themeMode: ['dark', 'light', 'system'],
+  ui: ['live', 'classic'],
+  liveLook: ['glass', 'minimal', 'soft', 'bold'],
+  liveAccent: ['clay', 'cyan', 'ocean', 'forest', 'violet', 'rose', 'gold', 'graphite'],
+  liveHud: ['original', 'cloud', 'fluid', 'gyro', 'saturn', 'nebula', 'lattice'],
+  liveBrain: ['claude-code', 'gemini', 'codex', 'opencode', 'hermes', 'openclaw', 'mix'],
 };
 const RANGES = {
   commandSilenceSeconds: [0.5, 15], pauseGraceSeconds: [1, 30], kokoroSpeed: [0.5, 2],

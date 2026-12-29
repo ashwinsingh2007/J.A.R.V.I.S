@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en" data-mode="dark" data-look="glass">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:">
+<title>Jarvis</title>
+<link rel="stylesheet" href="live.css">
+</head>
+<body>
+
+<!-- Onboarding: 260 px rail with the steps, the step on the right, a footer. -->
+<div id="onboarding" hidden>
+  <aside class="sidebar">
+    <div class="drag"></div>
+    <div class="brand"><div class="logo" aria-hidden="true">J</div><strong style="font-size:15px">Jarvis</strong></div>
+    <div class="label" style="padding:0 8px 10px">Setup</div>
+    <nav class="steps" id="ob-steps" aria-label="Setup steps"></nav>
+    <div style="flex:1"></div>
+    <div class="privacy"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" style="flex-shrink:0;margin-top:1px"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>Jarvis only listens and talks. The real work runs in the tools you already use on this computer.</div>
+  </aside>
+  <main class="content">
+    <div class="drag"></div>
+    <div class="ob-scroll"><div class="ob-step" id="ob-body"></div></div>
+    <footer class="ob-foot">
+      <span class="hint" id="ob-hint"></span>
+      <button class="btn" id="ob-back" type="button">Back</button>
+      <button class="btn primary" id="ob-next" type="button">Continue →</button>
+    </footer>
+  </main>
+</div>
+
+<div id="ready" hidden>
+  <div class="drag" style="align-self:stretch"></div>
+  <div class="inner">
+    <canvas id="ready-orb" class="hero-orb" aria-hidden="true"></canvas>
+    <h1 id="ready-title">Ready.</h1>
+    <p class="muted" style="margin:0;font-size:15px">Say “Jarvis, wake up” to start talking. You can change all of this in Settings.</p>
+    <div class="sum" id="ready-sum"></div>
+  </div>
+  <div class="acts"><button class="btn soft" id="ready-back" type="button">Back</button><button class="btn primary" id="ready-go" type="button" style="min-width:140px;height:40px">Start Jarvis</button></div>
+</div>
+
+<!-- Main window: slim left rail, talk in the middle, approvals and sessions on the right. -->
+<div id="app" hidden>
+  <nav class="rail sidebar" aria-label="Main">
+    <div class="drag" style="align-self:stretch"></div>
+    <div class="logo" aria-hidden="true">J</div>
+    <a href="#talk" data-view="talk" aria-label="Talk" title="Talk" class="on"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></a>
+    <a href="#sessions" data-view="sessions" aria-label="Sessions" title="Sessions"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="4" width="18" height="14" rx="2"/><path d="M7 9l3 3-3 3M13 15h4"/></svg><span class="badge" id="n-sessions" hidden></span></a>
+    <a href="#history" data-view="history" aria-label="History" title="History"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></a>
+    <div class="grow"></div>
+    <a href="#settings" data-view="settings" aria-label="Settings" title="Settings"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg></a>
+  </nav>
+
+  <div class="center content">
+    <div class="drag"></div>
+    <section class="view" id="v-talk">
+      <div class="v-head">
+        <div><div class="label" id="greet">Hello</div><h1>Talk to Jarvis</h1></div>
+        <button class="btn soft brain-chip" id="brain-chip" type="button">Brain: <strong id="brain-name">Claude Code</strong></button>
+      </div>
+      <div class="stage">
+        <canvas id="orb" aria-label="Jarvis" role="img"></canvas>
+        <div class="status" id="status" aria-live="polite">Starting…</div>
+      </div>
+      <section class="convo card" id="convo" aria-label="Conversation"><div class="empty">What you say and what Jarvis answers shows here.</div></section>
+      <form class="ask" id="ask">
+        <label for="ask-input" style="position:absolute;left:-9999px">Type to Jarvis</label>
+        <input id="ask-input" type="text" placeholder="Type instead of talking…" autocomplete="off" spellcheck="false">
+        <button class="btn soft icon-btn" id="mic-btn" type="button" aria-label="Turn the microphone off" title="Microphone"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
+        <button class="btn primary" type="submit">Send</button>
+      </form>
+    </section>
+    <section class="view" id="v-sessions" hidden>
+      <div class="v-head"><div><div class="label">Your coding sessions</div><h1>Sessions</h1></div></div>
+      <div class="list" id="sess-list"></div>
+    </section>
+    <section class="view" id="v-history" hidden>
+      <div class="v-head"><div><div class="label">What you asked</div><h1>History</h1></div></div>
+      <div class="list" id="hist-list"></div>
+    </section>
+    <section class="view" id="v-settings" hidden>
+      <div class="v-head"><div><div class="label">Jarvis</div><h1>Settings</h1></div></div>
+      <div class="settings"><nav id="set-nav" aria-label="Settings sections"></nav><div class="pane" id="set-pane"></div></div>
+    </section>
+  </div>
+
+  <aside class="right side" aria-label="Activity">
+    <div class="drag" style="margin:0 -18px"></div>
+    <div><div class="label" id="needs-label" style="margin-bottom:10px">Needs you</div><div id="needs"><div class="empty-note">Nothing waiting for you.</div></div></div>
+    <div><div class="label" id="run-label" style="margin-bottom:10px">Running now</div><div id="running" style="display:flex;flex-direction:column;gap:8px"><div class="empty-note">No sessions running.</div></div></div>
+    <div class="health" id="health"><i></i><span>Starting…</span></div>
+  </aside>
+</div>
+
+<script src="../hud/three.min.js"></script>
+<script src="orbs.js"></script>
+<script src="live.js"></script>
+</body>
+</html>

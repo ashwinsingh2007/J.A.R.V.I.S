@@ -14,7 +14,7 @@ const BOUNDS_FILE = path.join(C.STATE_DIR, 'window.json');
 
 class HudWindow extends EventEmitter {
   /** hidden: started from the terminal; the page loads, but the window waits for show(). */
-  constructor(theme = {}, { hidden = false } = {}) {
+  constructor(theme = {}, { hidden = false, page = 'classic' } = {}) {
     super();
     this.ready = false;
     this.backlog = [];
@@ -25,19 +25,36 @@ class HudWindow extends EventEmitter {
       // Only reuse saved bounds when they are still on a connected display.
       if (screen.getAllDisplays().some((d) => b.x >= d.bounds.x - 50 && b.x < d.bounds.x + d.bounds.width && b.y >= d.bounds.y - 50 && b.y < d.bounds.y + d.bounds.height)) bounds = b;
     } catch {}
+    const live = page === 'live';
+    // Jarvis Live: no title bar (a 48 px drag strip in the page), the desktop's frosted material behind it.
+    const chrome = !live ? { backgroundColor: theme.background || '#03050d' }
+      : process.platform === 'darwin'
+        ? { titleBarStyle: 'hiddenInset', trafficLightPosition: { x: 18, y: 18 }, vibrancy: 'under-window', visualEffectState: 'active', backgroundColor: '#00000000' }
+        : { titleBarStyle: 'hidden', titleBarOverlay: { color: '#00000000', symbolColor: theme.light ? '#141413' : '#f5f5f4', height: 48 }, backgroundMaterial: 'mica', backgroundColor: '#00000000' };
     this.win = new BrowserWindow({
       ...bounds,
-      minWidth: 1000, minHeight: 650,
-      title: 'J.A.R.V.I.S',
-      backgroundColor: theme.background || '#03050d',
+      minWidth: live ? 900 : 1000, minHeight: live ? 600 : 650,
+      title: live ? 'Jarvis' : 'J.A.R.V.I.S',
+      ...chrome,
       show: false,
       // Throttled in the background (the default), so a hidden, minimised or covered HUD reports
       // document.hidden and stops drawing. Nothing that must keep running lives here: JARVIS's voice
       // and the music play in the audio window, and every timer that matters runs in main.
       webPreferences: { preload: path.join(__dirname, '..', 'preload', 'hud.js'), contextIsolation: true, sandbox: true, backgroundThrottling: true },
     });
-    this.win.loadFile(path.join(__dirname, '..', 'renderer', 'hud', 'index.html'), { query: { theme: theme.theme || 'jarvis', mode: theme.mode || 'dark' } });
+    if (live) this.win.loadFile(path.join(__dirname, '..', 'renderer', 'live', 'index.html'), { query: { platform: process.platform } });
+    else this.win.loadFile(path.join(__dirname, '..', 'renderer', 'hud', 'index.html'), { query: { theme: theme.theme || 'jarvis', mode: theme.mode || 'dark' } });
     if (!hidden) this.win.once('ready-to-show', () => this.win.show());
+    // Tests: JARVIS_TEST_SHOTS = JSON [{ js, wait, file }]: run js in the page, wait ms, save a PNG.
+    if (process.env.JARVIS_TEST_SHOTS) this.win.webContents.once('did-finish-load', async () => {
+      const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+      for (const s of JSON.parse(process.env.JARVIS_TEST_SHOTS)) {
+        if (s.js) { const r = await this.win.webContents.executeJavaScript(s.js).catch((e) => `error: ${e.message}`); if (r !== undefined) log(`test shot: ${typeof r === 'string' ? r : JSON.stringify(r)}`); }
+        await wait(s.wait || 1500);
+        if (s.file) fs.writeFileSync(s.file, (await this.win.webContents.capturePage()).toPNG());
+      }
+      log('test shots: done');
+    });
     this.win.webContents.on('did-start-loading', () => { this.ready = false; });
     // Links in the HUD open in the browser, never inside the app.
     this.win.webContents.setWindowOpenHandler(({ url }) => { if (/^https?:/.test(url)) require('electron').shell.openExternal(url); return { action: 'deny' }; });

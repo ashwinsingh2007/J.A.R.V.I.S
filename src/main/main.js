@@ -50,7 +50,8 @@ app.whenReady().then(async () => {
 
   const brains = require('./brain');
   found = await brains.detect(cfg);
-  if (!cfg.onboarded || flags.has('--setup')) { openSetup(true); return; }
+  // Jarvis Live onboards in its own window; the classic HUD uses Setup.
+  if ((!cfg.onboarded && cfg.ui !== 'live') || flags.has('--setup')) { openSetup(true); return; }
   startJarvis(brains);
 });
 
@@ -64,7 +65,7 @@ function startJarvis(brains) {
   const { Orchestrator } = require('./orchestrator');
 
   audio = testAudio || new AudioHost();
-  hud = new HudWindow(themeOf(cfg), { hidden: headless });
+  hud = new HudWindow(themeOf(cfg), { hidden: headless, page: cfg.ui });
   const brain = brains.create(cfg, found);
   // The LiveKit voice when it is installed (src/main/voice), else the classic Swift ears and speaker.
   // Tests that script the mic (JARVIS_EARS_BIN) use the classic one.
@@ -84,7 +85,7 @@ function startJarvis(brains) {
   orch.on('state', updateTrayTitle);
   orch.on('disabled', buildTray);
   orch.on('open-setup', (section) => openSettings(section));
-  hud.on('action', (name, msg) => { if (name.startsWith('cfg:')) hudSettingsAction(name, msg); else if (name.startsWith('ext:')) extensionsAction(name, msg); else if (name.startsWith('dev:')) devicesAction(name, msg); else if (name.startsWith('rx:')) reactorAction(name, msg); });
+  hud.on('action', (name, msg) => { if (name.startsWith('cfg:')) hudSettingsAction(name, msg); else if (name.startsWith('ext:')) extensionsAction(name, msg); else if (name.startsWith('dev:')) devicesAction(name, msg); else if (name.startsWith('rx:')) reactorAction(name, msg); else if (name.startsWith('live:')) liveAction(name, msg); });
   orch.on('set-theme', (t) => saveTheme(t));
   orch.on('settings', (patch) => saveHudSettings(patch));
   orch.on('hands-permit', permitHands);
@@ -116,7 +117,8 @@ function startJarvis(brains) {
   // Other devices first: the rest of the start (music, radio lists) can take a while on a slow Mac.
   startDevices();
   lap('other devices');
-  orch.start(!flags.has('--no-voice') && (!headless || flags.has('--listen')));
+  // Jarvis Live stays quiet until onboarding is done.
+  orch.start(!flags.has('--no-voice') && (!headless || flags.has('--listen')) && (cfg.ui !== 'live' || cfg.onboarded));
   lap('the orchestrator start');
   watchRestart();
 }
@@ -141,6 +143,47 @@ function liveState() {
 }
 
 /** Theme for new windows; "system" resolved now (the page keeps following macOS). */
+// ---------- Jarvis Live (src/renderer/live) ----------
+// What the Live window may read and change. Keys, Telegram and the rest stay in Setup.
+const LIVE_KEYS = ['onboarded', 'userName', 'themeMode', 'liveLook', 'liveAccent', 'liveHud', 'liveBrain', 'brainProvider',
+  'voiceMuted', 'voiceVolume', 'ttsEngine', 'kokoroVoice', 'kokoroSpeed', 'sttEngine', 'requireEndWord', 'model'];
+function liveSend() {
+  if (!hud) return;
+  const c = C.load();
+  const f = found || {};
+  hud.send('live', {
+    values: Object.fromEntries(LIVE_KEYS.map((k) => [k, c[k]])),
+    claude: { installed: !!(f.claude && f.claude.path), loggedIn: !!(f.claude && f.claude.loggedIn), version: (f.claude && f.claude.version) || '' },
+    platform: process.platform,
+  });
+}
+async function liveAction(name, msg = {}) {
+  if (name === 'live:get') { liveSend(); reactorAction('rx:list'); return; }
+  if (name === 'live:save') {
+    const patch = {};
+    for (const [k, v] of Object.entries(msg.patch || {})) if (LIVE_KEYS.includes(k) && k !== 'onboarded') patch[k] = v;
+    // The brain tile picks the provider: Claude Code directly, the other harnesses through Reactor (later).
+    if (patch.liveBrain === 'claude-code') patch.brainProvider = 'claude-code';
+    setupSave(patch);
+    Object.assign(cfg, C.load());
+    if ('themeMode' in patch) nativeTheme.themeSource = cfg.themeMode;
+    liveSend();
+    return;
+  }
+  if (name === 'live:mic' || name === 'live:mic-status') {
+    const { systemPreferences } = require('electron');
+    const status = () => (process.platform === 'win32' || process.platform === 'darwin' ? systemPreferences.getMediaAccessStatus('microphone') : 'granted');
+    if (name === 'live:mic' && process.platform === 'darwin' && status() !== 'granted') {
+      if (status() === 'denied') shell.openExternal('x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone');
+      else await systemPreferences.askForMediaAccess('microphone').catch(() => false);
+    } else if (name === 'live:mic' && process.platform === 'win32' && status() !== 'granted') shell.openExternal('ms-settings:privacy-microphone');
+    hud.send('live-perm', { mic: status() });
+    return;
+  }
+  if (name === 'live:ui' && ['live', 'classic'].includes(msg.ui)) { C.save({ ui: msg.ui }); log(`live: switching to the ${msg.ui} window`); relaunch(); return; }
+  if (name === 'live:finish') { C.save({ onboarded: true }); log('live: onboarding finished, restarting'); relaunch(); }
+}
+
 function themeOf(c) {
   const light = c.themeMode === 'light' || (c.themeMode === 'system' && !nativeTheme.shouldUseDarkColors);
   return { theme: c.theme, mode: c.themeMode, background: light ? '#f4f5f7' : '#03050d' };
