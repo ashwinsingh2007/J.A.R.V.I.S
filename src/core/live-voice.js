@@ -21,6 +21,7 @@ async function ok(r, what) {
   throw new Error(r.status === 401 || r.status === 403 ? `${what} refused the key` : `${what}: HTTP ${r.status} ${body}`);
 }
 const lang = (l) => String(l || '').toLowerCase();
+const base = (l) => (!l || l === 'hinglish' ? '' : String(l).split('-')[0].toLowerCase());
 const isHindi = (l) => /hi|hindi|india/.test(lang(l));
 
 // Static voice lists where the provider has no list call.
@@ -33,7 +34,12 @@ const KOKORO_VOICES = [['hf_alpha', 'Alpha', 'hi'], ['hf_beta', 'Beta', 'hi'], [
   .map(([id, name, l]) => ({ id, name, lang: l }));
 
 // ---------- voice (TTS) ----------
+// 'chrome' (Chrome's own voices) and 'kokoro-web' (Kokoro in the page) run in the window: the server
+// only stores the choice.
+const IN_PAGE = { async voices() { return []; }, async speak() { return { ok: false, message: 'This voice plays in the window.' }; } };
 const TTS = {
+  chrome: IN_PAGE,
+  'kokoro-web': IN_PAGE,
   elevenlabs: {
     key: 'elevenLabsApiKey',
     async voices(k) {
@@ -90,7 +96,7 @@ const TTS = {
     key: 'googleCloudApiKey',
     async voices(k) {
       const r = await ok(await fetch(`https://texttospeech.googleapis.com/v1/voices?key=${encodeURIComponent(k)}`, { signal: T() }), 'Google Cloud');
-      return ((await r.json()).voices || []).filter((v) => /^(en|hi)-/.test(v.languageCodes[0])).map((v) => ({ id: `${v.languageCodes[0]}|${v.name}`, name: v.name, lang: v.languageCodes[0], note: /Chirp|Neural2|Studio/.test(v.name) ? 'natural' : '' }));
+      return ((await r.json()).voices || []).map((v) => ({ id: `${v.languageCodes[0]}|${v.name}`, name: v.name, lang: v.languageCodes[0], note: /Chirp|Neural2|Studio/.test(v.name) ? 'natural' : '' }));
     },
     async speak(k, voice, text, speed) {
       const [languageCode, name] = voice.split('|');
@@ -102,7 +108,7 @@ const TTS = {
     key: 'azureSpeechKey', region: true,
     async voices(k, cfg) {
       const r = await ok(await fetch(`https://${cfg.azureSpeechRegion}.tts.speech.microsoft.com/cognitiveservices/voices/list`, { headers: { 'Ocp-Apim-Subscription-Key': k }, signal: T() }), 'Azure Speech');
-      return (await r.json()).filter((v) => /^(en|hi)-/.test(v.Locale)).map((v) => ({ id: v.ShortName, name: `${v.LocalName} (${v.Locale})`, lang: v.Locale, note: v.VoiceType === 'Neural' ? 'neural' : '' }));
+      return (await r.json()).map((v) => ({ id: v.ShortName, name: `${v.LocalName} (${v.Locale})`, lang: v.Locale, note: v.VoiceType === 'Neural' ? 'neural' : '' }));
     },
     async speak(k, voice, text, speed, cfg) {
       const loc = voice.split('-').slice(0, 2).join('-');
@@ -115,7 +121,7 @@ const TTS = {
     async voices() {
       if (!fs.existsSync(paths.edgeTTS)) throw new Error('edge-tts isn’t installed (run ./setup.sh)');
       const r = await run(paths.edgeTTS, ['--list-voices'], { timeout: 20000 });
-      return r.out.split('\n').map((l) => /^(\S+-\S+Neural)\s+(\S+)/.exec(l)).filter(Boolean).filter((m) => /^(en|hi)-/.test(m[1])).map((m) => ({ id: m[1], name: m[1].replace(/Neural$/, ''), lang: m[1].split('-').slice(0, 2).join('-'), note: m[2] }));
+      return r.out.split('\n').map((l) => /^(\S+-\S+Neural)\s+(\S+)/.exec(l)).filter(Boolean).map((m) => ({ id: m[1], name: m[1].replace(/Neural$/, ''), lang: m[1].split('-').slice(0, 2).join('-'), note: m[2] }));
     },
     async speak(_k, voice, text, speed) {
       const out = path.join(os.tmpdir(), `jarvis-edge-${process.pid}.mp3`);
@@ -160,11 +166,14 @@ const TTS = {
 // ---------- listening (STT) ----------
 // Each takes a recorded clip (webm/opus) and a language ('' = auto, 'hi', 'en', 'hinglish').
 const form = (buf, name, fields) => { const f = new FormData(); f.append('file', new Blob([buf], { type: 'audio/webm' }), name); for (const [k, v] of Object.entries(fields)) if (v) f.append(k, v); return f; };
+// 'chrome' (Chrome's own speech recognition) and 'whisper-web' (Whisper in the page) run in the window.
 const STT = {
+  chrome: null,
+  'whisper-web': null,
   deepgram: {
     key: 'deepgramApiKey',
     async hear(k, buf, l) {
-      const q = l === 'hi' ? 'language=hi' : l === 'en' ? 'language=en' : 'language=multi';
+      const q = !l || l === 'hinglish' ? 'language=multi' : `language=${encodeURIComponent(l)}`;
       const r = await ok(await fetch(`https://api.deepgram.com/v1/listen?model=nova-3&smart_format=true&${q}`, { method: 'POST', headers: { authorization: `Token ${k}`, 'content-type': 'audio/webm' }, body: buf, signal: T(30000) }), 'Deepgram');
       const j = await r.json(); return ((((j.results || {}).channels || [])[0] || {}).alternatives || [{}])[0].transcript || '';
     },
@@ -172,14 +181,14 @@ const STT = {
   elevenlabs: {
     key: 'elevenLabsApiKey',
     async hear(k, buf, l) {
-      const r = await ok(await fetch('https://api.elevenlabs.io/v1/speech-to-text', { method: 'POST', headers: { 'xi-api-key': k }, body: form(buf, 'clip.webm', { model_id: 'scribe_v1', language_code: l === 'hi' || l === 'hinglish' ? 'hin' : l === 'en' ? 'eng' : '' }), signal: T(30000) }), 'ElevenLabs Scribe');
+      const r = await ok(await fetch('https://api.elevenlabs.io/v1/speech-to-text', { method: 'POST', headers: { 'xi-api-key': k }, body: form(buf, 'clip.webm', { model_id: 'scribe_v1', language_code: l === 'hinglish' ? 'hi' : base(l) }), signal: T(30000) }), 'ElevenLabs Scribe');
       return (await r.json()).text || '';
     },
   },
   openai: {
     key: 'openaiApiKey',
     async hear(k, buf, l) {
-      const r = await ok(await fetch('https://api.openai.com/v1/audio/transcriptions', { method: 'POST', headers: { authorization: `Bearer ${k}` }, body: form(buf, 'clip.webm', { model: 'gpt-4o-mini-transcribe', language: l === 'hi' ? 'hi' : l === 'en' ? 'en' : '', prompt: l === 'hinglish' ? 'Hinglish: Hindi and English mixed, in Latin letters.' : '' }), signal: T(30000) }), 'OpenAI');
+      const r = await ok(await fetch('https://api.openai.com/v1/audio/transcriptions', { method: 'POST', headers: { authorization: `Bearer ${k}` }, body: form(buf, 'clip.webm', { model: 'gpt-4o-mini-transcribe', language: l === 'hinglish' ? '' : base(l), prompt: l === 'hinglish' ? 'Hinglish: Hindi and English mixed, in Latin letters.' : '' }), signal: T(30000) }), 'OpenAI');
       return (await r.json()).text || '';
     },
   },
@@ -188,7 +197,7 @@ const STT = {
     async hear(k, buf, l) {
       const up = await ok(await fetch('https://api.assemblyai.com/v2/upload', { method: 'POST', headers: { authorization: k }, body: buf, signal: T(30000) }), 'AssemblyAI');
       const { upload_url } = await up.json();
-      const job = await (await ok(await fetch('https://api.assemblyai.com/v2/transcript', { method: 'POST', headers: { authorization: k, 'content-type': 'application/json' }, body: JSON.stringify({ audio_url: upload_url, ...(l === 'hi' ? { language_code: 'hi' } : l === 'en' ? { language_code: 'en' } : { language_detection: true }) }), signal: T() }), 'AssemblyAI')).json();
+      const job = await (await ok(await fetch('https://api.assemblyai.com/v2/transcript', { method: 'POST', headers: { authorization: k, 'content-type': 'application/json' }, body: JSON.stringify({ audio_url: upload_url, ...(l && l !== 'hinglish' ? { language_code: base(l) } : { language_detection: true }) }), signal: T() }), 'AssemblyAI')).json();
       for (let i = 0; i < 40; i++) {
         await new Promise((res) => setTimeout(res, 1000));
         const j = await (await fetch(`https://api.assemblyai.com/v2/transcript/${job.id}`, { headers: { authorization: k }, signal: T() })).json();
@@ -202,20 +211,34 @@ const STT = {
     key: 'googleCloudApiKey',
     async hear(k, buf, l) {
       const r = await ok(await fetch(`https://speech.googleapis.com/v1/speech:recognize?key=${encodeURIComponent(k)}`, { method: 'POST', headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ config: { encoding: 'WEBM_OPUS', sampleRateHertz: 48000, languageCode: l === 'en' ? 'en-IN' : 'hi-IN', alternativeLanguageCodes: l ? [] : ['en-IN', 'en-US'] }, audio: { content: Buffer.from(buf).toString('base64') } }), signal: T(30000) }), 'Google Cloud');
+        body: JSON.stringify({ config: { encoding: 'WEBM_OPUS', sampleRateHertz: 48000, languageCode: !l || l === 'hinglish' ? 'hi-IN' : l, alternativeLanguageCodes: !l || l === 'hinglish' ? ['en-IN', 'en-US'] : [] }, audio: { content: Buffer.from(buf).toString('base64') } }), signal: T(30000) }), 'Google Cloud');
       return ((await r.json()).results || []).map((x) => x.alternatives[0].transcript).join(' ');
     },
   },
   whisper: {
     async hear(_k, buf, l, cfg) {
-      const r = await fetch(`${speechUrl(cfg)}/audio/transcriptions`, { method: 'POST', body: form(buf, 'clip.webm', { model: 'Systran/faster-whisper-small', language: l === 'hi' ? 'hi' : l === 'en' ? 'en' : '' }), signal: T(60000) }).catch(() => null);
+      const r = await fetch(`${speechUrl(cfg)}/audio/transcriptions`, { method: 'POST', body: form(buf, 'clip.webm', { model: 'Systran/faster-whisper-small', language: l === 'hinglish' ? '' : base(l) }), signal: T(60000) }).catch(() => null);
       if (!r || !r.ok) throw new Error('Local Whisper isn’t running yet. It starts with Jarvis (./setup.sh installs it).');
       return (await r.json()).text || '';
     },
   },
 };
 
-const SECRET = new Set(['elevenLabsApiKey', 'fishApiKey', 'cartesiaApiKey', 'deepgramApiKey', 'openaiApiKey', 'googleCloudApiKey', 'azureSpeechKey', 'assemblyaiApiKey']);
+// ---------- ready-made voices (speech to speech) ----------
+const REALTIME = {
+  'gemini-live': { key: 'geminiApiKey', async test(k) { await ok(await fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=200', { headers: { 'x-goog-api-key': k }, signal: T() }), 'Gemini'); return 'Gemini key works.'; } },
+  'openai-realtime': { key: 'openaiApiKey', async test(k) { await ok(await fetch('https://api.openai.com/v1/models', { headers: { authorization: `Bearer ${k}` }, signal: T() }), 'OpenAI'); return 'OpenAI key works.'; } },
+  'elevenlabs-agents': { key: 'elevenLabsApiKey', async test(k) { await ok(await fetch('https://api.elevenlabs.io/v1/convai/agents?page_size=5', { headers: { 'xi-api-key': k }, signal: T() }), 'ElevenLabs'); return 'ElevenLabs key works.'; } },
+  hume: { key: 'humeApiKey', async test(k) { await ok(await fetch('https://api.hume.ai/v0/evi/configs?page_size=1', { headers: { 'X-Hume-Api-Key': k }, signal: T() }), 'Hume'); return 'Hume key works.'; } },
+};
+async function realtimeTest(id, values = {}) {
+  const p = REALTIME[id]; if (!p) return { ok: false, message: 'Unknown voice' };
+  const k = values[p.key] || C.load()[p.key];
+  if (!k) return { ok: false, message: 'Paste an API key first.' };
+  try { return { ok: true, message: await p.test(k) }; } catch (e) { return { ok: false, message: e.message }; }
+}
+
+const SECRET = new Set(['humeApiKey', 'elevenLabsApiKey', 'fishApiKey', 'cartesiaApiKey', 'deepgramApiKey', 'openaiApiKey', 'googleCloudApiKey', 'azureSpeechKey', 'assemblyaiApiKey']);
 function keyFor(p, values, cfg) { const k = p.key; return !k ? '' : (values[k] || cfg[k] || ''); }
 
 async function voices(id, values = {}) {
@@ -226,8 +249,8 @@ async function voices(id, values = {}) {
   if (p.region && !cfg.azureSpeechRegion) return { ok: false, message: 'Type your Azure region first, e.g. centralindia.' };
   try {
     const list = await p.voices(k, cfg);
-    list.sort((a, b) => (isHindi(b.lang) - isHindi(a.lang)) || String(a.name).localeCompare(String(b.name)));
-    return { ok: true, voices: list.slice(0, 400), message: `${list.length} voice${list.length === 1 ? '' : 's'}${p.key ? ' · key works' : ''}` };
+    list.sort((a, b) => String(a.lang).localeCompare(String(b.lang)) || String(a.name).localeCompare(String(b.name)));
+    return { ok: true, voices: list.slice(0, 1500), message: `${list.length} voice${list.length === 1 ? '' : 's'}${p.key ? ' · key works' : ''}` };
   } catch (e) { return { ok: false, message: e.message }; }
 }
 async function preview(id, voice, speed = 1, values = {}) {
@@ -236,7 +259,7 @@ async function preview(id, voice, speed = 1, values = {}) {
   try { return await p.speak(keyFor(p, values, cfg), voice, SAMPLE, Math.max(0.5, Math.min(2, +speed || 1)), cfg); } catch (e) { return { ok: false, message: e.message }; }
 }
 async function hear(id, base64, language, values = {}) {
-  const p = STT[id]; if (!p) return { ok: false, message: 'This one is tested by talking to Jarvis' };
+  const p = STT[id]; if (!p) return { ok: false, message: 'This one is tested in the window.' };
   const cfg = C.load(), k = keyFor(p, values, cfg);
   if (p.key && !k) return { ok: false, message: 'Paste an API key first.' };
   try {
@@ -249,6 +272,7 @@ async function hear(id, base64, language, values = {}) {
 function save(values = {}) {
   const patch = {};
   for (const [k, v] of Object.entries(values)) if (SECRET.has(k) && String(v || '').trim()) patch[k] = String(v).trim();
+  if (values.realtime && REALTIME[values.realtime.provider]) patch.liveRealtime = { provider: values.realtime.provider, agent: String(values.realtime.agent || '').slice(0, 120) };
   if (values.azureSpeechRegion) patch.azureSpeechRegion = String(values.azureSpeechRegion).trim().slice(0, 40);
   if (values.tts && TTS[values.tts.provider]) {
     const t = { provider: values.tts.provider, voice: String(values.tts.voice || '').slice(0, 200), speed: Math.max(0.5, Math.min(2, +values.tts.speed || 1)), lang: String(values.tts.lang || '').slice(0, 20) };
@@ -257,7 +281,7 @@ function save(values = {}) {
     if (engine) patch.ttsEngine = engine;
     if (t.voice) Object.assign(patch, { kokoro: { kokoroVoice: t.voice, kokoroSpeed: t.speed }, elevenlabs: { elevenLabsVoiceId: t.voice }, edge: { edgeVoice: t.voice }, system: { nativeVoice: t.voice } }[t.provider] || {});
   }
-  if (values.stt && STT[values.stt.provider] !== undefined || (values.stt && values.stt.provider === 'system')) {
+  if (values.stt && (values.stt.provider in STT || values.stt.provider === 'system')) {
     patch.liveStt = { provider: values.stt.provider, lang: String(values.stt.lang || '').slice(0, 20), mic: String(values.stt.mic || '').slice(0, 200) };
   }
   C.save(patch);
@@ -266,4 +290,4 @@ function save(values = {}) {
 /** Which keys are stored (never the keys themselves). */
 function keysSaved(cfg) { return Object.fromEntries([...SECRET].map((k) => [k, !!cfg[k]])); }
 
-module.exports = { TTS, STT, SAMPLE, voices, preview, hear, save, keysSaved };
+module.exports = { TTS, STT, REALTIME, SAMPLE, voices, preview, hear, realtimeTest, save, keysSaved };

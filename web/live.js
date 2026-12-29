@@ -93,31 +93,62 @@
     model: { label: 'Model', ph: 'Test to load the list, or type one' },
   };
   // Jarvis's voice (TTS) and listening (STT) providers (live-voice.js does the work).
+  // Jarvis's voice (TTS) and listening (STT). The first of each is Chrome's own, free and preselected;
+  // live-voice.js calls the providers that need a key.
   const TTS = [
-    { id: 'elevenlabs', label: 'ElevenLabs', mono: '11', desc: 'Most natural; your own cloned voices too', key: 'elevenLabsApiKey' },
-    { id: 'fish', label: 'Fish Audio', mono: 'FA', desc: 'Expressive voices, a big library, clones', key: 'fishApiKey' },
-    { id: 'cartesia', label: 'Cartesia', mono: 'CA', desc: 'Very low delay, made for live voice', key: 'cartesiaApiKey' },
-    { id: 'deepgram', label: 'Deepgram Aura', mono: 'DG', desc: 'Fast, clear English voices', key: 'deepgramApiKey' },
+    { id: 'chrome', label: 'Chrome built-in voices', logo: 'googlechrome', brand: 'var(--fg)', desc: 'Free, no key. The voices your computer and Chrome have.', free: true },
+    { id: 'kokoro-web', label: 'Kokoro in Chrome', logo: 'huggingface', brand: '#FFD21E', desc: 'A natural voice that runs in the window. Downloads once.', soon: true },
+    { id: 'elevenlabs', label: 'ElevenLabs', logo: 'elevenlabs', brand: 'var(--fg)', desc: 'Most natural; your own cloned voices too', key: 'elevenLabsApiKey' },
     { id: 'openai', label: 'OpenAI', logo: 'openai', brand: 'var(--fg)', desc: 'Steerable voices that speak Hindi too', key: 'openaiApiKey' },
-    { id: 'google', label: 'Google Cloud', mono: 'G', desc: 'Many Indian English and Hindi voices', key: 'googleCloudApiKey' },
-    { id: 'azure', label: 'Azure Speech', mono: 'Az', desc: 'Neural voices, many Indian ones', key: 'azureSpeechKey', region: true },
-    { id: 'edge', label: 'Edge voices', mono: 'E', desc: 'Microsoft neural voices, free, online' },
-    { id: 'system', label: 'System voice', mono: '⌘', desc: platform === 'win32' ? 'Windows’ own voices, offline' : 'macOS’s own voices, offline' },
-    { id: 'kokoro', label: 'Kokoro', mono: 'K', desc: 'Natural, on this computer, private' },
+    { id: 'deepgram', label: 'Deepgram Aura', logo: 'deepgram', brand: 'var(--fg)', desc: 'Fast, clear English voices', key: 'deepgramApiKey' },
+    { id: 'cartesia', label: 'Cartesia', mono: 'CA', desc: 'Very low delay, made for live voice', key: 'cartesiaApiKey' },
+    { id: 'fish', label: 'Fish Audio', mono: 'FA', desc: 'Expressive voices, a big library, clones', key: 'fishApiKey' },
+    { id: 'google', label: 'Google Cloud TTS', logo: 'googlecloud', brand: '#4285F4', desc: 'Paid. Many Indian English and Hindi voices', key: 'googleCloudApiKey' },
+    { id: 'azure', label: 'Azure Speech', mono: 'Az', desc: 'Paid. Neural voices, many Indian ones', key: 'azureSpeechKey', region: true },
+    { id: 'edge', label: 'Edge voices', mono: 'E', desc: 'Microsoft neural voices, free, online (needs setup.sh)' },
+    { id: 'kokoro', label: 'Kokoro (local server)', mono: 'K', desc: 'Natural, on this computer (needs setup.sh)' },
   ];
   const STT = [
-    { id: 'deepgram', label: 'Deepgram', mono: 'DG', desc: 'Fast and accurate; Hindi and Hinglish', key: 'deepgramApiKey' },
-    { id: 'elevenlabs', label: 'ElevenLabs Scribe', mono: '11', desc: 'Very accurate, many languages', key: 'elevenLabsApiKey' },
+    { id: 'chrome', label: 'Chrome built-in', logo: 'googlechrome', brand: 'var(--fg)', desc: 'Free, no key. Needs internet; pick your language.', free: true },
+    { id: 'whisper-web', label: 'Whisper in Chrome', logo: 'huggingface', brand: '#FFD21E', desc: 'Runs in the window, offline, detects the language. Downloads once.', soon: true },
+    { id: 'deepgram', label: 'Deepgram', logo: 'deepgram', brand: 'var(--fg)', desc: 'Fast and accurate; Hindi and Hinglish', key: 'deepgramApiKey' },
+    { id: 'elevenlabs', label: 'ElevenLabs Scribe', logo: 'elevenlabs', brand: 'var(--fg)', desc: 'Very accurate, many languages', key: 'elevenLabsApiKey' },
     { id: 'openai', label: 'OpenAI Whisper', logo: 'openai', brand: 'var(--fg)', desc: 'OpenAI’s transcription API', key: 'openaiApiKey' },
     { id: 'assemblyai', label: 'AssemblyAI', mono: 'AA', desc: 'Accurate, detects the language', key: 'assemblyaiApiKey' },
-    { id: 'google', label: 'Google Cloud', mono: 'G', desc: 'Hindi and Indian English', key: 'googleCloudApiKey' },
-    { id: 'whisper', label: 'Whisper (local)', mono: 'W', desc: 'On this computer, private, no key' },
-    { id: 'system', label: platform === 'win32' ? 'Windows speech' : 'Apple speech', mono: '⌘', desc: 'Built in; used by the classic voice' },
+    { id: 'google', label: 'Google Cloud Speech', logo: 'googlecloud', brand: '#4285F4', desc: 'Paid. Hindi and Indian English', key: 'googleCloudApiKey' },
+    { id: 'whisper', label: 'Whisper (local server)', mono: 'W', desc: 'On this computer, private (needs setup.sh)' },
   ];
-  const LANGS = [['', 'Auto'], ['hinglish', 'Hinglish'], ['hi', 'Hindi'], ['en', 'English']];
-  const vstate = { ttsOpen: '', sttOpen: '', voices: {}, msg: {}, filter: 'all', mics: [], heard: '', level: 0 };
+  // Ready-made voices: they hear, think and speak in one.
+  const REALTIME = [
+    { id: 'gemini-live', label: 'Gemini Live', logo: 'gemini', brand: '#8E75B2', desc: 'Google’s live voice. Fast, speaks Hindi and Hinglish.', key: 'geminiApiKey' },
+    { id: 'openai-realtime', label: 'OpenAI Realtime', logo: 'openai', brand: 'var(--fg)', desc: 'ChatGPT’s voice mode, by API.', key: 'openaiApiKey' },
+    { id: 'elevenlabs-agents', label: 'ElevenLabs Conversational', logo: 'elevenlabs', brand: 'var(--fg)', desc: 'Your ElevenLabs agent and voice.', key: 'elevenLabsApiKey', agent: true },
+    { id: 'hume', label: 'Hume EVI', mono: 'Hu', desc: 'An empathic voice that hears tone.', key: 'humeApiKey' },
+  ];
+  // Languages: the ones Chrome's speech recognition knows (most providers take the same), named in the
+  // person's own language, searchable. Hinglish is one of them; "Auto-detect" is for engines that can.
+  const LANG_TAGS = 'af-ZA am-ET ar-AE ar-EG ar-SA az-AZ bg-BG bn-BD bn-IN bs-BA ca-ES cs-CZ cy-GB da-DK de-AT de-CH de-DE el-GR en-AU en-CA en-GB en-IE en-IN en-NZ en-PH en-SG en-US en-ZA es-AR es-CO es-ES es-MX es-US et-EE eu-ES fa-IR fi-FI fil-PH fr-BE fr-CA fr-CH fr-FR ga-IE gl-ES gu-IN he-IL hi-IN hr-HR hu-HU hy-AM id-ID is-IS it-IT ja-JP jv-ID ka-GE kk-KZ km-KH kn-IN ko-KR lo-LA lt-LT lv-LV mk-MK ml-IN mn-MN mr-IN ms-MY my-MM ne-NP nl-BE nl-NL no-NO pa-IN pl-PL pt-BR pt-PT ro-RO ru-RU si-LK sk-SK sl-SI sq-AL sr-RS sv-SE sw-KE sw-TZ ta-IN ta-LK te-IN th-TH tr-TR uk-UA ur-IN ur-PK uz-UZ vi-VN yue-HK zh-CN zh-HK zh-TW zu-ZA'.split(' ');
+  const langName = (() => { let dn = null; try { dn = new Intl.DisplayNames([navigator.language, 'en'], { type: 'language' }); } catch {} return (t) => { if (t === 'hinglish') return 'Hinglish (Hindi + English)'; if (!t) return 'Auto-detect'; try { return dn ? dn.of(t) : t; } catch { return t; } }; })();
+  const LANGS_ALL = [['hinglish', langName('hinglish')], ...LANG_TAGS.map((t) => [t, langName(t)])].sort((a, b) => a[1].localeCompare(b[1]));
+  const defaultLang = () => (LANG_TAGS.find((t) => t.toLowerCase() === navigator.language.toLowerCase()) || LANG_TAGS.find((t) => t.startsWith(navigator.language.split('-')[0] + '-')) || 'en-US');
+  /** A searchable language box: type to filter, pick from the list. The value carries the tag. */
+  function langBox(current, withAuto) {
+    const opts = (withAuto ? [['', langName('')]] : []).concat(LANGS_ALL);
+    return `<input data-vlang list="lang-list" autocomplete="off" spellcheck="false" placeholder="Type a language…" value="${esc(langName(current) + (current ? ` · ${current}` : ''))}">
+      <datalist id="lang-list">${opts.map(([t, n]) => `<option value="${esc(n + (t ? ` · ${t}` : ''))}"></option>`).join('')}</datalist>`;
+  }
+  const langOf = (input) => { const v = (input && input.value) || ''; const m = / · ([A-Za-z-]+)$/.exec(v); if (m) return m[1]; const hit = LANGS_ALL.find(([, n]) => n.toLowerCase() === v.trim().toLowerCase()); return hit ? hit[0] : ''; };
+  const chromeTag = (t) => (t === 'hinglish' ? 'en-IN' : t || defaultLang());
+  const vstate = { modePicked: false, rtOpen: '', ttsOpen: '', sttOpen: '', voices: {}, msg: {}, filter: 'all', mics: [], heard: '', level: 0 };
   let connectOpen = '', brainTest = {};
   const STEPS = ['Welcome', 'HUD', 'Voice & Listening', 'Frontline', 'Background agents', 'Permissions', 'Theme', 'Ready'];
+  // A ready-made voice hears, thinks and speaks in one: no Frontline step, and no Listening or Voice screens.
+  const skipped = (name) => vals.liveVoiceMode === 'ready' && name === 'Frontline';
+  // Voice & Listening has screens of its own, one at a time: the mode, then (own setup) listening, then voice.
+  let sub = 0;
+  const SUBS = ['Voice mode', 'Listening', 'Voice'];
+  const subCount = () => (vals.liveVoiceMode === 'ready' ? 1 : 3);
+  const activeSteps = () => STEPS.filter((n) => !skipped(n));
 
   // ---------- state ----------
   const vals = { userName: '', themeMode: 'system', liveLook: 'classic', liveAccent: 'theme', liveHud: 'original', liveBrain: 'claude-code', liveBrains: ['claude-code'], liveFrontline: 'nano', liveVoiceMode: 'own', ttsEngine: 'kokoro', requireEndWord: false, onboarded: false, voiceMuted: false };
@@ -302,14 +333,20 @@
     },
     voice: () => {
       const t = vals.liveTts || {};
+      if (vals.onboarded && view === 'settings' && setSection === 'voice') { const head = voiceModeHtml(); if ((vals.liveVoiceMode || 'own') === 'ready') return head; return head + voiceTts(t); }
+      return voiceTts(t);
+    },
+    voiceTtsUnused: () => '',
+    _v: () => {
+      const t = vals.liveTts || {};
       return `<section class="msec"><h2>Jarvis’s voice</h2><p class="desc">Who speaks the answers. Pick one, add its key if it needs one, then play the voices and choose.</p>
-        <div class="msec-body"><div class="brains">${TTS.map((p) => providerTile(p, 'tts', t.provider === p.id)).join('')}</div>
+        <div class="msec-body"><div class="brains">${TTS.map((p) => providerTile(p, 'tts', (t.provider || 'chrome') === p.id)).join('')}</div>
         ${vstate.ttsOpen ? ttsPanel(TTS.find((p) => p.id === vstate.ttsOpen)) : ''}</div></section>`;
     },
     stt: () => {
       const t = vals.liveStt || {};
-      return `<section class="msec"><h2>Listening</h2><p class="desc">Who turns your speech into words. Test it with your mic: say something in Hinglish.</p>
-        <div class="msec-body"><div class="brains">${STT.map((p) => providerTile(p, 'stt', t.provider === p.id)).join('')}</div>
+      return `<section class="msec"><h2>Listening</h2><p class="desc">Who turns your speech into words. Test it with your mic: say something in your language.</p>
+        <div class="msec-body"><div class="brains">${STT.map((p) => providerTile(p, 'stt', (t.provider || 'chrome') === p.id)).join('')}</div>
         ${vstate.sttOpen ? sttPanel(STT.find((p) => p.id === vstate.sttOpen)) : ''}</div></section>`;
     },
     listening: () => `${PANES.stt()}<section class="msec"><h2>When to answer</h2><div class="msec-body"><div class="tiles c2" style="max-width:560px">
@@ -380,16 +417,29 @@
     if (panel) panel.querySelectorAll('input[data-field], select[data-field]').forEach((i) => { if (i.value.trim()) out[i.dataset.field] = i.value.trim(); });
     return out;
   }
+  function voiceTts(t) {
+    return `<section class="msec"><h2>Jarvis’s voice</h2><p class="desc">Who speaks the answers. Chrome’s voices are free; others need a key. Play the voices and choose.</p>
+        <div class="msec-body"><div class="brains">${TTS.map((p) => providerTile(p, 'tts', (t.provider || 'chrome') === p.id)).join('')}</div>
+        ${vstate.ttsOpen ? ttsPanel(TTS.find((p) => p.id === vstate.ttsOpen)) : ''}</div></section>`;
+  }
   function providerTile(p, kind, chosen) {
     const keyed = !p.key || (keysSaved[p.key]);
-    const st = !p.key ? { text: p.id === 'kokoro' || p.id === 'whisper' ? 'On this computer' : 'Built in', st: 'ok' } : keyed ? { text: 'Key saved', st: 'ok' } : { text: 'Needs a key', st: 'off' };
-    const open = (kind === 'tts' ? vstate.ttsOpen : vstate.sttOpen) === p.id;
-    return `<div class="brain${chosen ? ' on' : ''}" data-b="${kind}:${p.id}">
-      <button type="button" class="brain-main" data-prov="${kind}:${p.id}" aria-pressed="${chosen}">
+    const st = p.soon ? { text: 'Coming soon', st: 'off' } : p.free ? { text: 'Free · no key', st: 'ok' } : !p.key ? { text: 'On this computer', st: 'ok' } : keyed ? { text: 'Key saved', st: 'ok' } : { text: 'Needs a key', st: 'off' };
+    const open = ({ tts: vstate.ttsOpen, stt: vstate.sttOpen, rt: vstate.rtOpen })[kind] === p.id;
+    const chip = p.free ? '<span class="chip">FREE</span>' : p.soon ? '<span class="chip grey">SOON</span>' : '';
+    return `<div class="brain${chosen ? ' on' : ''}${p.soon ? ' soon' : ''}" data-b="${kind}:${p.id}">
+      <button type="button" class="brain-main" data-prov="${kind}:${p.id}" aria-pressed="${chosen}" ${p.soon ? 'disabled' : ''}>
         <span class="brain-top">${brainMark(p)}<span class="radio" aria-hidden="true"></span></span>
-        <span class="name">${esc(p.label)}</span><span class="brain-desc">${esc(p.desc)}</span>
+        <span class="name">${esc(p.label)}${chip}</span><span class="brain-desc">${esc(p.desc)}</span>
         <span class="brain-st ${st.st}"><i></i>${esc(st.text)}</span></button>
-      <span class="brain-acts"><button type="button" class="link" data-vopen="${kind}:${p.id}">${open ? 'Close' : kind === 'tts' ? 'Voices…' : 'Set up & test…'}</button></span></div>`;
+      ${p.soon ? '' : `<span class="brain-acts"><button type="button" class="link" data-vopen="${kind}:${p.id}">${open ? 'Close' : kind === 'tts' ? 'Voices…' : kind === 'rt' ? 'Add key…' : 'Set up & test…'}</button></span>`}</div>`;
+  }
+  function rtPanel(p) {
+    const m = vstate.msg['rt:' + p.id];
+    return `<div class="connect card" data-vpanel="rt:${p.id}">
+      <div class="connect-fields">${keyField(p)}${p.agent ? `<label class="cf"><span class="label">Agent ID</span><input data-vagent type="text" autocomplete="off" placeholder="From your ElevenLabs agent" value="${esc((vals.liveRealtime || {}).agent || '')}"></label>` : ''}</div>
+      <div class="connect-acts"><button type="button" class="btn primary" data-rttest="${p.id}">Test</button><button type="button" class="btn soft" data-rtsave="${p.id}">Use this</button>
+        <span class="connect-msg ${m ? (m.ok ? 'ok' : 'bad') : ''}">${esc(m ? m.message : 'The key is stored in your keychain. Talking through it arrives in the next update; until then Jarvis uses your own setup.')}</span></div></div>`;
   }
   function keyField(p) {
     if (!p.key) return '';
@@ -398,21 +448,22 @@
   }
   function ttsPanel(p) {
     const t = vals.liveTts || {}, list = vstate.voices[p.id] || [], m = vstate.msg['tts:' + p.id];
-    const shown = list.filter((v) => vstate.filter === 'all' || (vstate.filter === 'hi' ? /hi|hindi|india/i.test(v.lang + ' ' + v.name) : /^en|english/i.test(v.lang)));
+    const q = (vstate.filterText || '').toLowerCase();
+    const shown = list.filter((v) => !q || `${v.name} ${v.lang} ${langName(String(v.lang || '').split(/[,\s]/)[0])} ${v.note || ''}`.toLowerCase().includes(q));
     return `<div class="connect card voice-panel" data-vpanel="tts:${p.id}">
       <div class="connect-fields">${keyField(p)}<label class="cf"><span class="label">Speed · <b id="spd-v">${(t.provider === p.id ? t.speed : 1) || 1}×</b></span><input data-vspeed type="range" min="0.7" max="1.4" step="0.05" value="${(t.provider === p.id ? t.speed : 1) || 1}"></label></div>
       <div class="connect-acts"><button type="button" class="btn primary" data-vload="${p.id}">${list.length ? 'Reload voices' : 'Load voices'}</button>
-        <span class="seg">${[['all', 'All'], ['hi', 'Hindi'], ['en', 'English']].map(([v, l]) => `<button type="button" data-vfilter="${v}" class="${vstate.filter === v ? 'on' : ''}">${l}</button>`).join('')}</span>
+        <input class="vfilter" data-vfilter-text type="search" placeholder="Filter by language or name…" value="${esc(vstate.filterText || '')}" aria-label="Filter voices">
         <span class="connect-msg ${m ? (m.ok ? 'ok' : 'bad') : ''}">${esc(m ? m.message : 'Play any voice with a Hinglish line; pick the one you like.')}</span></div>
       ${shown.length ? `<div class="voice-list">${shown.slice(0, 120).map((v) => { const on = t.provider === p.id && t.voice === v.id;
-        return `<div class="voice-row${on ? ' on' : ''}"><button type="button" class="play" data-vplay="${p.id}|${esc(v.id)}" aria-label="Play ${esc(v.name)}">▶</button><span class="vn">${esc(v.name)}</span><span class="vl">${esc(v.lang || '')}${v.note ? ' · ' + esc(v.note) : ''}</span><button type="button" class="btn ${on ? 'primary' : 'soft'} sm" data-vuse="${p.id}|${esc(v.id)}">${on ? 'Chosen' : 'Use'}</button></div>`; }).join('')}</div>` : ''}
+        return `<div class="voice-row${on ? ' on' : ''}" data-lang="${esc(langName(String(v.lang || '').split(/[,\s]/)[0]).toLowerCase())}"><button type="button" class="play" data-vplay="${p.id}|${esc(v.id)}" aria-label="Play ${esc(v.name)}">▶</button><span class="vn">${esc(v.name)}</span><span class="vl">${esc(v.lang || '')}${v.note ? ' · ' + esc(v.note) : ''}</span><button type="button" class="btn ${on ? 'primary' : 'soft'} sm" data-vuse="${p.id}|${esc(v.id)}">${on ? 'Chosen' : 'Use'}</button></div>`; }).join('')}</div>` : ''}
     </div>`;
   }
   function sttPanel(p) {
     const t = vals.liveStt || {}, m = vstate.msg['stt:' + p.id];
     return `<div class="connect card" data-vpanel="stt:${p.id}">
       <div class="connect-fields">${keyField(p)}
-        <label class="cf"><span class="label">Language</span><select data-vlang>${LANGS.map(([v, l]) => `<option value="${v}" ${(t.lang || '') === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+        <label class="cf"><span class="label">Language${p.id === 'chrome' ? ' (Chrome needs one)' : ''}</span>${langBox(t.provider === p.id && t.lang !== undefined ? t.lang : p.id === 'chrome' ? defaultLang() : '', p.id !== 'chrome')}</label>
         <label class="cf"><span class="label">Microphone</span><select data-vmic>${(vstate.mics.length ? vstate.mics : [{ deviceId: '', label: 'System default' }]).map((d) => `<option value="${esc(d.deviceId)}" ${t.mic === d.deviceId ? 'selected' : ''}>${esc(d.label || 'Microphone')}</option>`).join('')}</select></label></div>
       <div class="connect-acts">${p.id === 'system' ? '' : `<button type="button" class="btn primary" data-vhear="${p.id}">● Test mic (4 s)</button>`}<button type="button" class="btn soft" data-vsavestt="${p.id}">Use this</button>
         <span class="meter"><i style="width:${Math.round(vstate.level * 100)}%"></i></span>
@@ -449,25 +500,73 @@
     const b = await new Blob(parts, { type: 'audio/webm' }).arrayBuffer();
     let bin = ''; const u = new Uint8Array(b); for (let i = 0; i < u.length; i += 0x8000) bin += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000));
     msgEl.textContent = 'Turning it into words…';
-    act('live:hear', { provider, audio: btoa(bin), lang: (panel.querySelector('select[data-vlang]') || {}).value || '', values: vValues(panel) });
+    act('live:hear', { provider, audio: btoa(bin), lang: langOf(panel.querySelector('input[data-vlang]')), values: vValues(panel) });
+  }
+  // Chrome's own voices and speech recognition run here, with no key and no server.
+  function chromeVoices() {
+    return new Promise((res) => {
+      const get = () => speechSynthesis.getVoices();
+      if (get().length) return res(get());
+      speechSynthesis.onvoiceschanged = () => res(get());
+      setTimeout(() => res(get()), 1500);
+    });
+  }
+  const SAMPLES = { hi: 'Namaste! Main Jarvis hoon. Aaj kya karna hai?', es: 'Hola, soy Jarvis. ¿Qué hacemos hoy?', fr: 'Bonjour, je suis Jarvis. Que faisons-nous aujourd’hui ?', de: 'Hallo, ich bin Jarvis. Was machen wir heute?', pt: 'Olá, eu sou o Jarvis. O que vamos fazer hoje?', ja: 'こんにちは、ジャービスです。今日は何をしましょうか？', ar: 'مرحبًا، أنا جارفيس. ماذا نفعل اليوم؟', en: 'Hello, I’m Jarvis. What shall we do today?' };
+  async function chromeListVoices() {
+    const mine = navigator.language.split('-')[0];
+    const list = (await chromeVoices()).map((v) => ({ id: v.voiceURI, name: v.name, lang: v.lang, note: v.localService ? 'on this computer' : 'online' }));
+    list.sort((a, b) => (b.lang.startsWith(mine) - a.lang.startsWith(mine)) || a.lang.localeCompare(b.lang) || a.name.localeCompare(b.name));
+    vstate.voices.chrome = list;
+    vstate.msg['tts:chrome'] = { ok: list.length > 0, message: list.length ? `${list.length} voices` : 'No voices found in this browser.' };
+    rerenderPanes();
+  }
+  async function chromeSpeak(voiceId, speed) {
+    const v = (await chromeVoices()).find((x) => x.voiceURI === voiceId);
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(SAMPLES[(v ? v.lang : 'en').split('-')[0]] || SAMPLES.en);
+    if (v) { u.voice = v; u.lang = v.lang; }
+    u.rate = speed || 1;
+    u.onend = () => document.querySelectorAll('button[data-vplay]').forEach((x) => { x.textContent = '▶'; });
+    speechSynthesis.speak(u);
+  }
+  function chromeHear(panel) {
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    const msgEl = panel.querySelector('.connect-msg');
+    if (!SR) { msgEl.className = 'connect-msg bad'; msgEl.textContent = 'This browser has no built-in speech recognition. Use Chrome, or pick another option.'; return; }
+    const r = new SR();
+    r.lang = chromeTag(langOf(panel.querySelector('input[data-vlang]')));
+    r.interimResults = true; r.continuous = true;
+    let heard = '';
+    let box = panel.querySelector('.heard'); if (!box) { box = document.createElement('div'); box.className = 'heard'; panel.append(box); }
+    r.onresult = (e) => { heard = [...e.results].map((x) => x[0].transcript).join(' '); box.textContent = `“${heard}”`; };
+    r.onerror = (e) => { msgEl.className = 'connect-msg bad'; msgEl.textContent = e.error === 'not-allowed' ? 'The mic is blocked for this window: allow it in Permissions.' : e.error === 'network' ? 'Chrome’s speech recognition needs the internet.' : `Speech recognition: ${e.error}`; };
+    r.onend = () => { if (!msgEl.classList.contains('bad')) { msgEl.className = 'connect-msg ok'; msgEl.textContent = heard ? 'Heard you:' : 'Heard nothing. Check the mic, and try again.'; } vstate.heard = heard; };
+    msgEl.className = 'connect-msg'; msgEl.textContent = `Listening in ${langName(r.lang)}… say something.`;
+    r.start();
+    setTimeout(() => { try { r.stop(); } catch {} }, 6000);
   }
   function voiceClick(e) {
     const b = e.target.closest('button'); if (!b) return false;
     const d = b.dataset, panel = b.closest('[data-vpanel]');
     if (d.prov) {
       const [kind, id] = d.prov.split(':');
+      if (kind === 'rt') { vstate.rtOpen = id; save({ liveRealtime: { ...(vals.liveRealtime || {}), provider: id } }); act('live:voice-save', { values: { realtime: vals.liveRealtime } }); return true; }
       if (kind === 'tts') { vstate.ttsOpen = id; save({ liveTts: { ...(vals.liveTts || {}), provider: id } }); }
       else { vstate.sttOpen = id; save({ liveStt: { ...(vals.liveStt || {}), provider: id } }); listMics().then(rerenderPanes); }
       act('live:voice-save', { values: kind === 'tts' ? { tts: vals.liveTts } : { stt: vals.liveStt } });
       return true;
     }
-    if (d.vopen) { const [kind, id] = d.vopen.split(':'); if (kind === 'tts') vstate.ttsOpen = vstate.ttsOpen === id ? '' : id; else { vstate.sttOpen = vstate.sttOpen === id ? '' : id; listMics().then(rerenderPanes); } return true; }
+    if (d.vopen) { const [kind, id] = d.vopen.split(':'); if (kind === 'rt') { vstate.rtOpen = vstate.rtOpen === id ? '' : id; return true; } if (kind === 'tts') vstate.ttsOpen = vstate.ttsOpen === id ? '' : id; else { vstate.sttOpen = vstate.sttOpen === id ? '' : id; listMics().then(rerenderPanes); } return true; }
+    if (d.vload === 'chrome') { chromeListVoices(); return 'keep'; }
     if (d.vload) { vstate.msg['tts:' + d.vload] = { ok: true, message: 'Loading voices…' }; act('live:voices', { provider: d.vload, values: vValues(panel) }); const vv = vValues(panel); if (Object.keys(vv).length) act('live:voice-save', { values: vv }); return true; }
-    if (d.vfilter) { vstate.filter = d.vfilter; return true; }
+    if (d.rttest) { vstate.msg['rt:' + d.rttest] = { ok: true, message: 'Testing…' }; act('live:realtime-test', { provider: d.rttest, values: vValues(panel) }); return true; }
+    if (d.rtsave) { const agent = (panel.querySelector('input[data-vagent]') || {}).value || ''; save({ liveRealtime: { provider: d.rtsave, agent } }); act('live:voice-save', { values: { ...vValues(panel), realtime: { provider: d.rtsave, agent } } }); vstate.msg['rt:' + d.rtsave] = { ok: true, message: 'Saved.' }; return true; }
+    if (d.vplay && d.vplay.startsWith('chrome|')) { b.textContent = '…'; chromeSpeak(d.vplay.slice(7), +(panel.querySelector('input[data-vspeed]') || {}).value || 1); return 'keep'; }
     if (d.vplay) { const [prov, voice] = d.vplay.split('|'); b.textContent = '…'; act('live:preview', { provider: prov, voice, speed: +(panel.querySelector('input[data-vspeed]') || {}).value || 1, values: vValues(panel) }); return 'keep'; }
     if (d.vuse) { const [prov, voice] = d.vuse.split('|'); const speed = +(panel.querySelector('input[data-vspeed]') || {}).value || 1; save({ liveTts: { provider: prov, voice, speed } }); act('live:voice-save', { values: { ...vValues(panel), tts: vals.liveTts } }); return true; }
+    if (d.vhear === 'chrome') { chromeHear(panel); return 'keep'; }
     if (d.vhear) { micTest(d.vhear, panel); return 'keep'; }
-    if (d.vsavestt) { save({ liveStt: { provider: d.vsavestt, lang: panel.querySelector('select[data-vlang]').value, mic: panel.querySelector('select[data-vmic]').value } }); act('live:voice-save', { values: { ...vValues(panel), stt: vals.liveStt } }); vstate.msg['stt:' + d.vsavestt] = { ok: true, message: 'Saved.' }; return true; }
+    if (d.vsavestt) { save({ liveStt: { provider: d.vsavestt, lang: langOf(panel.querySelector('input[data-vlang]')), mic: panel.querySelector('select[data-vmic]').value } }); act('live:voice-save', { values: { ...vValues(panel), stt: vals.liveStt } }); vstate.msg['stt:' + d.vsavestt] = { ok: true, message: 'Saved.' }; return true; }
     return false;
   }
   /** The microphone is this window's own: Chrome asks once for the page and remembers. */
@@ -508,7 +607,7 @@
       save(patch);
     }
     else if ('nanoDl' in d) { nanoDownload(); return; }
-    else if (d.vmode) save({ liveVoiceMode: d.vmode });
+    else if (d.vmode) { save({ liveVoiceMode: d.vmode }); }
     else if (d.front) { save({ liveFrontline: d.front }); if (vals.onboarded) health('Restart Jarvis to talk with the new frontline', true); }
     else if (d.default) save({ liveBrain: d.default });
     else if (d.connect) { connectOpen = connectOpen === d.connect ? '' : d.connect; }
@@ -543,34 +642,46 @@
     Frontline: () => `<h1>Who do you talk to?</h1><p class="lead">Pick the fast model that answers you. Gemini Nano is built into Chrome: free, and nothing leaves this computer.</p>${PANES.frontline()}`,
     'Background agents': () => `<h1>Who does the work?</h1><p class="lead">Pick the coding agents that do real tasks on this computer. Jarvis hands them the work and tells you how it went.</p>${PANES.agents()}`,
     Theme: () => `<h1>Pick a look</h1><p class="lead">Optional. The default is already set; skip this if you like it.</p>${PANES.appearance()}`,
-    'Voice & Listening': () => `<h1>Voice and listening</h1><p class="lead">How Jarvis hears you and how it sounds.</p>${voiceModeHtml()}${vals.liveVoiceMode === 'ready' ? '' : PANES.listening() + PANES.voice()}`,
+    'Voice & Listening': () => `<div class="sub-ind" aria-label="Screen ${sub + 1} of ${subCount()}">${Array.from({ length: subCount() }, (_, i) => `<i class="${i === sub ? 'on' : i < sub ? 'done' : ''}"></i>`).join('')}<span>${sub + 1} / ${subCount()}</span></div>` + STEP_BODY[SUBS[Math.min(sub, subCount() - 1)]](),
+    'Voice mode': () => `<h1>How should Jarvis talk?</h1><p class="lead">A ready-made voice does everything in one. Your own setup lets you pick how Jarvis hears and sounds, with free options built into Chrome.</p>${voiceModeHtml()}`,
+    Listening: () => `<h1>How should Jarvis hear you?</h1><p class="lead">Chrome’s own speech recognition is free. Others need a key.</p>${PANES.listening()}`,
+    Voice: () => `<h1>How should Jarvis sound?</h1><p class="lead">Chrome’s voices are free. Play any voice before you choose.</p>${voiceTts(vals.liveTts || {})}`,
     Permissions: () => `<h1>Permissions</h1><p class="lead">Jarvis needs the microphone to hear you. Nothing is recorded or sent anywhere to listen.</p>${PANES.permissions()}`,
   };
+  /** The voice step: first only the two choices; after one is picked, its details under a switch. */
   function voiceModeHtml() {
-    const m = vals.liveVoiceMode || 'own';
-    return `<section class="msec"><h2>How should Jarvis talk?</h2><p class="desc">A ready-made voice does listening, thinking and speaking in one; your own setup lets you pick each part.</p>
-      <div class="msec-body"><div class="tiles c2" style="max-width:720px">
-        ${tile({ on: m === 'ready', disabled: true, art: `<span style="font:600 15px var(--font-sans);color:var(--accent-strong)">Gemini Live · OpenAI Realtime</span>`, name: 'Ready-made voice', hint: 'One key and done. Coming in the next update.', chip: { text: 'SOON', grey: true }, data: 'data-vmode="ready"' })}
-        ${tile({ on: m !== 'ready', art: `<span style="font:600 15px var(--font-sans);color:var(--accent-strong)">Listening · Model · Voice</span>`, name: 'Own setup', hint: 'Choose how it hears, thinks and speaks. Free options built into Chrome.', data: 'data-vmode="own"' })}
-      </div></div></section>`;
+    const m = vals.liveVoiceMode || 'own', rt = vals.liveRealtime || {};
+    const mark = (l) => `<span class="logo-mark" style="width:30px;height:30px;background:var(--fg);-webkit-mask-image:url(logos/${l}.svg);mask-image:url(logos/${l}.svg)"></span>`;
+    const big = `<div class="vmode-big">
+      <button type="button" class="vmode card${m === 'ready' ? ' on' : ''}" data-vmode="ready" aria-pressed="${m === 'ready'}"><span class="vm-art">${['gemini', 'openai', 'elevenlabs'].map(mark).join('')}</span>
+        <strong>Ready-made voice</strong><span>Gemini Live, OpenAI Realtime, ElevenLabs or Hume hear, think and speak in one. Add a key and you’re done.</span></button>
+      <button type="button" class="vmode card${m !== 'ready' ? ' on' : ''}" data-vmode="own" aria-pressed="${m !== 'ready'}"><span class="vm-art">${mark('googlechrome')}<span class="vm-plus">+</span>${mark('elevenlabs')}</span>
+        <strong>Own setup</strong><span>Pick how Jarvis hears you and how it sounds, and which model it talks with. Chrome’s built-in options are free.</span></button>
+    </div>`;
+    if (m !== 'ready') return big;
+    return big + `<section class="msec"><h2>Ready-made voice</h2><p class="desc">It still hands real work to your background agents.</p>
+      <div class="msec-body"><div class="brains">${REALTIME.map((p) => providerTile(p, 'rt', (rt.provider || 'gemini-live') === p.id)).join('')}</div>
+      ${vstate.rtOpen ? rtPanel(REALTIME.find((p) => p.id === vstate.rtOpen)) : ''}</div></section>`;
   }
   const HINTS = { Welcome: 'Everything here can be changed later in Settings.', HUD: 'Try the states under the preview.', Frontline: 'You can change it any time in Settings.', Theme: 'Optional: Continue keeps the default.', Brain: 'Claude Code is the best tested. Several can be on at once.', Permissions: 'You can allow it later too.' };
 
   function renderOnboarding() {
     const name = STEPS[step];
+    const act2 = activeSteps();
     $('ob-steps').innerHTML = STEPS.map((s, i) => {
+      if (skipped(s)) return `<button type="button" class="skip" disabled title="Part of the ready-made voice"><span class="n">–</span>${esc(s)}</button>`;
       const done = visited.has(i) && i < step;
-      return `<button type="button" data-step="${i}" class="${i === step ? 'on' : ''}${done ? ' done' : ''}" ${visited.has(i) ? '' : 'disabled'}><span class="n">${done ? '✓' : i + 1}</span>${esc(s)}</button>`;
+      return `<button type="button" data-step="${i}" class="${i === step ? 'on' : ''}${done ? ' done' : ''}" ${visited.has(i) ? '' : 'disabled'}><span class="n">${done ? '✓' : act2.indexOf(s) + 1}</span>${esc(s)}</button>`;
     }).join('');
     const readyPage = name === 'Ready';
     $('onboarding').hidden = readyPage; $('ready').hidden = !readyPage;
     for (const id of ['welcome-orb', 'preview-orb', 'theme-orb']) orbOff(id);
     if (readyPage) { renderReady(); return; }
     orbOff('ready-orb');
-    $('ob-body').classList.toggle('wide', name === 'HUD' || name === 'Frontline' || name === 'Background agents' || name === 'Voice & Listening' || name === 'Theme');
-    $('ob-body').innerHTML = `<div class="label" style="margin-bottom:12px">Step ${step + 1} of ${STEPS.length}${step ? ' · ' + esc(name) : ''}</div>` + STEP_BODY[name]();
+    $('ob-body').classList.toggle('wide', name !== 'Welcome' && name !== 'Permissions');
+    $('ob-body').innerHTML = `<div class="label" style="margin-bottom:12px">Step ${activeSteps().indexOf(name) + 1} of ${activeSteps().length}${step ? ' · ' + esc(name) : ''}</div>` + STEP_BODY[name]();
     $('ob-hint').textContent = HINTS[name] || '';
-    $('ob-back').hidden = step === 0;
+    $('ob-back').hidden = step === 0 && sub === 0;
     $('ob-next').textContent = step === 0 ? 'Let’s set it up →' : 'Continue →';
     if (name === 'Welcome') { orbOn('welcome-orb', 'idle'); const i = $('ob-name'); i.focus(); i.addEventListener('change', () => save({ userName: i.value.trim() })); }
     if (name === 'HUD') { orbOn('preview-orb', 'idle'); previewState(previewSt); }
@@ -588,15 +699,29 @@
   }
   function go(i) {
     // With a ready-made voice the frontline is part of it: its step is skipped.
-    if (STEPS[i] === 'Frontline' && vals.liveVoiceMode === 'ready') i += i > step ? 1 : -1;
-    step = Math.max(0, Math.min(STEPS.length - 1, i)); visited.add(step); clearInterval(simTimer); render(); }
+    const dir = i >= step ? 1 : -1;
+    while (i > 0 && i < STEPS.length - 1 && skipped(STEPS[i])) i += dir;
+    const from = step;
+    step = Math.max(0, Math.min(STEPS.length - 1, i)); visited.add(step); clearInterval(simTimer);
+    // Into Voice & Listening going back: its last screen; going forward or from the list: its first.
+    if (STEPS[step] === 'Voice & Listening' && step !== from) sub = step < from && dir < 0 ? subCount() - 1 : 0;
+    render(); }
   $('ob-steps').addEventListener('click', (e) => { const b = e.target.closest('button[data-step]'); if (b && !b.disabled) go(+b.dataset.step); });
-  $('ob-next').addEventListener('click', () => { const i = $('ob-name'); if (i) save({ userName: i.value.trim() }); go(step + 1); });
-  $('ob-back').addEventListener('click', () => go(step - 1));
+  $('ob-next').addEventListener('click', () => {
+    const i = $('ob-name'); if (i) save({ userName: i.value.trim() });
+    if (STEPS[step] === 'Voice & Listening' && sub < subCount() - 1) { sub++; render(); $('ob-body').parentElement.scrollTop = 0; return; }
+    go(step + 1);
+  });
+  $('ob-back').addEventListener('click', () => {
+    if (STEPS[step] === 'Voice & Listening' && sub > 0) { sub--; render(); return; }
+    go(step - 1);
+  });
   $('ready-back').addEventListener('click', () => go(step - 1));
   $('ready-go').addEventListener('click', () => { $('ready-go').disabled = true; $('ready-go').textContent = 'Starting…'; act('live:finish'); });
   $('ob-body').addEventListener('click', paneClick);
-  document.addEventListener('input', (e) => { if (e.target.matches('input[data-vspeed]')) { const l = document.getElementById('spd-v'); if (l) l.textContent = e.target.value + '×'; } });
+  document.addEventListener('input', (e) => {
+    if (e.target.matches('input[data-vfilter-text]')) { vstate.filterText = e.target.value; const q = e.target.value.toLowerCase(); e.target.closest('[data-vpanel]').querySelectorAll('.voice-row').forEach((r) => { r.hidden = q && !r.textContent.toLowerCase().includes(q) && !(r.dataset.lang || '').includes(q); }); return; }
+    if (e.target.matches('input[data-vspeed]')) { const l = document.getElementById('spd-v'); if (l) l.textContent = e.target.value + '×'; } });
 
   // ---------- main window ----------
   let view = 'home', setSection = 'voice';
@@ -865,6 +990,7 @@
           if (e.ok) { const a = new Audio(`data:${e.mime};base64,${e.data}`); a.play().catch(() => {}); } else { vstate.msg['tts:' + e.provider] = { ok: false, message: e.message }; rerenderPanes(); }
           break;
         }
+        case 'live-realtime': vstate.msg['rt:' + e.provider] = { ok: e.ok, message: e.message }; rerenderPanes(); break;
         case 'live-heard': vstate.heard = e.ok ? e.text : ''; vstate.msg['stt:' + e.provider] = { ok: e.ok, message: e.ok ? 'Heard you:' : e.message }; rerenderPanes(); break;
         case 'live-perm': micPerm = e.mic || ''; rerenderPanes(); break;
         case 'state': setState(e.state); break;

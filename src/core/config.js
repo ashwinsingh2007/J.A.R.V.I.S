@@ -7,7 +7,7 @@ const path = require('path');
 const HOME = os.homedir();
 const STATE_DIR = process.env.JARVIS_STATE_DIR || path.join(HOME, '.jarvis');
 const CONFIG_FILE = path.join(STATE_DIR, 'config.json');
-const SECRET_KEYS = new Set(['anthropicApiKey', 'geminiApiKey', 'elevenLabsApiKey', 'telegramToken', 'openaiApiKey', 'deskbridgeToken', 'groqApiKey', 'openrouterApiKey', 'customApiKey', 'fishApiKey', 'cartesiaApiKey', 'deepgramApiKey', 'googleCloudApiKey', 'azureSpeechKey', 'assemblyaiApiKey']);
+const SECRET_KEYS = new Set(['anthropicApiKey', 'geminiApiKey', 'elevenLabsApiKey', 'telegramToken', 'openaiApiKey', 'deskbridgeToken', 'groqApiKey', 'openrouterApiKey', 'customApiKey', 'fishApiKey', 'cartesiaApiKey', 'deepgramApiKey', 'googleCloudApiKey', 'azureSpeechKey', 'assemblyaiApiKey', 'humeApiKey']);
 const { SCOPED, PROFILE, assistantOf, exists } = require('./assistants');
 
 const DEFAULTS = {
@@ -81,8 +81,10 @@ const DEFAULTS = {
   // Live window voice providers (live-voice.js): keys, and the choices.
   fishApiKey: '', cartesiaApiKey: '', deepgramApiKey: '', googleCloudApiKey: '', azureSpeechKey: '', assemblyaiApiKey: '',
   azureSpeechRegion: '',
-  liveTts: { provider: 'kokoro', voice: 'bm_george', speed: 1, lang: '' },
-  liveStt: { provider: 'whisper', lang: '', mic: '' },              // a custom OpenAI-compatible endpoint, e.g. https://host/v1
+  humeApiKey: '',
+  liveTts: { provider: 'chrome', voice: '', speed: 1, lang: '' },
+  liveStt: { provider: 'chrome', lang: 'en-IN', mic: '' },
+  liveRealtime: { provider: 'gemini-live', agent: '' },  // with liveVoiceMode 'ready'              // a custom OpenAI-compatible endpoint, e.g. https://host/v1
   deskbridgeToken: '',            // DeskBridge OAuth access token, for listing its sessions
   elevenLabsVoiceId: 'JBFqnCBsd6RMkjVDRZzb',   // "George", British
   elevenLabsModel: 'eleven_flash_v2_5',
@@ -199,7 +201,7 @@ function sanitize(cfg) {
   cfg.voiceMuted = cfg.voiceMuted === true;
   for (const k of ['assistantSettings', 'customAssistants']) if (!cfg[k] || typeof cfg[k] !== 'object' || Array.isArray(cfg[k])) cfg[k] = {};
   if (!cfg.liveConnect || typeof cfg.liveConnect !== 'object' || Array.isArray(cfg.liveConnect)) cfg.liveConnect = {};
-  for (const k of ['liveTts', 'liveStt']) if (!cfg[k] || typeof cfg[k] !== 'object' || Array.isArray(cfg[k])) cfg[k] = { ...DEFAULTS[k] };
+  for (const k of ['liveTts', 'liveStt', 'liveRealtime']) if (!cfg[k] || typeof cfg[k] !== 'object' || Array.isArray(cfg[k])) cfg[k] = { ...DEFAULTS[k] };
   cfg.liveBrains = [...new Set((Array.isArray(cfg.liveBrains) ? cfg.liveBrains : []).filter((b) => ENUMS.liveBrain.includes(b)))];
   if (!cfg.liveBrains.includes(cfg.liveBrain)) cfg.liveBrains.unshift(cfg.liveBrain);
   for (const k of ['wakeWords', 'endWords']) {

@@ -91,7 +91,7 @@ function sidecarPath() {
 
 // ---------- the window's settings (web/live.js) ----------
 // What the window may read and change. Keys are stored encrypted (secrets.js) and never sent back.
-const LIVE_KEYS = ['onboarded', 'userName', 'themeMode', 'liveLook', 'liveAccent', 'liveHud', 'liveBrain', 'liveBrains', 'liveFrontline', 'liveVoiceMode', 'liveQuiet', 'liveTts', 'liveStt', 'brainProvider',
+const LIVE_KEYS = ['onboarded', 'userName', 'themeMode', 'liveLook', 'liveAccent', 'liveHud', 'liveBrain', 'liveBrains', 'liveFrontline', 'liveVoiceMode', 'liveQuiet', 'liveTts', 'liveStt', 'liveRealtime', 'brainProvider',
   'voiceMuted', 'voiceVolume', 'ttsEngine', 'kokoroVoice', 'kokoroSpeed', 'sttEngine', 'requireEndWord', 'model'];
 
 function liveSend() {
@@ -143,6 +143,7 @@ async function liveAction(name, msg = {}) {
     case 'live:voices': hub.send('live-voices', { provider: msg.provider, ...(await voices().voices(String(msg.provider), msg.values || {})) }); return;
     case 'live:preview': hub.send('live-preview', { provider: msg.provider, voice: msg.voice, ...(await voices().preview(String(msg.provider), String(msg.voice || ''), msg.speed, msg.values || {})) }); return;
     case 'live:hear': hub.send('live-heard', { provider: msg.provider, ...(await voices().hear(String(msg.provider), msg.audio, String(msg.lang || ''), msg.values || {})) }); return;
+    case 'live:realtime-test': hub.send('live-realtime', { provider: msg.provider, ...(await voices().realtimeTest(String(msg.provider), msg.values || {})) }); return;
     case 'live:voice-save': voices().save(msg.values || {}); Object.assign(cfg, C.load()); liveSend(); return;
     case 'live:file': return openFile(msg);
     case 'live:pick': { const paths2 = await pickFiles(); if (paths2.length) hub.send('live-picked', { paths: paths2 }); return; }
