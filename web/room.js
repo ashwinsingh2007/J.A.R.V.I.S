@@ -111,6 +111,14 @@
     if (r) await r.disconnect().catch(() => {});
   }
 
+  // Chrome may block the agent's voice (or keep the audio context suspended) until the page is used:
+  // the first click or key anywhere (Live included) resumes it, so replies never wait for a click on Chat.
+  const unblock = () => {
+    if (actx.state === 'suspended') actx.resume().catch(() => {});
+    document.querySelectorAll('audio').forEach((el) => { if (el.paused && el.srcObject) el.play().then(() => host.send('log', 'agent voice: playing (after a click)'), () => {}); });
+  };
+  addEventListener('pointerdown', unblock, true); addEventListener('keydown', unblock, true);
+
   host.on(async (msg) => {
     switch (msg.type) {
       case 'lk-join': muted = !!msg.muted; join(msg.url, msg.token, msg.input); break;

@@ -643,7 +643,10 @@ async function speechProxy(req, res, u) {
       send = JSON.stringify({ ...j, model: 'speaches-ai/Kokoro-82M-v1.0-ONNX', voice: /^[abefhijpz][fm]_[a-z]+$/.test(v) ? v : /^[abefhijpz][fm]_[a-z]+$/.test(String(j.voice || '')) ? j.voice : 'bm_george' });
     }
     const r = await fetch(`${stack.speechUrl}${u.pathname.replace(/^\/speech\/v1/, '')}`, { method: 'POST', headers: { 'content-type': req.headers['content-type'] || 'application/json', authorization: 'Bearer local' }, body: send });
-    res.writeHead(r.status, { 'content-type': r.headers.get('content-type') || 'application/octet-stream' }); res.end(Buffer.from(await r.arrayBuffer()));
+    res.writeHead(r.status, { 'content-type': r.headers.get('content-type') || 'application/octet-stream' });
+    if (!r.body) { res.end(); return; }
+    for await (const chunk of r.body) res.write(Buffer.from(chunk));   // streamed on as it comes (Kokoro's audio)
+    res.end();
   };
   try {
     if (u.pathname.endsWith('/transcriptions')) {
@@ -666,8 +669,17 @@ async function speechProxy(req, res, u) {
     }
     if (!lk.tts) { require('./turnlog').note('tts', { provider: 'Kokoro (local)', chars: String(j.input || '').length, ...(lk.ttsNote ? { fallback: lk.ttsNote } : {}) }); return local(); }
     require('./turnlog').step('tts', 'start', `${(C.load().liveTts || {}).provider} (LiveKit, through Jarvis) · ${String(j.input || '').length} chars`);
+    const tp = (C.load().liveTts || {}).provider, tts0 = Date.now();
+    require('./turnlog').note('tts', { provider: tp, voice: lv.voiceFor(tp, (C.load().liveTts || {}).voice), chars: String(j.input || '').length });
+    // ElevenLabs and OpenAI stream: the agent hears the first part of a sentence while the rest is made.
+    const stream = await lv.pcmStream(j.input || '', j.speed);
+    if (stream) {
+      res.writeHead(200, { 'content-type': 'audio/pcm' });
+      let first = true;
+      for await (const chunk of stream) { if (first) { first = false; require('./turnlog').note('tts', { firstAudioMs: Date.now() - tts0 }); } res.write(Buffer.from(chunk)); }
+      res.end(); return;
+    }
     const pcm = await lv.pcmSay(j.input || '', j.speed);
-    require('./turnlog').note('tts', { provider: (C.load().liveTts || {}).provider, voice: lv.voiceFor((C.load().liveTts || {}).provider, (C.load().liveTts || {}).voice), chars: String(j.input || '').length });
     res.writeHead(200, { 'content-type': 'audio/pcm' }); res.end(pcm);
   } catch (e) { log(`voice: speech proxy: ${e.message}; local this time`); require('./turnlog').note(u.pathname.endsWith('/transcriptions') ? 'stt' : 'tts', { error: e.message, fallback: 'local (Whisper/Kokoro)' }); try { await local(); } catch { bad(502, e.message); } }
 }

@@ -106,6 +106,7 @@ function fill(text, cfg) {
   // DeskBridge parts: a whole block (closing marker on its own line) or a note inside a line.
   text = text.replace(/<!--deskbridge-->([\s\S]*?)(\n?)<!--\/deskbridge-->(\n?)/g, (_, inner, nl1, nl2) => (cfg.deskbridgeJarvisToken ? inner + nl1 : '') + (nl1 ? '' : nl2));
   if (text.includes('{{CONFIRM_RULES}}')) text = text.replace('{{CONFIRM_RULES}}', confirmRules(cfg));
+  if (text.includes('{{KNOWN_NAMES}}')) text = text.replace('{{KNOWN_NAMES}}', require('../vocab').knownNames(cfg, 60).join(', '));
   return text.replaceAll('{{SCRIPTS}}', paths.scripts).replaceAll('{{HONORIFIC}}', cfg.honorific).replaceAll('{{HOME}}', C.HOME)
     .replaceAll('{{ROOT}}', paths.root).replaceAll('{{STATE}}', C.STATE_DIR)
     .replaceAll('{{NAME}}', assistantOf(cfg.assistant, cfg).name).replaceAll('{{PERSONA}}', assistantOf(cfg.assistant, cfg).persona);

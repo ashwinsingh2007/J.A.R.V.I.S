@@ -2368,7 +2368,9 @@
           break;
         case 'reply': {
           if (!e.text) { openId = null; break; }       // a new turn: the next words start a new message
-          const m = jarvisMsg(); m.text = e.text; m.error = !!e.error;
+          if (e.partial) { const m = jarvisMsg(); if (e.text.length > (m.text || '').length) { m.text = e.text; setMode('chat'); renderThread(); } break; }   // shown as it is written, never spoken
+          const m = jarvisMsg(); m.error = !!e.error;
+          if (!(m.text && m.text.length > e.text.length && m.text.startsWith(e.text))) m.text = e.text;   // never shorter than what is already shown
           if (voiceTurn) timed('reply');
           sendingDone(); watchDone();
           speakReply(e.text, false);
