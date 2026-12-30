@@ -94,7 +94,14 @@ class VoiceStack extends EventEmitter {
     audio.on('lk-agent', (here) => this.onAgentInRoom(!!here));
     audio.on('lk-state', (s) => {
       log(`voice: room ${s}`);
-      if (s === 'connected') this.dispatchSoon(500);
+      if (s === 'connected') {
+        // A window that rejoins (a refresh, a reconnect) is a new participant, and the agent already in the
+        // room never links to its microphone: send that agent away, and a fresh one is dispatched for it.
+        // (Once per rejoin: a page that joins twice in a row gets one fresh agent, after the second join.)
+        if (this.pageJoinedBefore) { clearTimeout(this.refreshTimer); this.refreshTimer = setTimeout(() => this.refreshAgent().catch((e) => log(`voice: couldn't refresh the agent: ${e.message}`)), 2500); }
+        this.pageJoinedBefore = true;
+        this.dispatchSoon(500);
+      }
       if (s === 'disconnected' && !this.stopping) setTimeout(() => this.join(), 2000);
     });
     audio.on('lk-error', (msg) => { log(`voice: room error ${msg}`); this.emit('error', msg); });
@@ -178,8 +185,21 @@ class VoiceStack extends EventEmitter {
     return p;
   }
 
-  /** Restarts the agent (stuck: see agent-watch.js). Its exit restarts it and it rejoins the room. */
-  restartAgent() { const p = this.procs.agent; if (p && p.exitCode == null) { try { process.kill(-p.pid, 'SIGTERM'); } catch { try { p.kill('SIGTERM'); } catch {} } } else this.startAgent(); }
+  /** Restarts the agent (stuck: see agent-watch.js). SIGKILL: on SIGTERM LiveKit's worker drains its job
+   *  and doesn't exit. Its exit restarts it, and it is dispatched to the room again. */
+  restartAgent() {
+    const p = this.procs.agent;
+    if (p && p.exitCode == null) { try { process.kill(-p.pid, 'SIGKILL'); } catch { try { p.kill('SIGKILL'); } catch {} } }
+    else this.startAgent();
+  }
+
+  /** Sends the agents in the room away (any participant but the page); a fresh one is then dispatched. */
+  async refreshAgent() {
+    const r = await this.api('RoomService', 'ListParticipants', { room: ROOM });
+    const agents = (r.participants || []).filter((x) => x.identity && x.identity !== 'jarvis-user');
+    for (const a of agents) await this.api('RoomService', 'RemoveParticipant', { room: ROOM, identity: a.identity });
+    if (agents.length) { log(`voice: the window rejoined: a fresh agent for its microphone`); this.agentInRoom = false; this.agentReady = false; this.dispatchSoon(800); }
+  }
 
   restart(name) {
     if (name === 'server') { this.stopAll(); this.stopping = true; this.start(); return; }
