@@ -22,6 +22,15 @@ const C = require('../config');
 
 // The voice's processes, so a JARVIS that was killed (and couldn't stop them) has them stopped next start.
 const PIDS_FILE = path.join(C.STATE_DIR, 'voice-pids.json');
+// The voice processes' temp files (ONNX runtimes and model loaders write there): one folder of Jarvis's own,
+// emptied when the voice starts and after it stops, so nothing piles up in the system temp folder.
+const TMP_DIR = path.join(C.STATE_DIR, 'voice-tmp');
+function clearTmp() {
+  let n = 0, bytes = 0;
+  try { for (const f of fs.readdirSync(TMP_DIR)) { const p = path.join(TMP_DIR, f); try { bytes += fs.statSync(p).size; } catch {} fs.rmSync(p, { recursive: true, force: true }); n++; } } catch {}
+  try { fs.mkdirSync(TMP_DIR, { recursive: true, mode: 0o700 }); } catch {}
+  if (n) log(`voice: cleared ${n} temp file${n === 1 ? '' : 's'} (${(bytes / 1048576).toFixed(0)} MB)`);
+}
 
 const ROOM = 'jarvis';
 const AGENT = 'jarvis-voice';
@@ -119,6 +128,7 @@ class VoiceStack extends EventEmitter {
     if (!this.stopping) return;
     this.stopping = false;
     this.killStale();
+    clearTmp();
     const t0 = Date.now();
     this.key = `jarvis${crypto.randomBytes(6).toString('hex')}`;
     this.secret = crypto.randomBytes(24).toString('base64url');
@@ -142,7 +152,8 @@ class VoiceStack extends EventEmitter {
   // ---------- the processes ----------
 
   spawnLogged(name, cmd, args, opts, onLine) {
-    const p = spawn(cmd, args, { ...opts, detached: true, stdio: ['ignore', 'pipe', 'pipe'] });
+    const env = { ...(opts.env || process.env), TMPDIR: TMP_DIR + path.sep, TMP: TMP_DIR, TEMP: TMP_DIR };
+    const p = spawn(cmd, args, { ...opts, env, detached: true, stdio: ['ignore', 'pipe', 'pipe'] });
     this.procs[name] = p;
     this.savePids();
     let buf = '';
@@ -379,6 +390,7 @@ class VoiceStack extends EventEmitter {
       delete this.procs[name];
     }
     try { fs.rmSync(PIDS_FILE); } catch {}
+    setTimeout(clearTmp, 4000).unref();   // after the processes have exited
   }
 
   stop() {
