@@ -120,7 +120,8 @@ function startJarvis(brains) {
     hub.routes['/speech/v1/audio/transcriptions'] = speechProxy;
     hub.routes['/speech/v1/audio/speech'] = speechProxy;
     const lk = require('./live-voice').forLiveKit(cfg);
-    voice.stack.skipSpeaches = !!(lk.stt && lk.tts);   // cloud listening and voice: no local Whisper/Kokoro to start
+    voice.stack.skipSpeaches = !!(lk.stt && lk.tts);
+    voice.stack.on('user-speaking', (on) => hub.send('lk-user', { on }));   // cloud listening and voice: no local Whisper/Kokoro to start
     log(`voice: LiveKit speech uses ${lk.stt || 'local Whisper'} to listen and ${lk.tts || 'Kokoro'} to speak${lk.sttNote || lk.ttsNote ? ` (${[lk.sttNote, lk.ttsNote].filter(Boolean).join('; ')})` : ''}`);
   }
 
@@ -436,7 +437,9 @@ async function testKey(kind, key) {
 /** Restart: a new Jarvis with the same arguments, once this one has let go of its port. */
 let engineAtStart = null;
 /** LiveKit engine: Live (the window's Live button) means the server listens without the name, as Custom does. */
-function applyLiveTalk() { if (orch && cfg.liveEngine === 'livekit' && orch.wake && orch.wake.setConversation) orch.wake.setConversation(!!cfg.liveTalk); }
+// Only turns it on: off, the conversation the name opened stays until it ends by itself (forcing it off cut
+// conversations short, and later turns without the name were ignored).
+function applyLiveTalk() { if (orch && cfg.liveEngine === 'livekit' && cfg.liveTalk && orch.wake && orch.wake.setConversation) orch.wake.setConversation(true); }
 function relaunch() {
   log('jarvis: restarting');
   const args = process.argv.slice(1).filter((a) => a !== '--no-window');

@@ -1483,3 +1483,45 @@ html[data-mode="light"][data-look="terminal"] .content { background: radial-grad
 html[data-mode="light"][data-look="terminal"] body::after { content: ''; position: fixed; inset: 0; pointer-events: none; z-index: 50; background: repeating-linear-gradient(180deg, rgba(0, 60, 20, 0.035) 0 1px, transparent 1px 3px); }
 html[data-look="terminal"] { --font-sans: Menlo, "SF Mono", "Cascadia Mono", ui-monospace, monospace; --font-serif: Menlo, "SF Mono", "Cascadia Mono", ui-monospace, monospace; }
 html[data-mode="dark"]:is([data-look="jarvis"], [data-look="stark"], [data-look="terminal"]) h1 { text-shadow: 0 0 18px color-mix(in srgb, var(--accent) 45%, transparent); }
+
+/* ===================== Calm layer: applies over every theme, after them =====================
+   Classic's way everywhere: one surface for sidebars, content and panel (hairlines only), neutral
+   borders and cards with a hint of the accent, the accent kept for small things (buttons, marks),
+   soft tinted user bubbles, no big saturated fills, no pure white or black areas. */
+html[data-mode="light"], html[data-mode="light"][data-look] {
+  --border: rgba(20, 20, 24, 0.09); --hover: rgba(20, 20, 24, 0.045);
+  --selected: color-mix(in srgb, var(--accent) 11%, transparent);
+  --card: color-mix(in srgb, var(--bg) 45%, #fcfcfb); --bg-raised: color-mix(in srgb, var(--bg) 35%, #fdfdfc);
+  --bg-sidebar: transparent; --side: transparent; --bg-content: transparent;
+  --card-sheen: rgba(255, 255, 255, 0.5); --sheen: rgba(255, 255, 255, 0.6); --lg-fill: rgba(255, 255, 255, 0.55); --lg-fill-hover: rgba(255, 255, 255, 0.7); --lg-rim: rgba(20, 20, 24, 0.08); --lg-line: rgba(20, 20, 24, 0.09);
+  --accent-soft: color-mix(in srgb, var(--accent) 11%, transparent);
+}
+html[data-mode="dark"], html[data-mode="dark"][data-look] {
+  --border: rgba(255, 255, 255, 0.08); --hover: rgba(255, 255, 255, 0.05);
+  --selected: color-mix(in srgb, var(--accent) 16%, transparent);
+  --card: color-mix(in srgb, var(--bg) 90%, #ffffff); --bg-raised: color-mix(in srgb, var(--bg) 86%, #ffffff);
+  --bg-sidebar: transparent; --side: transparent; --bg-content: transparent;
+  --card-sheen: rgba(255, 255, 255, 0.03); --sheen: rgba(255, 255, 255, 0.08); --lg-fill: rgba(255, 255, 255, 0.04); --lg-fill-hover: rgba(255, 255, 255, 0.07); --lg-rim: rgba(255, 255, 255, 0.08); --lg-line: rgba(255, 255, 255, 0.08);
+  --accent-soft: color-mix(in srgb, var(--accent) 14%, transparent);
+}
+/* Colour themes: a near-neutral ground with only a hint of the theme's colour, text likewise */
+html[data-mode="light"]:is([data-look="stark"], [data-look="jarvis"], [data-look="midnight"], [data-look="forest"], [data-look="sunset"], [data-look="neon"]) {
+  --bg: color-mix(in srgb, var(--accent) 2%, #f6f6f4); --bg-soft: color-mix(in srgb, var(--accent) 5%, #efefec);
+  --fg: color-mix(in srgb, var(--accent) 10%, #1c1c1e); --fg-muted: color-mix(in srgb, var(--accent) 10%, #6b6b70); --fg-faint: color-mix(in srgb, var(--accent) 8%, #9a9aa0);
+}
+html[data-mode="dark"]:is([data-look="stark"], [data-look="jarvis"], [data-look="midnight"], [data-look="forest"], [data-look="sunset"], [data-look="neon"]) {
+  --bg: color-mix(in srgb, var(--accent) 5%, #131416); --bg-soft: color-mix(in srgb, var(--accent) 6%, #1a1b1e);
+  --fg: color-mix(in srgb, var(--accent) 8%, #ebebed); --fg-muted: color-mix(in srgb, var(--accent) 10%, #a0a0a6); --fg-faint: color-mix(in srgb, var(--accent) 8%, #6c6c72);
+}
+/* One surface: no separate gradient on the content, no blocks behind the sidebars */
+html[data-look] .content, html[data-look] .sidebar, html[data-look] .side, html[data-look] .rail, html[data-look] aside.right { background: transparent !important; box-shadow: none !important; }
+.rail, html[data-look] .rail { border-right: 1px solid var(--border); }
+aside.right, html[data-look] aside.right { border-left: 1px solid var(--border); }
+body { background: var(--bg); }
+/* User bubbles: a soft tint, not a solid accent block */
+.msg.you .bubble { background: color-mix(in srgb, var(--accent) 13%, var(--card)) !important; color: var(--fg) !important; border: 1px solid color-mix(in srgb, var(--accent) 20%, transparent); box-shadow: none !important; }
+/* Quieter accents on big areas: the Home hero, the backdrop behind the orb */
+.home-hero { background: var(--card) !important; }
+.home-hero::before { background: radial-gradient(360px 200px at 90px 50%, color-mix(in srgb, var(--accent) 8%, transparent), transparent 70%) !important; }
+.talk .stage::before { width: min(80%, 62vh); background: radial-gradient(closest-side, color-mix(in srgb, var(--accent) 34%, var(--bg)) 0%, color-mix(in srgb, var(--accent) 16%, var(--bg)) 40%, color-mix(in srgb, var(--accent) 5%, transparent) 66%, transparent 86%) !important; }
+.sc.working { border-color: color-mix(in srgb, var(--accent) 30%, var(--border)); }

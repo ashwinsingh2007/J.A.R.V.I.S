@@ -2182,6 +2182,7 @@
         case 'live-openrouter': if (e.url) window.open(e.url, '_blank', 'noopener'); break;
         case 'live-realtime': vstate.msg['rt:' + e.provider] = { ok: e.ok, message: e.message }; rerenderPanes(); break;
         case 'live-say': cloudGot(e); break;
+        case 'lk-user': { const h = $('c-heard'); if (h && vals.liveEngine === 'livekit') { h.textContent = e.on ? 'Listening… (LiveKit)' : ''; h.classList.toggle('sending', !!e.on); } break; }
         case 'local-voice': lvState = e; rerenderPanes(); break;
         case 'live-heard': if (e.utt) { uttHeard(e); break; } vstate.heard = e.ok ? e.text : ''; vstate.msg['stt:' + e.provider] = { ok: e.ok, message: e.ok ? 'Heard you:' : e.message }; rerenderPanes(); break;
         case 'live-perm': micPerm = e.mic || ''; rerenderPanes(); break;

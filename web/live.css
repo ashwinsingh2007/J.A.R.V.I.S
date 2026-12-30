@@ -1013,3 +1013,7 @@ button.hud-read.hr-br { right: -14%; bottom: 5%; }
 .cf-level.soon { opacity: .55; cursor: not-allowed; }
 .lv-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; font-size: 13px; }
 .lk-note { margin: 0 0 12px; font-size: 12.5px; }
+/* Every HUD readout opens its page */
+.hud-read.hud-click { pointer-events: auto; cursor: pointer; padding: 4px; border-radius: 6px; transition: background .15s; }
+.hud-read.hud-click:hover { background: color-mix(in srgb, var(--hud-line) 10%, transparent); }
+.hud-read.hud-click:focus-visible { outline: 2px solid var(--accent); }
