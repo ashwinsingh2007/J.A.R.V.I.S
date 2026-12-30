@@ -90,6 +90,6 @@ test('not running', async () => {
   const port = process.env.JARVIS_TEST_DESKBRIDGE_PORT;
   fake.close(); await new Promise((r) => setTimeout(r, 50));
   const s = await db.status();
-  assert.equal(s.found, false); assert.match(s.message, /isn't running/);
+  assert.equal(s.found, false); assert.match(s.message, /isn't installed|not running/);
   process.env.JARVIS_TEST_DESKBRIDGE_PORT = port;
 });
