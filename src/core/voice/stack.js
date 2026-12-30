@@ -294,7 +294,8 @@ class VoiceStack extends EventEmitter {
   join() {
     if (this.stopping) return;
     const t = token(this.key, this.secret, 'jarvis-user', { roomJoin: true, room: ROOM, canPublish: true, canSubscribe: true, canPublishData: true });
-    this.audio.send({ type: 'lk-join', url: this.url, token: t, input: this.inputId || '' });
+    // muted: the mic's current state, so a window that joins (or reloads) never opens it on its own.
+    this.audio.send({ type: 'lk-join', url: this.url, token: t, input: this.inputId || '', muted: !!this.micMuted });
   }
 
   onAgentInRoom(here) {

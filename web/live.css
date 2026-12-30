@@ -1063,3 +1063,15 @@ table.tl .bad { color: #c0392b; } table.tl .faint { font-size: 11px; }
 .yt-host:not(.on) .yt-close, .yt-host:not(.on) .yt-open { display: none; }
 /* Other pages: the player stays mounted and playing, but isn't shown (chosen by the person; see README). */
 .yt-host.on.away { opacity: 0; pointer-events: none; z-index: -1; }
+/* Music scrolls like the other pages; Radios / YouTube jump tabs; the link field as one rounded control. */
+#v-music { overflow-y: auto; }
+.mu-tabs { display: inline-flex; gap: 4px; padding: 3px; border: 1px solid var(--border); border-radius: 999px; }
+.mu-tabs button { border: 0; background: transparent; color: var(--fg-muted, inherit); font: 600 13px var(--font, inherit); padding: 6px 14px; border-radius: 999px; cursor: pointer; }
+.mu-tabs button:hover { background: var(--hover); color: var(--fg); }
+.mu-h { scroll-margin-top: 12px; }
+.yt-add { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
+.yt-field { display: flex; align-items: center; gap: 6px; flex: 1; min-width: 260px; max-width: 520px; padding: 4px 4px 4px 14px; border: 1px solid var(--border); border-radius: 999px; background: var(--card); transition: border-color .15s, box-shadow .15s; }
+.yt-field:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 16%, transparent); }
+.yt-field input { flex: 1; min-width: 0; border: 0 !important; outline: 0; background: transparent !important; box-shadow: none !important; color: var(--fg); font: inherit; padding: 6px 0; }
+.yt-field input::placeholder { color: var(--fg-faint, var(--fg-muted)); }
+.yt-field .btn { border-radius: 999px; }

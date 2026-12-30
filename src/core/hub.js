@@ -184,6 +184,7 @@ class PageAudio extends EventEmitter {
   constructor(hub) { super(); this.hub = hub; this.sticky = null; }
   send(msg) {
     if (msg.type === 'lk-join') this.sticky = msg;
+    if (msg.type === 'lk-mute' && this.sticky) this.sticky = { ...this.sticky, muted: !!msg.on };   // a window joining later gets the mic's current state
     if (msg.type === 'lk-leave') this.sticky = null;
     this.hub.broadcast({ ch: 'audio', m: msg });
   }

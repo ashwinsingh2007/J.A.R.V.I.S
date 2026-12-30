@@ -113,7 +113,7 @@
 
   host.on(async (msg) => {
     switch (msg.type) {
-      case 'lk-join': join(msg.url, msg.token, msg.input); break;
+      case 'lk-join': muted = !!msg.muted; join(msg.url, msg.token, msg.input); break;
       case 'lk-leave': leave(); break;
       case 'lk-mute':
         muted = !!msg.on;

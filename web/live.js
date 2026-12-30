@@ -1584,6 +1584,7 @@
   document.addEventListener('click', (e) => {
     if (e.target.closest('#yt-close')) { ytPause(); yt.closed = true; const h = $('yt-host'); h.classList.remove('on', 'inline'); h.setAttribute('aria-hidden', 'true'); ytPlace(); renderYt(); }
     if (e.target.closest('#yt-open')) showView('music');
+    const j = e.target.closest('[data-mu-jump]'); if (j) { const t = document.getElementById(j.dataset.muJump); if (t) t.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
   });
   function ytDo(cmd, index) {
     if (cmd === 'play') { if (Number.isInteger(index)) ytGo(index); else ytPlay(); }
