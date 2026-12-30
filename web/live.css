@@ -1011,3 +1011,4 @@ button.hud-read.hr-br { right: -14%; bottom: 5%; }
 }
 .rp-engine { display: block; margin: -8px 0 16px 2px; font-size: 12px; color: var(--fg-muted); }
 .cf-level.soon { opacity: .55; cursor: not-allowed; }
+.lv-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; font-size: 13px; }

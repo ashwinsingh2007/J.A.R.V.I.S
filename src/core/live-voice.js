@@ -45,8 +45,10 @@ const TTS = {
       const r = await ok(await fetch('https://api.elevenlabs.io/v1/voices', { headers: { 'xi-api-key': k }, signal: T() }), 'ElevenLabs');
       return ((await r.json()).voices || []).map((v) => ({ id: v.voice_id, name: v.name, lang: (v.labels && (v.labels.language || v.labels.accent)) || '', note: v.category === 'cloned' ? 'your clone' : v.category || '' }));
     },
-    async speak(k, voice, text, speed) {
-      const r = await ok(await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(voice)}?output_format=mp3_44100_128`, { method: 'POST', headers: { 'xi-api-key': k, 'content-type': 'application/json' }, body: JSON.stringify({ text, model_id: 'eleven_multilingual_v2', voice_settings: { speed } }), signal: T(30000) }), 'ElevenLabs');
+    async speak(k, voice, text, speed, cfg = {}) {
+      // Live replies use the fast Flash model (cfg.elevenLabsModel); the voice preview keeps Multilingual v2.
+      const model = text === SAMPLE ? 'eleven_multilingual_v2' : (cfg.elevenLabsModel || 'eleven_flash_v2_5');
+      const r = await ok(await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(voice || 'JBFqnCBsd6RMkjVDRZzb')}?output_format=mp3_44100_128`, { method: 'POST', headers: { 'xi-api-key': k, 'content-type': 'application/json' }, body: JSON.stringify({ text, model_id: model, voice_settings: { speed } }), signal: T(30000) }), 'ElevenLabs');
       return audio(await r.arrayBuffer(), 'audio/mpeg');
     },
   },
@@ -267,6 +269,13 @@ async function preview(id, voice, speed = 1, values = {}) {
   const cfg = { ...C.load(), ...(values.azureSpeechRegion ? { azureSpeechRegion: values.azureSpeechRegion } : {}) };
   try { return await p.speak(keyFor(p, values, cfg), voice, SAMPLE, Math.max(0.5, Math.min(2, +speed || 1)), cfg); } catch (e) { return { ok: false, message: e.message }; }
 }
+/** One reply sentence in the chosen voice, for the window to play (the Custom voice engine). */
+async function say(id, voice, text, speed = 1) {
+  const p = TTS[id]; if (!p) return { ok: false, message: 'Unknown voice provider' };
+  const cfg = C.load(), k = keyFor(p, {}, cfg);
+  if (p.key && !k) return { ok: false, message: 'No key saved for this voice.' };
+  try { return await p.speak(k, voice, String(text).slice(0, 1200), Math.max(0.5, Math.min(2, +speed || 1)), cfg); } catch (e) { return { ok: false, message: e.message }; }
+}
 async function hear(id, base64, language, values = {}) {
   const p = STT[id]; if (!p) return { ok: false, message: 'This one is tested in the window.' };
   const cfg = C.load(), k = keyFor(p, values, cfg);
@@ -301,4 +310,4 @@ function save(values = {}) {
 /** Which keys are stored (never the keys themselves). */
 function keysSaved(cfg) { return Object.fromEntries([...SECRET].map((k) => [k, !!cfg[k]])); }
 
-module.exports = { TTS, STT, REALTIME, SAMPLE, voices, preview, hear, realtimeTest, save, keysSaved };
+module.exports = { TTS, STT, REALTIME, SAMPLE, voices, preview, say, hear, realtimeTest, save, keysSaved };

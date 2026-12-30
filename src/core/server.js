@@ -137,6 +137,8 @@ function startJarvis(brains) {
   // Quiet until onboarding is done. The server hears and speaks only with the LiveKit Agents engine; with
   // the Custom engine (the default) the window does (wake.js, its speech-to-text and voices).
   log(`voice engine: ${cfg.liveEngine === 'livekit' ? 'LiveKit Agents' : 'Custom (in the window)'}`);
+  // The Custom engine with Kokoro or local Whisper chosen: their local server starts with Jarvis.
+  if (cfg.liveEngine !== 'livekit' && ((cfg.liveTts || {}).provider === 'kokoro' || (cfg.liveStt || {}).provider === 'whisper')) setTimeout(() => localVoice('start'), 1500);
   engineAtStart = cfg.liveEngine;
   orch.start(cfg.liveEngine === 'livekit' && cfg.onboarded && !flags.has('--no-mic'));
   watchRestart();
@@ -347,6 +349,14 @@ async function liveAction(name, msg = {}) {
       return;
     }
     case 'live:interrupt': if (orch) orch.interrupt(); return;
+    case 'live:local-voice': return localVoice(String(msg.op || 'status'));
+    case 'live:say': {
+      const t = C.load().liveTts || {};
+      const r = await voices().say(String(t.provider || ''), String(t.voice || ''), String(msg.text || ''), t.speed);
+      hub.send('live-say', { id: String(msg.id || ''), ...(r.ok ? { ok: true, mime: r.mime, data: r.data } : { ok: false, message: r.message }) });
+      if (!r.ok) log(`voice: ${t.provider} couldn't speak: ${String(r.message || '').slice(0, 120)}`);
+      return;
+    }
     case 'live:wake-log': log(`window voice: ${String(msg.line || '').slice(0, 200)}`); return;
     case 'live:timing': {
       // From the window, after each spoken turn: where the time went (ms).
@@ -419,7 +429,7 @@ function relaunch() {
   shutdown(() => { spawn(process.execPath, [...args, '--no-window'], { detached: true, stdio: 'ignore', env: process.env }).unref(); process.exit(0); });
 }
 function shutdown(then) {
-  try { if (voice) voice.stack.stop(); } catch {}
+  try { if (voice) { voice.stack.stop(); voice.stack.stopAll(); } } catch {}   // stopAll: a local voice started on its own too
   try { if (orch) orch.shutdown(); } catch {}
   try { hub.close(); } catch {}
   setTimeout(then || (() => process.exit(0)), 300);
@@ -551,6 +561,21 @@ function swapBrain(tries = 0) {
   log(`brain: speech brain is now ${b.label}`);
   if (b.fallback) hub.send('notice', { text: `Jarvis needs ${b.fallback}, so it is thinking with ${b.label} for now.` });
   hub.send('info', { claude: (found.claude && found.claude.version) || 'not installed', model: b.label, voice: cfg.ttsEngine });
+}
+
+/** The local speech server (Speaches: Kokoro and Whisper) for the Custom engine: status, start. The
+ *  LiveKit engine starts it with the rest of its stack. */
+let lv = { state: 'off', reason: '' };
+async function localVoice(op) {
+  const stack = voice && voice.stack;
+  const send = () => hub.send('local-voice', lv);
+  if (!stack) { lv = { state: 'failed', reason: `The local voice isn't installed (${require('./voice').missing() || 'run ./setup.sh'}).` }; send(); return; }
+  if (await stack.health()) { lv = { state: 'running', reason: '' }; send(); return; }
+  if (op !== 'start' || lv.state === 'starting') { if (lv.state === 'running') lv = { state: 'off', reason: '' }; send(); return; }
+  lv = { state: 'starting', reason: 'Loading Kokoro and Whisper (about 20 s)…' }; send();
+  try { await stack.startSpeaches(); } catch (e) { lv = { state: 'failed', reason: e.message }; send(); return; }
+  for (let i = 0; i < 90; i++) { await new Promise((r) => setTimeout(r, 1000)); if (await stack.health()) { lv = { state: 'running', reason: '' }; log('voice: the local voice (Speaches) is running'); send(); return; } }
+  lv = { state: 'failed', reason: 'It didn\'t answer within 90 s. See ~/.jarvis/jarvis.log.' }; send();
 }
 
 /** core.sh: start a job on Jarvis's core (returns at once), or stop one. */

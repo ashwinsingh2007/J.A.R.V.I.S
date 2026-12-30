@@ -116,7 +116,9 @@
     if (talking && STOP.test(said.replace(WAKE, '').trim())) { if (cfg.live) { W.onBargeIn(); return true; } endConversation(); W.onEnd(); return true; }
     const hit = alts.find((t) => WAKE.test(t));
     if (hit) {
-      const rest = hit.slice(hit.search(WAKE)).replace(WAKE, '').trim();
+      // The request around the name: after it ("Jarvis, open calai"), before it ("are you slow, Jarvis?"), or both.
+      const at = hit.search(WAKE), before = hit.slice(0, at).replace(/[\s,.!?]+$/, '').trim();
+      const rest = [before, hit.slice(at).replace(WAKE, '').trim()].filter(Boolean).join(' ').trim();
       if (rest && !/^(please|sir|yaar|ji)$/i.test(rest)) { command(rest); return true; }
       W.log(`name only ("${said}"): waiting for the request`);
       W.onWake(); awaitUntil = Date.now() + 8000; set('awake'); return false;

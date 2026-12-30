@@ -777,11 +777,21 @@
     return `<label class="cf"><span class="label">${esc(p.label)} API key${h ? ` · <a href="${h.url}" target="_blank" rel="noreferrer">Get API key ↗</a>` : ''}</span>${keySavedRow(p.key)}<input data-vkey="${p.key}" type="password" autocomplete="off" placeholder="Paste your key" ${keyHints[p.key] ? 'hidden' : ''}>${h && !keyHints[p.key] ? `<span class="cf-hint">${esc(h.how)} <b>${esc(h.cost)}</b> Stored encrypted in your keychain, never shown again.</span>` : ''}</label>`
       + (p.region ? `<label class="cf"><span class="label">Azure region</span><input data-vregion type="text" autocomplete="off" placeholder="e.g. centralindia" value="${esc(azureRegion)}"></label>` : '');
   }
+  // The local voice server (Kokoro, Whisper): its state and a Start button, in their panels.
+  let lvState = { state: 'unknown', reason: '' };
+  function localVoiceRow(p) {
+    if (p.id !== 'kokoro' && p.id !== 'whisper') return '';
+    if (lvState.state === 'unknown') { lvState.state = 'checking'; act('live:local-voice', { op: 'status' }); }
+    const s = lvState.state, st = s === 'running' ? 'ok' : s === 'starting' || s === 'checking' ? 'busy' : s === 'failed' ? 'bad' : 'off';
+    const txt = { running: 'The local voice is running', starting: 'Starting the local voice…', checking: 'Checking…', failed: 'The local voice didn’t start', off: 'The local voice isn’t running' }[s] || '';
+    return `<div class="lv-row"><span class="brain-st ${st}"><i></i>${esc(txt)}</span>${s !== 'running' && s !== 'starting' ? '<button type="button" class="btn primary sm" data-lv-start>Start local voice</button>' : ''}${lvState.reason ? `<span class="faint">${esc(lvState.reason)}</span>` : ''}${s !== 'running' ? '<span class="faint">Until it runs, Chrome’s voice speaks.</span>' : ''}</div>`;
+  }
+  document.addEventListener('click', (e) => { if (e.target.closest('[data-lv-start]')) { lvState = { state: 'starting', reason: '' }; rerenderPanes(); act('live:local-voice', { op: 'start' }); } });
   function ttsPanel(p) {
     const t = vals.liveTts || {}, list = vstate.voices[p.id] || [], m = vstate.msg['tts:' + p.id];
     const q = (vstate.filterText || '').toLowerCase();
     const shown = list.filter((v) => !q || `${v.name} ${v.lang} ${langName(String(v.lang || '').split(/[,\s]/)[0])} ${v.note || ''}`.toLowerCase().includes(q));
-    return `<div class="connect card vpanel voice-panel" data-vpanel="tts:${p.id}">
+    return `<div class="connect card vpanel voice-panel" data-vpanel="tts:${p.id}">${localVoiceRow(p)}
       <div class="connect-fields">${keyField(p)}<label class="cf"><span class="label">Speed · <b id="spd-v">${(t.provider === p.id ? t.speed : 1) || 1}×</b></span><input data-vspeed type="range" min="0.7" max="1.4" step="0.05" value="${(t.provider === p.id ? t.speed : 1) || 1}"></label></div>
       <div class="connect-acts"><button type="button" class="btn primary" data-vload="${p.id}">${list.length ? 'Reload voices' : 'Load voices'}</button>
         <input class="vfilter" data-vfilter-text type="search" placeholder="Filter by language or name…" value="${esc(vstate.filterText || '')}" aria-label="Filter voices">
@@ -794,7 +804,7 @@
     const t = vals.liveStt || {}, m = vstate.msg['stt:' + p.id];
     const lang = t.provider === p.id && t.lang !== undefined && (t.lang || p.id !== 'chrome') ? t.lang : p.id === 'chrome' ? defaultLang() : '';
     const mics = vstate.mics.length ? vstate.mics : [{ deviceId: '', label: 'System default' }];
-    return `<div class="connect card vpanel" data-vpanel="stt:${p.id}">
+    return `<div class="connect card vpanel" data-vpanel="stt:${p.id}">${localVoiceRow(p)}
       <div class="vp-grid">${keyField(p)}
         <div class="cf"><span class="label">Language</span>${langBox(lang, p.id !== 'chrome')}${p.id === 'chrome' ? '<span class="cf-hint">Chrome needs to be told the language you speak.</span>' : ''}</div>
         <label class="cf"><span class="label">Microphone</span><select data-vmic>${mics.map((d) => `<option value="${esc(d.deviceId)}" ${t.mic === d.deviceId ? 'selected' : ''}>${esc(d.label || 'Microphone')}</option>`).join('')}</select></label></div>
@@ -1596,10 +1606,60 @@
     Wake.configure({ wake: !lk && wakeOn(), live: !lk && voiceReady() && !!vals.liveTalk, lang, gain: { normal: 1, high: 2, max: 3 }[sens] || +t.gain || 1, sens, ns: sens !== 'max' || t.ns !== false, ext });
     renderVoiceButtons();
   }
-  /** Says a line with the chosen voice (Built-in), or nothing when another engine speaks. */
+  // A cloud voice (ElevenLabs, OpenAI…) with the Custom engine: each sentence is made on the server as it
+  // arrives and played here in order, through an audio element barge-in can turn down or stop. If the voice
+  // fails, or takes over 1.5 s for a sentence, Chrome's voice says it instead (with a notice once).
+  const cv = { q: [], el: null, n: 0, warned: false };
+  function cloudSay(text) {
+    const item = { id: 'v' + (++cv.n), text, data: null, failed: false, at: performance.now() };
+    item.timer = setTimeout(() => { if (!item.data && !item.failed) cloudFallback(item, 'took over 1.5 s'); }, 1500);
+    cv.q.push(item);
+    act('live:say', { id: item.id, text });
+  }
+  function cloudFallback(it, why) {
+    it.failed = true; it.chrome = true;
+    if (!cv.warned) { cv.warned = true; health(`Your voice ${why}, so Chrome's voice is speaking for now. Check it in Settings › Voice.`, true); }
+    act('live:wake-log', { line: `voice fallback to Chrome: ${why}` });
+    cloudNext();
+  }
+  function cloudGot(e) {
+    const it = cv.q.find((x) => x.id === e.id); if (!it) return;
+    clearTimeout(it.timer);
+    const ms = Math.round(performance.now() - it.at);
+    act('live:wake-log', { line: `voice: sentence ready in ${ms} ms${e.ok ? '' : ' (failed: ' + String(e.message || '').slice(0, 80) + ')'}` });
+    if (it.chrome) return;   // Chrome already said it
+    if (!e.ok) { cloudFallback(it, `couldn't speak (${String(e.message || '').slice(0, 60)})`); return; }
+    it.data = `data:${e.mime};base64,${e.data}`;
+    cloudNext();
+  }
+  function cloudNext() {
+    if (cv.el) return;
+    while (cv.q.length && cv.q[0].failed) { const f = cv.q.shift(); if (f.chrome) chromeSay(f.text); }
+    const it = cv.q[0]; if (!it || !it.data) { if (!cv.q.length && jState === 'speaking' && !(window.speechSynthesis && speechSynthesis.speaking)) { setState('idle'); if (window.Wake && !voiceTurn) Wake.converse(); } return; }
+    cv.q.shift();
+    const el = cv.el = new Audio(it.data);
+    el.volume = bi.paused ? 0.15 : 1;
+    el.onplaying = () => { timed('audio'); setState('speaking'); if (window.Wake) Wake.saying = it.text; };
+    el.onended = el.onerror = () => { if (window.Wake && Wake.saying === it.text) Wake.saying = ''; cv.el = null; cloudNext(); };
+    el.play().catch((err) => { act('live:wake-log', { line: `voice: playing failed (${err && err.name})` }); cv.el = null; chromeSay(it.text); cloudNext(); });
+  }
+  function cloudStop() { cv.q.forEach((x) => clearTimeout(x.timer)); cv.q = []; if (cv.el) { try { cv.el.pause(); } catch {} cv.el = null; } }
+  addEventListener('jarvis-duck', (e) => { if (cv.el) cv.el.volume = Math.max(0, Math.min(1, +e.detail || 0)); });
+  addEventListener('jarvis-tts-stop', cloudStop);
+  window.__ttsCloud = { playing: () => !!cv.el || cv.q.length > 0 };
+  /** Says a line with the chosen voice: Chrome's voices here, a cloud voice through the server. */
   function sayLocal(text) {
     const t = vals.liveTts || {};
-    if ((t.provider || 'chrome') !== 'chrome' || !window.speechSynthesis || !text) return;
+    if (!text || vals.liveEngine === 'livekit') return;
+    const tp = TTS.find((x) => x.id === t.provider);
+    if (tp && ((tp.key && keysSaved[tp.key]) || tp.id === 'kokoro')) { cloudSay(text); return; }   // Kokoro: via its local server, Chrome meanwhile
+    chromeSay(text);
+  }
+  /** Chrome's own voice (the Built-in choice, and the fallback for a cloud voice). */
+  function chromeSay(text) {
+    const t = vals.liveTts || {};
+    if (!window.speechSynthesis || !text) return;
+    if (speechSynthesis.paused && !bi.paused) { try { speechSynthesis.resume(); } catch {} }   // never left paused
     const u = new SpeechSynthesisUtterance(text);
     const v = (speechSynthesis.getVoices() || []).find((x) => x.voiceURI === t.voice);
     if (v) { u.voice = v; u.lang = v.lang; }
@@ -1667,7 +1727,8 @@
     const t = bi.t0 ? Math.round(performance.now() - bi.t0) : 0;
     bi.stopped = true; bi.paused = false;
     voiceTurn = false;
-    try { speechSynthesis.cancel(); } catch {}
+    // Chrome stays paused after a cancel: resume, or every later reply would be silent.
+    try { speechSynthesis.cancel(); speechSynthesis.resume(); } catch {}
     dispatchEvent(new CustomEvent('jarvis-tts-stop'));
     dispatchEvent(new CustomEvent('jarvis-duck', { detail: 1 }));
     if (window.Wake) Wake.saying = '';
@@ -1692,7 +1753,7 @@
   }
   if (window.Wake) {
     // Speaking: Chrome's voice, the page's voice clip (sound.js) or the voice agent's (its level in the last 0.4 s).
-    Wake.speaking = () => !!((window.speechSynthesis && (speechSynthesis.speaking || speechSynthesis.pending) && !bi.paused) || bi.paused || (window.__ttsSound && window.__ttsSound.playing()) || performance.now() - bi.voiceAt < 400);
+    Wake.speaking = () => !!((window.__ttsCloud && window.__ttsCloud.playing()) || (window.speechSynthesis && (speechSynthesis.speaking || speechSynthesis.pending) && !bi.paused) || bi.paused || (window.__ttsSound && window.__ttsSound.playing()) || performance.now() - bi.voiceAt < 400);
     Wake.onWake = () => { try { speechSynthesis.cancel(); } catch {} setState('listening'); sayLocal('Yes?'); };
     // The person talks over Jarvis: it stops speaking now, and the rest of that answer stays on screen.
     Wake.onBargeIn = (why) => bargeStop(why || 'words');
@@ -2100,6 +2161,8 @@
           rerenderPanes(); break;
         case 'live-openrouter': if (e.url) window.open(e.url, '_blank', 'noopener'); break;
         case 'live-realtime': vstate.msg['rt:' + e.provider] = { ok: e.ok, message: e.message }; rerenderPanes(); break;
+        case 'live-say': cloudGot(e); break;
+        case 'local-voice': lvState = e; rerenderPanes(); break;
         case 'live-heard': if (e.utt) { uttHeard(e); break; } vstate.heard = e.ok ? e.text : ''; vstate.msg['stt:' + e.provider] = { ok: e.ok, message: e.ok ? 'Heard you:' : e.message }; rerenderPanes(); break;
         case 'live-perm': micPerm = e.mic || ''; rerenderPanes(); break;
         case 'state': if (voiceTurn && e.state === 'idle') speakReply(null, true); if (e.state === 'idle') watchDone(); setState(e.state); break;
