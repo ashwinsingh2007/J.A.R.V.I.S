@@ -886,3 +886,25 @@ button.hud-read.hr-br { right: -6%; bottom: 2%; }
    green), strongest behind the HUD, blending into the theme's background. Rings and readouts stay light on it. */
 :root, html[data-mode="light"] { --hud-shade: color-mix(in srgb, var(--accent) 42%, #05070a); --hud-line: color-mix(in srgb, var(--accent) 55%, #fff); }
 html[data-mode="light"] .hud-read { color: color-mix(in srgb, var(--fg) 85%, var(--accent) 15%); }
+/* The reactor look: smooth glowing rings in the state's colour (cyan idle, green listening, amber thinking,
+   red error); no radar sweep or scan lines. */
+.hud { --hud-line: #39c3ff; transition: --hud-line .6s; }
+.hud[data-state="listening"] { --hud-line: #5dffa8; } .hud[data-state="thinking"] { --hud-line: #ffb347; }
+.hud[data-state="speaking"] { --hud-line: #66d9ff; } .hud[data-state="error"] { --hud-line: #ff4d4d; } .hud[data-state="muted"] { --hud-line: #6b7a8a; }
+.hud::after, .hud-scan { display: none; }
+.hr { filter: drop-shadow(0 0 4px var(--hud-line)); }
+.hr path, .hr circle { stroke: var(--hud-line); transition: stroke .6s ease; }
+.hr .thin { stroke-width: 1.2; opacity: .3; }
+.hr .seg { stroke-width: 3; opacity: .8; } .hr .seg.soft { stroke-width: 1.6; opacity: .45; }
+.hr .lvl { stroke-dasharray: none; stroke-width: 2.2; opacity: calc(.25 + var(--lvl) * .75); }
+.hr-a { animation: none; }
+.hr-b { animation-duration: 38s; } .hr-d { animation-duration: 22s; animation-direction: reverse; }
+.hud[data-state="thinking"] .hr-b { animation-duration: 8s; } .hud[data-state="thinking"] .hr-d { animation-duration: 5s; }
+.hud[data-state="listening"] .hr-c { filter: drop-shadow(0 0 10px var(--hud-line)); }
+.hud-read .hk { color: var(--hud-line); } .hr-tl .hs { color: var(--hud-line); }
+@property --hud-line { syntax: '<color>'; inherits: true; initial-value: #39c3ff; }
+/* The orb fills the HUD; the Original reactor brings its own rings, so the overlay's rings stay off for it */
+.hud > canvas#orb { inset: 0; width: 100%; height: 100%; }
+.hud[data-style="original"] .hud-rings { display: none; }
+.hud:not([data-style="original"]) > canvas#orb { inset: 9%; width: 82%; height: 82%; }
+html[data-mode="light"] .hud-read .hk, html[data-mode="light"] .hr-tl .hs { color: color-mix(in srgb, var(--hud-line) 55%, #000); }

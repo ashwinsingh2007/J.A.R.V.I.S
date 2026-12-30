@@ -177,7 +177,8 @@
       html.style.setProperty('--accent-strong', isLight() ? `color-mix(in srgb, ${a.hex} 82%, #000)` : a.hex);
       html.style.setProperty('--on-accent', a.id === 'jarvis' && !isLight() ? '#141413' : '#ffffff');
     }
-    for (const o of Object.values(orbs)) { o.setAccent(accentHex()); o.setLight(isLight()); o.setStyle(hudReady(vals.liveHud) ? vals.liveHud : 'original'); }
+    for (const o of Object.values(orbs)) { o.setAccent(accentHex()); o.setLight(isLight()); o.setStyle(hudReady(vals.liveHud) ? vals.liveHud : 'original'); if (o.setStateTint) o.setStateTint(true); }
+    hudState();
   }
   matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyTheme);
   const hudReady = (id) => !!(HUDS.find((h) => h.id === id) || {}).ready;
@@ -190,7 +191,7 @@
       orbs[id] = Object.assign(window.LiveOrb(c), { canvas: c });
     }
     const o = orbs[id];
-    o.setAccent(accentHex()); o.setLight(isLight()); o.setStyle(hudReady(vals.liveHud) ? vals.liveHud : 'original');
+    o.setAccent(accentHex()); o.setLight(isLight()); o.setStyle(hudReady(vals.liveHud) ? vals.liveHud : 'original'); if (o.setStateTint) o.setStateTint(true);
     if (st) o.setState(st);
     return o;
   }
@@ -1303,7 +1304,7 @@
       jss.msgs[e.id] = e.messages || []; if ((activeSess() || {}).status !== 'working') delete jss.pending[e.id];
       if (e.id === jss.active) renderThread();
     } else if (e.type === 'jsession-reply') {
-      delete jss.pending[e.id];
+      delete jss.pending[e.id]; orbEvent(e.ok ? 'done' : 'error');
       if (e.id === jss.active) {
         act('jsess:get', { id: e.id });
         if (jss.voice) { jss.voice = false; const first = String(e.text || '').replace(/```[\s\S]*?```/g, ' ').replace(/[*_#`>|]/g, '').split(/(?<=[.!?])\s+/).slice(0, 2).join(' ').slice(0, 300); if (first) sayLocal(first); else setState('idle'); }
@@ -1329,18 +1330,20 @@
     const ticks = (r, n, long, len) => Array.from({ length: n }, (_, i) => { const a = (i / n) * Math.PI * 2, l = i % long ? len : len * 2.4; return `M ${P(r, a)} L ${P(r - l, a)}`; }).join(' ');
     const deg = Math.PI / 180;
     const svg = (cls, body) => `<svg class="hr ${cls}" viewBox="-100 -100 200 200">${body}</svg>`;
+    // Smooth energy rings only: no tick marks, scales or sweep (that read as a radar).
     el.innerHTML = [
-      svg('hr-a', `<circle r="97" class="thin"/><path d="${ticks(96, 120, 10, 2.2)}" class="tick"/>`),
-      svg('hr-b', [[0, 52], [64, 118], [130, 200], [214, 262], [276, 340]].map(([a, b]) => `<path d="${arc(90, a * deg, b * deg)}" class="seg"/>`).join('') + `<path d="${ticks(86.5, 72, 6, 1.4)}" class="tick dim"/>`),
+      svg('hr-a', `<circle r="95" class="thin"/>`),
+      svg('hr-b', [[8, 118], [150, 250], [282, 338]].map(([a, b]) => `<path d="${arc(89, a * deg, b * deg)}" class="seg"/>`).join('')),
       svg('hr-c', `<circle r="82" class="lvl"/>`),
-      svg('hr-d', [0, 90, 180, 270].map((a) => `<path d="${arc(76, (a - 14) * deg, (a + 14) * deg)}" class="bracket"/>`).join('') + `<circle r="72" class="thin dim"/>`),
-      svg('hr-e', `<path d="${arc(93.5, 0, 38 * deg)}" class="sweep"/><path d="${arc(93.5, 180 * deg, 218 * deg)}" class="sweep"/>`),
+      svg('hr-d', [[30, 150], [210, 330]].map(([a, b]) => `<path d="${arc(75, a * deg, b * deg)}" class="seg soft"/>`).join('')),
     ].join('');
   })();
   let hudLvl = 0, hudTimer = 0;
   function hudLevel(v) { hudLvl = Math.max(v, hudLvl * 0.6); const h = $('hud'); if (h) h.style.setProperty('--lvl', hudLvl.toFixed(2)); }
   const HUD_STATE = { idle: 'STANDING BY', listening: 'LISTENING', thinking: 'THINKING', speaking: 'SPEAKING', muted: 'MIC OFF', error: 'ATTENTION', booting: 'STARTING' };
-  function hudState() { const h = $('hud'); if (h) h.dataset.state = jState; hudRead(); }
+  function hudState() { const h = $('hud'); if (h) { h.dataset.state = jState; h.dataset.style = hudReady(vals.liveHud) ? vals.liveHud : 'original'; } hudRead(); }
+  /** Something happened: every orb flashes the event's colour (orbs.js EVENT_COL). */
+  function orbEvent(kind) { for (const o of Object.values(orbs)) if (o.event) o.event(kind); }
   function hudRead() {
     if (!$('hud') || view !== 'talk') return;
     const d = new Date(), pad = (n) => String(n).padStart(2, '0');
@@ -1934,11 +1937,12 @@
           if (e.error) health(String(e.text).slice(0, 80), true);
           break;
         }
-        case 'tool': if (/^(Agent|Task|delegate)$/.test(e.name)) openId = null; break;   // after a hand-off, the next words are a new message
+        case 'tool': if (/^(Agent|Task|delegate)$/.test(e.name)) { openId = null; orbEvent('task'); } break;   // after a hand-off, the next words are a new message
         case 'canvas': gotCanvas(e); break;
         case 'canvases': canvases = Array.isArray(e.data) ? e.data : []; renderCanvasHistory(); break;
         case 'canvas-cmd': canvasCmd(e.cmd); break;
         case 'live-card': {
+          orbEvent(e.kind === 'finished' ? 'done' : 'message');
           openId = null;
           gotCanvas({ id: 'card' + now(), title: e.kind === 'finished' ? `${e.name} finished` : e.name, at: now(), blocks: [{ type: 'status', items: [{ name: e.name, status: e.kind === 'finished' ? 'done' : 'waiting', detail: e.detail || '' }] }] });
           openId = null; break;
@@ -1959,7 +1963,7 @@
           }
           renderApprovals(); break;
         case 'history': history = Array.isArray(e.data) ? e.data : []; renderHistory(); break;
-        case 'notice': if (e.text) health(e.text, true); break;
+        case 'notice': if (e.text) health(e.text, true); orbEvent('notify'); break;
         case 'info': if (e.model) health('Mic, voice and brain ready'); break;
       }
     },

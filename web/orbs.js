@@ -52,6 +52,9 @@
     return new THREE.BufferGeometry().setFromPoints(pts);
   }
 
+  // An event's colour: a short flash over the state's colour (both styles that colour by state use it).
+  const EVENT_COL = { task: 0x2ee6c8, done: 0x7dff8a, message: 0xb98cff, notify: 0xff6ad5, error: 0xff4d4d };
+
   // ---------- Original: today's JARVIS reactor, one colour, no bolts ----------
   function buildOriginal(scene, tex) {
     const R = 0.72, mats = [], ringMats = [], white = new THREE.Color(0xffffff);
@@ -81,9 +84,9 @@
     [
       { r: 0.80, spans: [[0, 1.9], [2.4, 3.9], [4.4, 5.6]], speed: 0.35, op: 0.9 },
       { r: 0.86, spans: [[0.3, 0.9], [1.6, 3.3], [3.9, 5.9]], speed: -0.22, op: 0.7 },
-      { r: 0.93, spans: [[0, 2.6], [3.2, 5.2]], speed: 0.16, op: 0.8, ticks: true },
+      { r: 0.93, spans: [[0, 2.6], [3.2, 5.2]], speed: 0.16, op: 0.8 },
       { r: 1.00, spans: [[0.2, 1.1], [1.5, 2.1], [2.6, 4.9], [5.3, 6.0]], speed: -0.5, op: 0.6 },
-      { r: 1.06, spans: [[0, 0.5], [1.2, 2.9], [3.6, 4.1], [4.7, 6.1]], speed: 0.27, op: 0.65, ticks: true },
+      { r: 1.06, spans: [[0, 0.5], [1.2, 2.9], [3.6, 4.1], [4.7, 6.1]], speed: 0.27, op: 0.65 },
     ].forEach((s) => {
       const g = new THREE.Group();
       s.spans.forEach(([a0, a1]) => g.add(new THREE.Line(arcGeometry(s.r, a0, a1, 48), ringMat(s.op))));
@@ -92,11 +95,10 @@
       arcs.push(add(g));
     });
     const dial = new THREE.Group();
-    dial.add(new THREE.LineSegments(ticksGeometry(1.10, 1.135, 36, 9), ringMat(0.55)));
-    dial.add(new THREE.LineSegments(ticksGeometry(1.085, 1.15, 4, 0), ringMat(0.9)));
-    dial.add(new THREE.Line(arcGeometry(1.12, 0, Math.PI * 2, 128), ringMat(0.12)));
-    const sweepMat = lineMat(0.9);
-    const sweep = new THREE.Line(arcGeometry(1.12, 0, 0.55, 24), sweepMat); dial.add(sweep);
+    // No tick marks or sweep (it read as a radar): a smooth, faint outer ring.
+    dial.add(new THREE.Line(arcGeometry(1.12, 0, Math.PI * 2, 160), ringMat(0.22)));
+    const sweepMat = lineMat(0);
+    const sweep = new THREE.Line(arcGeometry(1.12, 0, 0.55, 24), sweepMat);
     dial.userData.startScale = 3.5; dial.scale.setScalar(3.5); add(dial);
     const tilted = [];
     [[0.95, 1.1, 0.0], [1.02, 0.4, 1.0], [0.88, -0.9, 0.6]].forEach(([r, rx, ry], i) => {
@@ -111,12 +113,9 @@
     const satOrb = Array.from({ length: SAT }, (_, i) => ({ r: 0.95 + (i % 4) * 0.07, a: Math.random() * Math.PI * 2, s: (0.15 + Math.random() * 0.25) * (i % 2 ? 1 : -1), tilt: (i % 3) * 0.5 - 0.5 }));
     const dotted = new THREE.Group();
     {
-      const pts = []; for (let i = 0; i < 144; i++) { const a = (i / 144) * Math.PI * 2; pts.push(new THREE.Vector3(Math.cos(a) * 1.2, Math.sin(a) * 1.2, 0)); }
-      const m = new THREE.PointsMaterial({ size: 0.022, map: tex.dot, transparent: true, opacity: 0.85, depthWrite: false }); m.userData.base = 0.85; mats.push(m); ringMats.push(m);
-      dotted.add(new THREE.Points(new THREE.BufferGeometry().setFromPoints(pts), m));
-      const mk = []; for (let i = 0; i < 24; i++) { const a = (i / 24) * Math.PI * 2, c = Math.cos(a), sn = Math.sin(a); mk.push(new THREE.Vector3(c * 1.23, sn * 1.23, 0), new THREE.Vector3(c * 1.27, sn * 1.27, 0)); }
-      dotted.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(mk), ringMat(0.9)));
+      // Smooth rings only (no dotted scale or markers).
       dotted.add(new THREE.Line(arcGeometry(1.0, 0, Math.PI * 2, 160), ringMat(0.5)));
+      dotted.add(new THREE.Line(arcGeometry(1.2, 0, Math.PI * 2, 200), ringMat(0.3)));
     }
     dotted.userData.startScale = 3; dotted.scale.setScalar(3); add(dotted);
 
@@ -129,9 +128,36 @@
     });
     // Not added: the two extra rings for tasks elsewhere are gone (the HUD's readouts show sessions).
 
+    // Two soft energy rings that glow and breathe with the voice.
+    // Small lightning bolts from the core, as in the old HUD: rarely when idle, often while thinking.
+    const bolts = [];
+    for (let i = 0; i < 3; i++) {
+      const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(30), 3));
+      const m = new THREE.LineBasicMaterial({ transparent: true, opacity: 0 }); mats.push(m);
+      const line = add(new THREE.Line(geo, m)); line.userData.life = 0; bolts.push(line);
+    }
+    let nextBolt = 1.5;
+    function fireBolt(scale) {
+      const b = bolts.find((x) => x.userData.life <= 0); if (!b) return;
+      const a = Math.random() * Math.PI * 2, ph = (Math.random() - 0.5) * 2.4;
+      const ex = Math.cos(a) * Math.cos(ph) * R * scale, ey = Math.sin(ph) * R * scale, ez = Math.sin(a) * Math.cos(ph) * R * scale;
+      const arr = b.geometry.attributes.position.array;
+      for (let i = 0; i < 10; i++) { const k = i / 9, j = i === 0 || i === 9 ? 0 : 0.09; arr[i * 3] = ex * k + (Math.random() - 0.5) * j; arr[i * 3 + 1] = ey * k + (Math.random() - 0.5) * j; arr[i * 3 + 2] = ez * k + (Math.random() - 0.5) * j; }
+      b.geometry.attributes.position.needsUpdate = true; b.userData.life = 1;
+    }
+    const flash = { col: new THREE.Color(), life: 0 };
+    const ringTex = ringTexture(0.86, 0.06);
+    const energy = [sprite(ringTex, 0.45, 2.15), sprite(ringTex, 0.3, 2.6)];
+    // The state's colour, blended smoothly: cyan idle, green listening, amber thinking, red error.
+    const STATE_COL = { idle: 0x39c3ff, booting: 0x1b6d9e, listening: 0x5dffa8, thinking: 0xffb347, speaking: 0x66d9ff, error: 0xff4d4d, muted: 0x6b7a8a };
+    const stateTarget = new THREE.Color(0x39c3ff);
+    let stateTint = false;
     const boot = { t: 0, done: false };
     let spinA = 0, colour = new THREE.Color(), ringCol = new THREE.Color(), coreCol = new THREE.Color();
     return {
+      camZ: 3.9,     // as large as the old HUD's reactor: about 0.8 of the box
+      tint(on) { stateTint = !!on; },
+      event(kind) { const c = EVENT_COL[kind]; if (c) { flash.col.setHex(c); flash.life = 1; if (kind !== 'message') for (let i = 0; i < 3; i++) fireBolt(1); } },
       colour(accent, light) {
         colour.copy(accent); ringCol.copy(accent); if (!light) ringCol.lerp(white, 0.25);
         coreCol.copy(light ? accent : white);
@@ -173,6 +199,18 @@
         hand.children[0].rotation.z += dt * 1.4 * s.hand; hand.children[1].rotation.z -= dt * 1.1 * s.hand;
         hand.scale.setScalar(s.ringScale);
 
+        if (stateTint) {
+          stateTarget.setHex(STATE_COL[s.stateName] || STATE_COL.idle);
+          const kc = 1 - Math.pow(0.02, dt);
+          colour.lerp(stateTarget, kc); ringCol.copy(colour).lerp(white, 0.25); coreCol.copy(white);
+        }
+        if (flash.life > 0) { flash.life = Math.max(0, flash.life - dt * 0.9); const f = flash.life * flash.life; colour.lerp(flash.col, f * 0.8); ringCol.lerp(flash.col, f * 0.6); }
+        if (boot.done && s.stateName !== 'muted') {
+          nextBolt -= dt;
+          if (nextBolt <= 0) { fireBolt(s.ringScale); const r2 = { thinking: 0.25, speaking: 0.5 + (1 - s.voice), listening: 1.2 }[s.stateName] || 2.5; nextBolt = r2 * (0.5 + Math.random()); }
+        }
+        bolts.forEach((b) => { if (b.userData.life > 0) { b.userData.life -= dt * 7; b.material.opacity = Math.max(0, b.userData.life) * 0.8; b.material.color.copy(colour).lerp(white, 0.6); } });
+        energy.forEach((e, i) => { e.material.color.copy(colour); e.material.opacity = (i ? 0.22 : 0.38) * s.opacity * (1 + amp * 1.6 + (s.stateName === 'listening' ? s.mic * 0.8 : 0)); e.scale.setScalar((i ? 2.6 : 2.15) * s.ringScale * (1 + amp * 0.12 + Math.sin(t * (i ? 0.9 : 1.3)) * 0.012)); });
         pmat.color.copy(colour); pmat.opacity = s.opacity;
         globeMat.color.copy(colour); globeMat.opacity = 0.16 * s.opacity;
         icoMat.color.copy(colour); icoMat.opacity = 0.4 * s.opacity;
@@ -349,22 +387,46 @@
     const warm = hsl.h < 70 / 360 || hsl.h > 300 / 360;
     return [at(0), at(28, 0, 0.04), at(-28), at(warm ? -60 : 60, -0.05, 0.03)];
   }
+  /** Vivid on every theme: the accent's hue, saturated, and its neighbours. */
+  function vivid(accent) {
+    const hsl = {}; accent.getHSL(hsl);
+    const c = new THREE.Color().setHSL(hsl.h, Math.max(0.78, hsl.s), Math.min(0.62, Math.max(0.52, hsl.l)));
+    return palette(c);
+  }
+  // Each state its own colours (hue offsets from the theme's palette) and motion; events flash on top.
+  const FLUID_STATE = { idle: { h: 0, s: 0 }, booting: { h: 0, s: -0.2 }, listening: { h: 150, s: 0.08 }, thinking: { h: 45, s: 0.05 }, speaking: { h: -25, s: 0.1 }, error: { h: 0, s: 0, fixed: 0xff3b3b }, muted: { h: 0, s: -0.5 } };
   function buildFluid(scene) {
     const uni = { uTime: { value: 0 }, uAmp: { value: 0 }, uTight: { value: 0 }, uPulse: { value: 0 }, uHand: { value: 0 }, uLight: { value: 0 }, uOpacity: { value: 1 },
       c1: { value: new THREE.Color() }, c2: { value: new THREE.Color() }, c3: { value: new THREE.Color() }, c4: { value: new THREE.Color() } };
     const mat = new THREE.ShaderMaterial({ uniforms: uni, transparent: true, depthWrite: false,
       vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }', fragmentShader: FLUID_FS });
     scene.add(new THREE.Mesh(new THREE.PlaneGeometry(3.2, 3.2), mat));
-    let t = 0, booted = 0;
+    let t = 0, booted = 0, base = [new THREE.Color(), new THREE.Color(), new THREE.Color(), new THREE.Color()];
+    const cur = [new THREE.Color(), new THREE.Color(), new THREE.Color(), new THREE.Color()], want = new THREE.Color(), hsl = {};
+    const flash = { col: new THREE.Color(), life: 0 };
+    let first = true;
     return {
       fps: 60,
       dpr: 2,
+      camZ: 4.3,     // bigger in its box
       colour(accent, light) {
-        const [a, b, c, d] = palette(accent);
-        uni.c1.value.copy(a); uni.c2.value.copy(b); uni.c3.value.copy(c); uni.c4.value.copy(d);
+        base = vivid(accent);
+        if (first) { base.forEach((c, i) => cur[i].copy(c)); first = false; }
         uni.uLight.value = light ? 1 : 0;
       },
+      event(kind) { const c = EVENT_COL[kind]; if (c) { flash.col.setHex(c); flash.life = 1; } },
       update(dt, time, s) {
+        // The state's palette, flowing a little within it, blended toward smoothly; an event flashes on top.
+        const st = FLUID_STATE[s.stateName] || FLUID_STATE.idle, k = 1 - Math.pow(0.03, dt);
+        const flow = Math.sin(time * 0.21) * 14 + Math.sin(time * 0.083 + 1.3) * 10;
+        if (flash.life > 0) flash.life = Math.max(0, flash.life - dt * 0.8);
+        base.forEach((c, i) => {
+          if (st.fixed) want.setHex(st.fixed).offsetHSL(i * 0.03 - 0.03, 0, i === 3 ? 0.08 : 0);
+          else { c.getHSL(hsl); want.setHSL((((hsl.h + (st.h + flow + (s.stateName === 'listening' ? s.mic * 25 : 0)) / 360) % 1) + 1) % 1, Math.min(1, Math.max(0.1, hsl.s + st.s + s.voice * 0.1)), Math.min(0.7, hsl.l + s.voice * 0.06)); }
+          if (flash.life > 0) want.lerp(flash.col, flash.life * flash.life * (i === 1 || i === 3 ? 0.9 : 0.6));
+          cur[i].lerp(want, k);
+        });
+        uni.c1.value.copy(cur[0]); uni.c2.value.copy(cur[1]); uni.c3.value.copy(cur[2]); uni.c4.value.copy(cur[3]);
         booted = Math.min(1, booted + dt / 1.2);
         // Idle drifts slowly; thinking swirls fast.
         t += dt * (0.35 + s.fold * 1.3 + s.mic * 0.6 + s.voice * 0.4) * s.motion;
@@ -491,6 +553,8 @@
       scene = new THREE.Scene(); styleId = id;
       style = BUILDERS[id](scene, tex, pointScale());
       style.colour(accent, light);
+      if (style.tint) style.tint(stateTintWanted);
+      camera.position.z = style.camZ || 6;
       // Crisp on Retina where it shows (the fluid orb); 1.5x is plenty for the glow of the others.
       setDpr(style.dpr || 1.5); resize();
     }
@@ -506,7 +570,7 @@
     }
     const ro = new ResizeObserver(resize); ro.observe(canvas);
 
-    let last = performance.now(), t = 0;
+    let last = performance.now(), t = 0, stateTintWanted = false;
     function frame(now) {
       if (stopped) return;
       requestAnimationFrame(frame);
@@ -523,6 +587,7 @@
       cur.voice = lerp(cur.voice, state === 'speaking' ? voice : 0, Math.min(1, k * 2));
       cur.hand = lerp(cur.hand, handoff ? 1 : 0, k * 0.6);
       mic *= 0.92; voice *= 0.9;
+      cur.stateName = state;
       style.update(dt, t, cur);
       renderer.render(scene, style.camera || camera);
     }
@@ -534,6 +599,10 @@
       setAccent(hex) { accent.set(hex); style.colour(accent, light); },
       setLight(on) { light = !!on; style.colour(accent, light); },
       setState(s) { state = MOTION[s] ? s : 'idle'; },
+      /** The original reactor takes its state's colour (cyan, green, amber, red) instead of the accent. */
+      setStateTint(on) { stateTintWanted = !!on; if (style.tint) style.tint(stateTintWanted); },
+      /** Something happened: 'task' (started), 'done', 'message', 'notify', 'error'. A short colour flash. */
+      event(kind) { if (style.event) style.event(kind); },
       mic(l) { mic = Math.max(mic, Math.min(1, +l || 0)); },
       voice(l) { voice = Math.max(voice * 0.5, Math.min(1, +l || 0)); },
       handoff(on) { handoff = !!on; },
