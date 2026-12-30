@@ -543,7 +543,22 @@
       <div class="connect-acts"><button type="button" class="btn primary" data-test="${key}">Test connection</button><button type="button" class="btn soft" data-save="${key}">Save</button>
         <span class="connect-msg ${t ? (t.busy ? '' : t.ok ? 'ok' : 'bad') : ''}">${t ? esc(t.busy ? 'Testing…' : t.message) : 'Keys are stored in your keychain and never logged.'}</span></div>
       ${t && t.sessions && t.sessions.length ? `<div class="connect-sessions">${t.sessions.slice(0, 12).map((x) => `<span class="chip grey">${esc(typeof x === 'string' ? x : x.name || x.title || x.id || '')}</span>`).join('')}</div>` : ''}
+      ${testedModels(b, key)}
     </div>`;
+  }
+  /** After a test that worked: the provider's own models, to pick from right here. */
+  function testedModels(b, key) {
+    const t = brainTest[key];
+    if (!key.startsWith('front:') || !t || !t.ok || !(t.models || []).length) return '';
+    return `<div class="connect-models"><div class="label">Model</div>${modelBody(b)}</div>`;
+  }
+  /** Nothing picked yet: a fast one from the list (its default, else one marked fast), saved at once. */
+  function pickFast(b, key) {
+    const t = brainTest[key], list = (t && t.models) || [];
+    if (!list.length || (connect[key] || {}).model) return;
+    const m = list.find((x) => x.id === b.defaultModel) || list.find((x) => /fast/i.test(x.note || '')) || list[0];
+    connect[key] = { ...(connect[key] || {}), model: m.id };
+    act('live:model', { id: key, model: m.id });
   }
   /** A test result: only that brain's status line and message change, so typed fields stay. */
   function brainNews(id) {
@@ -552,6 +567,10 @@
     if (t.models) document.querySelectorAll(`[data-panel="${id}"] [data-field=model]`).forEach((el) => { const cur = el.value || (connect[id] || {}).model; el.outerHTML = modelField(id, cur); });
     document.querySelectorAll(`[data-b="${id}"] .brain-st`).forEach((el) => { el.className = 'brain-st ' + st.st; el.innerHTML = `<i></i>${esc(st.text)}`; });
     document.querySelectorAll(`[data-panel="${id}"] .connect-msg`).forEach((el) => { el.className = 'connect-msg ' + (t.busy ? '' : t.ok ? 'ok' : 'bad'); el.textContent = t.busy ? 'Testing…' : t.message || ''; });
+    if (id.startsWith('front:') && t.ok && (t.models || []).length) {
+      pickFast(b, id);
+      document.querySelectorAll(`[data-panel="${id}"]`).forEach((p) => { const old = p.querySelector('.connect-models'); const html = testedModels(b, id); if (old) old.outerHTML = html; else p.insertAdjacentHTML('beforeend', html); });
+    }
     if (t.sessions && t.sessions.length) document.querySelectorAll(`[data-panel="${id}"]`).forEach((p) => { let box = p.querySelector('.connect-sessions'); if (!box) { box = document.createElement('div'); box.className = 'connect-sessions'; p.append(box); } box.innerHTML = t.sessions.slice(0, 12).map((x) => `<span class="chip grey">${esc(typeof x === 'string' ? x : x.name || x.title || x.id || '')}</span>`).join(''); });
   }
   /** The model: a list once Test has loaded one (with notes), else a text field. */
@@ -885,6 +904,13 @@
       connect[key] = { ...(connect[key] || {}), model: d.pickModel };
       if (id === 'ollama') save({ ollamaModel: d.pickModel });
       act('live:model', { id: key, model: d.pickModel });
+      if (modal.kind === 'front') {
+        // In the set-up pop-up: only the list and the card's summary change, so a typed key stays.
+        const b = FRONT.find((x) => x.id === id);
+        document.querySelectorAll(`[data-panel="${key}"] .connect-models`).forEach((el) => { el.outerHTML = testedModels(b, key); });
+        document.querySelectorAll(`[data-b="${key}"] .sel-sum`).forEach((el) => { el.outerHTML = modelSum(b); });
+        return;
+      }
       rerenderPanes(); return;
     }
     else if (d.hudChat !== undefined) { setChat(d.hudChat === '1'); }

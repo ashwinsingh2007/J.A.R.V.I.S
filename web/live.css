@@ -705,3 +705,5 @@ a.btn { text-decoration: none; }
 .db-code { font: 600 34px/1 ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: .12em; margin: 14px 0 6px; display: flex; align-items: center; gap: 10px; }
 .db-code span { width: 10px; }
 .db-acts { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+.connect-models { margin-top: 16px; border-top: 1px solid var(--border, rgba(0,0,0,.08)); padding-top: 14px; }
+.connect-models .m-list { max-height: 240px; overflow: auto; }
