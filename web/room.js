@@ -57,7 +57,9 @@
   async function join(url, token, input) {
     await leave();
     if (input) inputId = input;
-    if (actx.state === 'suspended') await actx.resume();
+    // Not awaited: Chrome holds resume() until the page is clicked, and the room mustn't wait for that.
+    if (actx.state === 'suspended') actx.resume().catch(() => {});
+    host.send('log', 'room: joining');
     const r = new LK.Room({ adaptiveStream: false, dynacast: false, disconnectOnPageLeave: true });
     room = r;
     r.on(LK.RoomEvent.ParticipantConnected, reportAgent)
@@ -96,8 +98,10 @@
       return;
     }
     host.send('lk-state', 'connected');
+    host.send('log', 'room: connected');
     reportAgent();
     await micOn();
+    host.send('log', `room: microphone ${muted ? 'muted' : 'on'}`);
     listDevices();
   }
 

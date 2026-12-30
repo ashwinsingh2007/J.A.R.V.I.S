@@ -261,7 +261,8 @@ class VoiceStack extends EventEmitter {
         ...process.env,
         LIVEKIT_URL: this.url, LIVEKIT_API_KEY: this.key, LIVEKIT_API_SECRET: this.secret,
         JARVIS_CONTROL_URL: `http://127.0.0.1:${this.controlPort}`, JARVIS_CONTROL_TOKEN: this.controlToken,
-        JARVIS_SPEECH_URL: this.speechUrl, JARVIS_STT_MODEL: STT_MODEL, JARVIS_TTS_MODEL: TTS_MODEL,
+        // Speech through Jarvis's own proxy when the server set one (it routes to the saved choices).
+        JARVIS_SPEECH_URL: this.proxyUrl || this.speechUrl, JARVIS_SPEECH_KEY: this.proxyKey || 'local', JARVIS_STT_MODEL: STT_MODEL, JARVIS_TTS_MODEL: TTS_MODEL,
         JARVIS_VOICE: this.cfg.kokoroVoice || 'bm_george', JARVIS_VOICE_SPEED: String(this.cfg.kokoroSpeed || 1),
         JARVIS_AGENT_NAME: AGENT,
         JARVIS_STT_PROMPT: sttPrompt(this.cfg.wakeWords),

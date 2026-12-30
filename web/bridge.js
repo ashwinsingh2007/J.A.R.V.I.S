@@ -13,6 +13,7 @@
   const meta = document.querySelector('meta[name=jarvis-token]');
   const token = (meta && meta.content) || sessionStorage.getItem('jarvis-token') || (() => { try { return localStorage.getItem('jarvis-token'); } catch { return ''; } })() || '';
   const audioListeners = [];
+  let lastJoin = null;
   let ws = null, queue = [], tries = 0, opened = false;
   function connect() {
     ws = new WebSocket(`ws://${location.host}/ws?t=${encodeURIComponent(token)}`);
@@ -20,7 +21,7 @@
     ws.onmessage = (ev) => {
       let msg; try { msg = JSON.parse(ev.data); } catch { return; }
       if (msg.ch === 'hud' && window.hud) window.hud.event(msg.e);
-      else if (msg.ch === 'audio') audioListeners.forEach((fn) => { try { fn(msg.m); } catch (e) { console.error(e); } });
+      else if (msg.ch === 'audio') { if (msg.m && msg.m.type === 'lk-join') lastJoin = msg.m; if (msg.m && msg.m.type === 'lk-leave') lastJoin = null; audioListeners.forEach((fn) => { try { fn(msg.m); } catch (e) { console.error(e); } }); }
       else if (msg.ch === 'nano' && window.nanoHost) window.__nanoListeners().forEach((fn) => { try { fn(msg.m); } catch (e) { console.error(e); } });
       else if (msg.ch === 'reload') location.reload();
       else if (msg.ch === 'hello') { if (window.__build && window.__build !== msg.build) location.reload(); window.__build = msg.build; }
@@ -35,7 +36,8 @@
   // What live.js was written against (it posts to webkit.messageHandlers.jarvis).
   window.webkit = { messageHandlers: { jarvis: { postMessage: (m) => send({ ch: 'hud', m }) } } };
   // What room.js and sound.js use.
-  window.host = { send: (type, v) => send({ ch: 'audio', m: { type, v } }), on: (fn) => audioListeners.push(fn) };
+  // The room's join can arrive before room.js listens (scripts still loading): a new listener gets it then.
+  window.host = { send: (type, v) => send({ ch: 'audio', m: { type, v } }), on: (fn) => { audioListeners.push(fn); if (lastJoin) setTimeout(() => { try { fn(lastJoin); } catch (e) { console.error(e); } }, 0); } };
   // Gemini Nano (nano.js): turns from the server, replies back.
   const nanoListeners = [];
   window.__nanoListeners = () => nanoListeners;

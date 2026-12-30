@@ -65,6 +65,7 @@ load_dotenv()
 log = logging.getLogger("jarvis-voice")
 
 SPEECH_URL = os.environ.get("JARVIS_SPEECH_URL", "http://127.0.0.1:8000/v1")
+SPEECH_KEY = os.environ.get("JARVIS_SPEECH_KEY", "local")   # Jarvis's speech proxy (the saved choices) checks it
 STT_MODEL = os.environ.get("JARVIS_STT_MODEL", "Systran/faster-whisper-tiny.en")
 TTS_MODEL = os.environ.get("JARVIS_TTS_MODEL", "speaches-ai/Kokoro-82M-v1.0-ONNX")
 VOICE = os.environ.get("JARVIS_VOICE", "bm_george")
@@ -225,12 +226,12 @@ server.setup_fnc = prewarm
 async def entrypoint(ctx: JobContext) -> None:
     vad = ctx.proc.userdata["vad"]
     control = Control() if CONTROL_URL else None
-    voice = openai.TTS(base_url=SPEECH_URL, api_key="local", model=TTS_MODEL, voice=VOICE, speed=SPEED, response_format="pcm")
+    voice = openai.TTS(base_url=SPEECH_URL, api_key=SPEECH_KEY, model=TTS_MODEL, voice=VOICE, speed=SPEED, response_format="pcm")
     session: AgentSession = AgentSession(
         vad=vad,
         # Whisper hears whole utterances, so the VAD cuts the audio into them.
         stt=stt.StreamAdapter(
-            stt=openai.STT(base_url=SPEECH_URL, api_key="local", model=STT_MODEL, language="en", prompt=STT_PROMPT),
+            stt=openai.STT(base_url=SPEECH_URL, api_key=SPEECH_KEY, model=STT_MODEL, language="en", prompt=STT_PROMPT),
             vad=vad,
         ),
         # Inside JARVIS there is no LLM here: JARVIS gets the turn and speaks its answer.

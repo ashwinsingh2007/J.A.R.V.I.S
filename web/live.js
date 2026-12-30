@@ -147,7 +147,7 @@
   const chromeTag = (t) => (t === 'hinglish' ? 'en-IN' : t || defaultLang());
   const vstate = { moreOpen: {}, modePicked: false, rtOpen: '', ttsOpen: '', sttOpen: '', voices: {}, msg: {}, filter: 'all', mics: [], heard: '', level: 0 };
   let connectOpen = '', brainTest = {};
-  const STEPS = ['Welcome', 'HUD', 'Voice & Listening', 'Speech brain', 'Harness agents', 'DeskBridge', 'Permissions', 'Theme', 'Ready'];
+  const STEPS = ['Welcome', 'Voice engine', 'HUD', 'Voice & Listening', 'Speech brain', 'Harness agents', 'DeskBridge', 'Permissions', 'Theme', 'Ready'];
   // A ready-made voice hears, thinks and speaks in one: no Brain step, and no Listening or Voice screens.
   const skipped = (name) => vals.liveVoiceMode === 'ready' && name === 'Speech brain';
   // Voice & Listening has screens of its own, one at a time: the mode, then (own setup) listening, then voice.
@@ -160,7 +160,7 @@
   // Jarvis's own sessions (see 'Jarvis's own sessions' below): declared first, other parts read it early.
   const jss = { list: [], active: '', msgs: {}, ext: {}, others: [], othersAt: 0, folders: [], pending: {}, voice: false };
   const vals = { userName: '', themeMode: 'system', liveLook: 'classic', liveAccent: 'theme', liveHud: 'original', liveBrain: 'claude-code', liveBrains: ['claude-code'], liveFrontline: 'nano', liveFrontlineChosen: false, liveVoiceMode: 'own', ttsEngine: 'kokoro', requireEndWord: false, onboarded: false, voiceMuted: false };
-  let loaded = false, sysInfo = {}, keysSaved = {}, keyHints = {}, azureRegion = '', connect = {}, claude = {}, harnesses = [], micPerm = '', jState = 'booting', sessions = [], approvals = [], history = [], turns = [];
+  let loaded = false, sysInfo = {}, keysSaved = {}, keyHints = {}, liveKitInfo = {}, azureRegion = '', connect = {}, claude = {}, harnesses = [], micPerm = '', jState = 'booting', sessions = [], approvals = [], history = [], turns = [];
   let step = 0, visited = new Set([0]);
   const orbs = {};   // canvas id -> LiveOrb
 
@@ -765,7 +765,7 @@
     humeApiKey: { url: 'https://platform.hume.ai/settings/keys', how: 'Sign in to the Hume platform, open API keys, copy the API key.', cost: 'Paid by use; see Hume’s pricing page for any starting credit.' },
     deepgramApiKey: { url: 'https://console.deepgram.com/', how: 'Sign in to the Deepgram console, open API Keys, create one.', cost: 'Free credit to start, then paid by use.' },
     cartesiaApiKey: { url: 'https://play.cartesia.ai/keys', how: 'Sign in, open API keys, create one and copy it.', cost: 'Free tier with limited credits; paid plans for more.' },
-    fishApiKey: { url: 'https://fish.audio/app/api-keys/', how: 'Sign in, open API keys, create one and copy it.', cost: 'Paid by use.' },
+    fishApiKey: { url: 'https://fish.audio/app/api-keys/', how: 'Sign in, open API keys, create one and copy it.', cost: 'API credit is billed separately from Fish Audio’s app plans; paid by use.' },
     googleCloudApiKey: { url: 'https://console.cloud.google.com/apis/credentials', how: 'Turn on the Text-to-Speech / Speech-to-Text API, then Create credentials → API key.', cost: 'Monthly free tier; needs a billing account.' },
     azureSpeechKey: { url: 'https://portal.azure.com/#create/Microsoft.CognitiveServicesSpeechServices', how: 'Create a Speech resource, then copy Key 1 and its region from Keys and Endpoint.', cost: 'Free tier (F0) with monthly limits.' },
     groqApiKey: { url: 'https://console.groq.com/keys', how: 'Sign in to the Groq console, click Create API Key, copy it.', cost: 'Free tier with rate limits; very fast.' },
@@ -1038,6 +1038,7 @@
         <canvas id="welcome-orb" class="hero-orb" aria-hidden="true"></canvas></div>`,
     HUD: () => `<h1>How should Jarvis look?</h1><p class="lead">Pick the orb you’ll see while Jarvis listens, thinks and talks. The theme and colours are in Settings › Appearance.</p>${PANES.hud()}`,
     'Speech brain': () => `<h1>Speech brain</h1><p class="lead">The model Jarvis thinks and talks with. Gemini Nano is built into Chrome: free, and nothing leaves this computer.</p>${PANES.frontline()}`,
+    'Voice engine': () => `<h1>Voice engine</h1><p class="lead">What runs listening and speaking. The voice, listening and brain you choose next work with either.</p>${engineHtml()}`,
     DeskBridge: () => `<h1>DeskBridge <span class="chip">RECOMMENDED</span></h1><p class="lead">One connection to all your AI coding agents. Optional: Jarvis works fully without it.</p>${PANES.deskbridge()}<p style="margin-top:14px"><button type="button" class="btn soft" data-ob-skip>Skip for now</button></p>`,
     'Harness agents': () => `<h1>Harness agents</h1><p class="lead">Full agents with their own loop and tools that do the real work. Jarvis hands them tasks and tells you how it went.</p>${PANES.agents()}`,
     Theme: () => `<h1>Pick a look</h1><p class="lead">Optional. The default is already set; skip this if you like it.</p>${PANES.appearance()}`,
@@ -1580,11 +1581,12 @@
   function engineHtml() {
     const cur = vals.liveEngine || 'custom';
     return `<section class="msec"><h2>Voice engine</h2><p class="desc">What runs listening and speaking. Switching restarts Jarvis for a moment; your settings stay.</p>
-      <div class="msec-body"><div class="cf-levels" role="radiogroup" aria-label="Voice engine">${ENGINES.map(([id, name, hint]) => { const soon = id === 'pipecat'; return `<label class="cf-level${cur === id ? ' on' : ''}${soon ? ' soon' : ''}"><input type="radio" name="voice-engine" value="${id}" ${cur === id ? 'checked' : ''} ${soon ? 'disabled' : ''}><span><b>${name}${soon ? ' <span class="chip grey">COMING SOON</span>' : id === 'custom' ? ' <span class="chip">DEFAULT</span>' : ''}</b><span class="faint">${hint}</span></span></label>`; }).join('')}</div></div></section>`;
+      <div class="msec-body">${cur === 'livekit' ? `<p class="faint lk-note">LiveKit uses your choices below: listening with ${esc(liveKitInfo.stt || 'local Whisper')}, speaking with ${esc(liveKitInfo.tts || 'Kokoro')}.${[liveKitInfo.sttNote, liveKitInfo.ttsNote].filter(Boolean).map((x) => ' ' + esc(x) + '.').join('')}</p>` : ''}<div class="cf-levels" role="radiogroup" aria-label="Voice engine">${ENGINES.map(([id, name, hint]) => { const soon = id === 'pipecat'; return `<label class="cf-level${cur === id ? ' on' : ''}${soon ? ' soon' : ''}"><input type="radio" name="voice-engine" value="${id}" ${cur === id ? 'checked' : ''} ${soon ? 'disabled' : ''}><span><b>${name}${soon ? ' <span class="chip grey">COMING SOON</span>' : id === 'custom' ? ' <span class="chip">DEFAULT</span>' : ''}</b><span class="faint">${hint}</span></span></label>`; }).join('')}</div></div></section>`;
   }
   document.addEventListener('change', (e) => {
     if (e.target.name !== 'voice-engine') return;
     const v = e.target.value;
+    if (!vals.onboarded) { save({ liveEngine: v }); rerenderPanes(); return; }   // setup restarts Jarvis at its end anyway
     confirmBox(`Switch to ${v === 'livekit' ? 'LiveKit Agents' : 'Custom'}?`, `<p>Jarvis restarts for a moment and the window reconnects by itself. ${v === 'livekit' ? 'LiveKit, Whisper and Kokoro start on this Mac (about 2–3 GB of memory). Switch back here any time.' : 'The window does listening and speaking again.'}</p>`, 'Switch').then((yes) => { if (yes) { save({ liveEngine: v }); health('Switching the voice engine…', false); } else rerenderPanes(); });
   });
   function micSensHtml() {
@@ -2133,7 +2135,7 @@
         case 'live': {
           const first = !loaded; loaded = true;
           const wasOnboarded = vals.onboarded;
-          Object.assign(vals, e.values || {}); claude = e.claude || {}; connect = e.connect || {}; keysSaved = e.keys || {}; keyHints = e.keyHints || {}; azureRegion = e.azureSpeechRegion || ''; sysInfo = e.system || {};
+          Object.assign(vals, e.values || {}); claude = e.claude || {}; connect = e.connect || {}; keysSaved = e.keys || {}; keyHints = e.keyHints || {}; liveKitInfo = e.liveKit || {}; azureRegion = e.azureSpeechRegion || ''; sysInfo = e.system || {};
           if (first || wasOnboarded !== vals.onboarded) render(); else { applyTheme(); rerenderPanes(); }
           wakeConfig(); renderChatToggle(); applyRight();
           if (first) { act('live:autostart'); act('live:deskbridge', { op: 'status' }); }

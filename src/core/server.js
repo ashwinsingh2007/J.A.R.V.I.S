@@ -113,6 +113,16 @@ function startJarvis(brains) {
   setInterval(refreshDb, 120000).unref();
   setInterval(watchPending, 45000).unref();
 
+  // LiveKit engine: speech goes through Jarvis's OpenAI-style proxy, so it uses the saved choices.
+  if (voice && voice.stack) {
+    voice.stack.proxyUrl = `http://127.0.0.1:${hub.port}/speech/v1`;
+    voice.stack.proxyKey = speechKey;
+    hub.routes['/speech/v1/audio/transcriptions'] = speechProxy;
+    hub.routes['/speech/v1/audio/speech'] = speechProxy;
+    const lk = require('./live-voice').forLiveKit(cfg);
+    log(`voice: LiveKit speech uses ${lk.stt || 'local Whisper'} to listen and ${lk.tts || 'Kokoro'} to speak${lk.sttNote || lk.ttsNote ? ` (${[lk.sttNote, lk.ttsNote].filter(Boolean).join('; ')})` : ''}`);
+  }
+
   hub.on('action', (name, msg) => { if (name.startsWith('live:') || name.startsWith('disk:')) liveAction(name, msg); else if (name.startsWith('rx:')) reactorAction(name, msg); else if (name.startsWith('music:')) musicAction(name, msg); else if (name.startsWith('jsess:')) jsessAction(name, msg); });
   hub.on('show', () => require('./chrome-app').open(hub.url));
   orch.on('notify', (title, body) => hub.send('notice', { text: `${title}: ${body}` }));
@@ -141,6 +151,7 @@ function startJarvis(brains) {
   if (cfg.liveEngine !== 'livekit' && ((cfg.liveTts || {}).provider === 'kokoro' || (cfg.liveStt || {}).provider === 'whisper')) setTimeout(() => localVoice('start'), 1500);
   engineAtStart = cfg.liveEngine;
   orch.start(cfg.liveEngine === 'livekit' && cfg.onboarded && !flags.has('--no-mic'));
+  setTimeout(applyLiveTalk, 3000);
   watchRestart();
 }
 
@@ -166,6 +177,7 @@ function liveSend() {
     // Which API keys are saved, with their last four characters only (never the keys themselves).
     keyHints: Object.fromEntries(KEY_FIELDS.filter((k) => c[k]).map((k) => [k, String(c[k]).slice(-4)])),
     azureSpeechRegion: c.azureSpeechRegion,
+    liveKit: require('./live-voice').forLiveKit(c),
     system: systemInfo(),
   });
 }
@@ -295,7 +307,8 @@ async function liveAction(name, msg = {}) {
       Object.assign(cfg, C.load());
       liveSend();
       // Another voice engine: Jarvis restarts with it (the window reconnects and reloads by itself).
-      if ('liveEngine' in patch && patch.liveEngine !== engineAtStart) { log(`voice engine -> ${patch.liveEngine}: restarting`); setTimeout(relaunch, 400); }
+      if ('liveEngine' in patch && patch.liveEngine !== engineAtStart && cfg.onboarded) { log(`voice engine -> ${patch.liveEngine}: restarting`); setTimeout(relaunch, 400); }
+      if ('liveTalk' in patch) applyLiveTalk();
       // The confirmation rules are part of the brain's instructions: it restarts with them (same conversation).
       if (('confirmLevel' in patch || 'guardrails' in patch) && orch && orch.brain && orch.brain.reconfigure) orch.brain.reconfigure();
       if (brainChanged && cfg.onboarded) swapBrain();
@@ -421,6 +434,8 @@ async function testKey(kind, key) {
 
 /** Restart: a new Jarvis with the same arguments, once this one has let go of its port. */
 let engineAtStart = null;
+/** LiveKit engine: Live (the window's Live button) means the server listens without the name, as Custom does. */
+function applyLiveTalk() { if (orch && cfg.liveEngine === 'livekit' && orch.wake && orch.wake.setConversation) orch.wake.setConversation(!!cfg.liveTalk); }
 function relaunch() {
   log('jarvis: restarting');
   const args = process.argv.slice(1).filter((a) => a !== '--no-window');
@@ -561,6 +576,35 @@ function swapBrain(tries = 0) {
   log(`brain: speech brain is now ${b.label}`);
   if (b.fallback) hub.send('notice', { text: `Jarvis needs ${b.fallback}, so it is thinking with ${b.label} for now.` });
   hub.send('info', { claude: (found.claude && found.claude.version) || 'not installed', model: b.label, voice: cfg.ttsEngine });
+}
+
+/** The LiveKit agent's speech, through Jarvis: the saved listening and voice choices when LiveKit can use
+ *  them (cloud speech-to-text; ElevenLabs/OpenAI/Fish as raw audio), else the local Speaches. */
+const speechKey = require('crypto').randomBytes(16).toString('hex');
+async function speechProxy(req, res, u) {
+  const bad = (code, m) => { res.writeHead(code, { 'content-type': 'application/json' }); res.end(JSON.stringify({ error: { message: m } })); };
+  if (req.headers.authorization !== `Bearer ${speechKey}`) return bad(401, 'no');
+  const chunks = []; for await (const c of req) { chunks.push(c); if (chunks.reduce((a, b) => a + b.length, 0) > 25e6) return bad(413, 'too big'); }
+  const body = Buffer.concat(chunks), lv = require('./live-voice'), lk = lv.forLiveKit(), stack = voice && voice.stack;
+  const local = async () => {   // the local Speaches, as before
+    const r = await fetch(`${stack.speechUrl}${u.pathname.replace(/^\/speech\/v1/, '')}`, { method: 'POST', headers: { 'content-type': req.headers['content-type'] || 'application/json', authorization: 'Bearer local' }, body });
+    res.writeHead(r.status, { 'content-type': r.headers.get('content-type') || 'application/octet-stream' }); res.end(Buffer.from(await r.arrayBuffer()));
+  };
+  try {
+    if (u.pathname.endsWith('/transcriptions')) {
+      if (!lk.stt) return local();
+      const form = await new Request('http://x', { method: 'POST', headers: { 'content-type': req.headers['content-type'] }, body }).formData();
+      const file = form.get('file'); if (!file) return bad(400, 'no file');
+      const r = await lv.hear(lk.stt, Buffer.from(await file.arrayBuffer()).toString('base64'), (C.load().liveStt || {}).lang || '');
+      if (!r.ok) { log(`voice: ${lk.stt} couldn't transcribe (${String(r.message).slice(0, 80)}); local Whisper this time`); return local(); }
+      res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify({ text: r.text === '(heard nothing)' ? '' : r.text }));
+      return;
+    }
+    if (!lk.tts) return local();
+    const j = JSON.parse(body.toString('utf8') || '{}');
+    const pcm = await lv.pcmSay(j.input || '', j.speed);
+    res.writeHead(200, { 'content-type': 'audio/pcm' }); res.end(pcm);
+  } catch (e) { log(`voice: speech proxy: ${e.message}; local this time`); try { await local(); } catch { bad(502, e.message); } }
 }
 
 /** The local speech server (Speaches: Kokoro and Whisper) for the Custom engine: status, start. The

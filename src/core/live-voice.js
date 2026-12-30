@@ -269,6 +269,27 @@ async function preview(id, voice, speed = 1, values = {}) {
   const cfg = { ...C.load(), ...(values.azureSpeechRegion ? { azureSpeechRegion: values.azureSpeechRegion } : {}) };
   try { return await p.speak(keyFor(p, values, cfg), voice, SAMPLE, Math.max(0.5, Math.min(2, +speed || 1)), cfg); } catch (e) { return { ok: false, message: e.message }; }
 }
+// Raw 24 kHz 16-bit mono PCM (what the LiveKit agent plays), straight from the providers that offer it.
+const PCM = {
+  elevenlabs: async (k, voice, text, speed, cfg) => Buffer.from(await (await ok(await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(voice || 'JBFqnCBsd6RMkjVDRZzb')}?output_format=pcm_24000`, { method: 'POST', headers: { 'xi-api-key': k, 'content-type': 'application/json' }, body: JSON.stringify({ text, model_id: cfg.elevenLabsModel || 'eleven_flash_v2_5', voice_settings: { speed } }), signal: T(30000) }), 'ElevenLabs')).arrayBuffer()),
+  openai: async (k, voice, text, speed) => Buffer.from(await (await ok(await fetch('https://api.openai.com/v1/audio/speech', { method: 'POST', headers: { authorization: `Bearer ${k}`, 'content-type': 'application/json' }, body: JSON.stringify({ model: 'gpt-4o-mini-tts', voice: voice || 'alloy', input: text, speed, response_format: 'pcm' }), signal: T(30000) }), 'OpenAI')).arrayBuffer()),
+  fish: async (k, voice, text, speed) => Buffer.from(await (await ok(await fetch('https://api.fish.audio/v1/tts', { method: 'POST', headers: { authorization: `Bearer ${k}`, 'content-type': 'application/json', model: 's1' }, body: JSON.stringify({ text, reference_id: voice, format: 'pcm', sample_rate: 24000, prosody: { speed } }), signal: T(30000) }), 'Fish Audio')).arrayBuffer()),
+};
+/** For the LiveKit engine: which of the saved choices it can use itself (else the local Whisper/Kokoro). */
+function forLiveKit(cfg = C.load()) {
+  const t = cfg.liveTts || {}, s = cfg.liveStt || {};
+  const tts = PCM[t.provider] && keyFor(TTS[t.provider], {}, cfg) ? t.provider : '';
+  const stt = STT[s.provider] && STT[s.provider].key && keyFor(STT[s.provider], {}, cfg) ? s.provider : '';
+  const name = (id, list) => ({ chrome: 'Chrome', kokoro: 'Kokoro', whisper: 'local Whisper' }[id] || (list[id] && list[id].label) || id || 'Chrome');
+  return { tts, stt,
+    ttsNote: tts || t.provider === 'kokoro' ? '' : `${name(t.provider, TTS)} runs only in the window, so LiveKit speaks with Kokoro`,
+    sttNote: stt || s.provider === 'whisper' ? '' : `${name(s.provider, STT)} runs only in the window, so LiveKit listens with local Whisper` };
+}
+async function pcmSay(text, speed) {
+  const cfg = C.load(), t = cfg.liveTts || {}, p = TTS[t.provider];
+  return PCM[t.provider](keyFor(p, {}, cfg), t.voice, String(text).slice(0, 2000), Math.max(0.5, Math.min(2, +speed || +t.speed || 1)), cfg);
+}
+
 /** One reply sentence in the chosen voice, for the window to play (the Custom voice engine). */
 async function say(id, voice, text, speed = 1) {
   const p = TTS[id]; if (!p) return { ok: false, message: 'Unknown voice provider' };
@@ -310,4 +331,4 @@ function save(values = {}) {
 /** Which keys are stored (never the keys themselves). */
 function keysSaved(cfg) { return Object.fromEntries([...SECRET].map((k) => [k, !!cfg[k]])); }
 
-module.exports = { TTS, STT, REALTIME, SAMPLE, voices, preview, say, hear, realtimeTest, save, keysSaved };
+module.exports = { TTS, STT, REALTIME, SAMPLE, voices, preview, say, hear, forLiveKit, pcmSay, realtimeTest, save, keysSaved };
