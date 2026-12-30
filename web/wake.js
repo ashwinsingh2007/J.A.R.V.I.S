@@ -66,7 +66,13 @@
 
   // What Jarvis is saying right now (live.js sets it): words heard that are only that are its own voice.
   const norm = (t) => String(t).toLowerCase().replace(/[^\p{L}\p{N} ]/gu, '').replace(/\s+/g, ' ').trim();
-  function isEcho(t) { const n = norm(t); return !!(W.saying && n && norm(W.saying).includes(n) && !WAKE.test(t)); }
+  function isEcho(t) {
+    const n = norm(t); if (!W.saying || !n || WAKE.test(t)) return false;
+    const say = norm(W.saying); if (say.includes(n)) return true;
+    // Most of the words are Jarvis's own (recognition rarely hears its voice word for word).
+    const ws = n.split(' ').filter(Boolean), own = new Set(say.split(' '));
+    return ws.length > 0 && ws.filter((w) => own.has(w)).length / ws.length >= 0.6;
+  }
   const emit = (extra = {}) => W.onState({ state, error, heard: lastHeard, live: cfg.live, dictating, ...extra });
   const set = (s, err = '') => { state = s; error = err; emit(); };
 
@@ -191,7 +197,8 @@
         lastHeard = alts[0];
         const talking = cfg.live || dictating || inConversation() || awaitUntil > Date.now();
         // Barge-in: the person speaks while Jarvis talks (two words, or the name) -> Jarvis stops at once.
-        if (W.speaking() && !bargedIn && (WAKE.test(alts[0]) || alts[0].replace(/[^\p{L}\p{N}]/gu, '').length >= 2)) { bargedIn = true; W.onBargeIn('words'); }
+        // Words while Jarvis talks stop it, unless they are its own voice heard back (echo).
+        if (W.speaking() && !bargedIn && (WAKE.test(alts[0]) || (alts[0].trim().split(/\s+/).length >= 2 && !isEcho(alts[0])))) { bargedIn = true; W.onBargeIn('words'); }
         const key = `${gen}:${i}`;
         if (cfg.preview) { W.onPreview(alts[0], r.isFinal); continue; }   // shown only
         if (!r.isFinal) {

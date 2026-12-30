@@ -1884,9 +1884,12 @@
   function sendingDone() { clearTimeout(sendingT); const h = $('c-heard'); if (h && h.classList.contains('sending')) { h.classList.remove('sending'); h.textContent = ''; } }
   // ---------- Barge-in: duck on the first sound of the person's voice, stop if they go on ----------
   const bi = { paused: false, stopped: false, t0: 0, voiceAt: -1e9 };
+  // Chrome's own voice plays outside the browser's echo cancellation, so the mic hears it: sound alone
+  // never pauses or stops it (that made it stutter); words do (wake.js, with an echo check).
+  const chromeTalking = () => { try { return !!(speechSynthesis.speaking || speechSynthesis.pending); } catch { return false; } };
   function bargeDuck(lvl, thr) {
     bi.t0 = performance.now(); bi.stopped = false;
-    try { if (speechSynthesis.speaking && !speechSynthesis.paused) { speechSynthesis.pause(); bi.paused = true; } } catch {}
+    if (chromeTalking()) return;
     dispatchEvent(new CustomEvent('jarvis-duck', { detail: 0.15 }));
     console.info(`[barge] voice at level ${lvl.toFixed(2)} (threshold ${thr.toFixed(2)}): Jarvis ducked in ${Math.round(performance.now() - bi.t0)} ms`);
   }
@@ -1950,8 +1953,8 @@
     // Speech events go to the server log too (rate-limited), so a missed request can be traced.
     let wl = 0; Wake.log = (line) => { if (wl++ < 200) act('live:wake-log', { line: String(line).slice(0, 200) }); };
     Wake.onVoiceStart = (lvl, thr) => bargeDuck(lvl, thr);
-    Wake.onVoiceSustained = () => bargeStop('voice');
-    Wake.onVoiceEnd = (ms, sustained) => { if (!sustained && !bi.stopped) bargeResume(ms); };
+    Wake.onVoiceSustained = () => { if (!chromeTalking()) bargeStop('voice'); };
+    Wake.onVoiceEnd = (ms, sustained) => { if (!sustained && !bi.stopped && !chromeTalking()) bargeResume(ms); };
     Wake.onEnd = () => { if (jState === 'listening') setState('idle'); };
     // Chrome's own end of speech, after we already took the words: how much the early end saved.
     Wake.onFinalLag = (ms) => act('live:timing', { chromeFinal: ms });
