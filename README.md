@@ -132,6 +132,10 @@ The first run asks your name, then walks you through the voice, the brain, the a
 | "Play some jazz" | Music, without the brain |
 | "Yes" / "No" | Answers a waiting confirmation |
 
+## Music
+
+**Music** has radio (calm built-in stations, popular stations near you and around the world, and any station you ask for by voice) and your own YouTube playlist. Paste a link to add a song, or say "Jarvis, play my song". YouTube plays through the official IFrame Player API; nothing is downloaded. The player shows on the Music page; on other pages it stays loaded but hidden, so the music keeps playing. Note: YouTube's embed terms ask for a visible player of at least 200×200, so hiding it on other pages goes against those terms. This was a deliberate choice.
+
 ## Privacy and safety
 
 - Settings live in `~/.jarvis` (owner only). Keys are encrypted with a key the OS keeps (the macOS Keychain), and the window only ever sees their last four characters.
