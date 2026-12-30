@@ -1608,6 +1608,24 @@
     act('live:wake-log', { line: `transcribed in ${ms} ms: "${String(e.text).slice(0, 60)}"` });
     if (window.Wake) Wake.external(e.text);
   }
+  // Never silent: no answer after 2.5 s → "One moment"; 10 s → still working; 30 s → it'll report back and
+  // the screen stops saying Thinking. What Jarvis is doing shows under the orb meanwhile.
+  const wd = { timers: [], doing: '' };
+  function watchTurn(spoken) {
+    watchDone();
+    const say = (line) => { if (spoken && !(window.speechSynthesis && speechSynthesis.speaking)) sayLocal(line); };
+    wd.timers.push(setTimeout(() => { $('status').textContent = wd.doing || 'Working on it…'; say('One moment.'); }, 2500));
+    wd.timers.push(setTimeout(() => { $('status').textContent = wd.doing ? `Still ${wd.doing.charAt(0).toLowerCase()}${wd.doing.slice(1)}` : 'Still working on it…'; say('Still working on it.'); }, 10000));
+    wd.timers.push(setTimeout(() => { say('That’s taking a while. I’ll tell you when it’s done.'); setState('idle'); voiceTurn = false; act('live:wake-log', { line: 'turn took over 30 s: told the person it will report back' }); }, 30000));
+  }
+  function watchDone() { wd.timers.forEach(clearTimeout); wd.timers = []; wd.doing = ''; }
+  const DOING = [[/deskbridge/i, 'Asking DeskBridge…'], [/sessions\.sh|read\.sh/i, 'Checking your sessions…'], [/memory/i, 'Checking what I remember…'], [/remind/i, 'Setting it up…'], [/WebSearch|search/i, 'Searching…'], [/delegate|Agent|Task/i, 'Handing it to an agent…'], [/mac\.sh|system\.sh/i, 'Checking this Mac…']];
+  function doingShow(e) {
+    if (!wd.timers.length) return;
+    const t = `${e.name || ''} ${e.summary || ''}`, hit = DOING.find(([re]) => re.test(t));
+    wd.doing = hit ? hit[1] : 'Working on it…';
+    if (jState === 'thinking') $('status').textContent = wd.doing;
+  }
   // "Sending…" under the input bar while a spoken request goes out, until the answer starts.
   let sendingT = 0;
   function sendingShow(text) {
@@ -1684,6 +1702,7 @@
     Wake.onInterim = (text) => { $('ask-input').value = text; };
     Wake.onDictated = (text) => { $('ask-input').value = ''; if (text) { showView('talk'); post({ type: 'text', text, spoken: true }); } renderVoiceButtons(); };
     Wake.onCommand = (text) => {
+      if (!String(text || '').replace(/[^\p{L}\p{N}]/gu, '')) return;   // "." or noise: nothing to send
       try { speechSynthesis.cancel(); } catch {}
       const quick = quickAnswer(text);
       tt = { ...(Wake.lastTurn || {}), posted: Date.now(), local: !!quick };
@@ -1694,7 +1713,7 @@
       if (jss.active && !/^(?:back to jarvis|go back|back to sessions|exit (?:the |this )?session|start (?:a )?new .*session .*|(?:keep|leave|close) (?:this|the) session.*)$/i.test(text.trim())) { jss.voice = true; jsessSend(text); setState('thinking'); return; }
       if (jss.active && /^(?:back to jarvis|go back|back to sessions|exit (?:the |this )?session)$/i.test(text.trim())) { jsessOpen(''); sayLocal('Back to Jarvis.'); return; }
       voiceTurn = true; spokenUpTo = 0; lastReply = '';
-      post({ type: 'text', text, spoken: true });
+      post({ type: 'text', text, spoken: true }); watchTurn(true);
       setState('thinking');
     };
     Wake.onState = (w) => {
@@ -1774,7 +1793,7 @@
     if (!chatShown()) setChat(true);   // typing shows the chat again
     i.value = '';
     if (jss.active) { jsessSend(t); return; }
-    post({ type: 'text', text: t });
+    post({ type: 'text', text: t }); watchTurn(false);
   });
   $('c-plus').addEventListener('click', () => act('live:pick'));
 
@@ -2070,7 +2089,7 @@
         case 'live-realtime': vstate.msg['rt:' + e.provider] = { ok: e.ok, message: e.message }; rerenderPanes(); break;
         case 'live-heard': if (e.utt) { uttHeard(e); break; } vstate.heard = e.ok ? e.text : ''; vstate.msg['stt:' + e.provider] = { ok: e.ok, message: e.ok ? 'Heard you:' : e.message }; rerenderPanes(); break;
         case 'live-perm': micPerm = e.mic || ''; rerenderPanes(); break;
-        case 'state': if (voiceTurn && e.state === 'idle') speakReply(null, true); setState(e.state); break;
+        case 'state': if (voiceTurn && e.state === 'idle') speakReply(null, true); if (e.state === 'idle') watchDone(); setState(e.state); break;
         case 'transcript':
           if (e.final && e.text) { partial = ''; openId = null; addMsg({ role: 'you', text: e.text }); setMode('chat'); }
           else partial = e.text || '';
@@ -2080,13 +2099,13 @@
           if (!e.text) { openId = null; break; }       // a new turn: the next words start a new message
           const m = jarvisMsg(); m.text = e.text; m.error = !!e.error;
           if (voiceTurn) timed('reply');
-          sendingDone();
+          sendingDone(); watchDone();
           speakReply(e.text, false);
           setMode('chat'); renderThread();
           if (e.error) health(String(e.text).slice(0, 80), true);
           break;
         }
-        case 'tool': if (/^(Agent|Task|delegate)$/.test(e.name)) { openId = null; orbEvent('task'); } break;   // after a hand-off, the next words are a new message
+        case 'tool': if (/^(Agent|Task|delegate)$/.test(e.name)) { openId = null; orbEvent('task'); } doingShow(e); break;   // after a hand-off, the next words are a new message
         case 'canvas': gotCanvas(e); break;
         case 'canvases': canvases = Array.isArray(e.data) ? e.data : []; renderCanvasHistory(); break;
         case 'canvas-cmd': canvasCmd(e.cmd); break;

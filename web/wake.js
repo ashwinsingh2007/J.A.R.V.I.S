@@ -126,7 +126,7 @@
     return false;
   }
   /** A transcript from the cloud speech-to-text: taken like Chrome's final words. */
-  W.external = (text) => { const t = String(text || '').trim(); if (!t || t === '(heard nothing)') { if (state === 'awake' && !inConversation()) set(cfg.live ? 'live' : 'listening'); return; } lastHeard = t; finish([t], false, Date.now() - 1); emit(); };
+  W.external = (text) => { const t = String(text || '').trim(); if (!t || t === '(heard nothing)' || !t.replace(/[^\p{L}\p{N}]/gu, '')) { if (state === 'awake' && !inConversation()) set(cfg.live ? 'live' : 'listening'); return; } lastHeard = t; finish([t], false, Date.now() - 1); emit(); };
 
   /** The mic, once: kept open while listening is on. */
   async function openMic() {

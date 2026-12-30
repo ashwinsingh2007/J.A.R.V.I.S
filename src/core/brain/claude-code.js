@@ -89,15 +89,18 @@ class ClaudeCodeBrain extends EventEmitter {
     this._sessionId = null;
     try { fs.unlinkSync(C.SESSION_FILE); } catch {}
     this.context.clear();
-    this.contextTokens = 0;
+    this.contextTokens = 0; this.baseTokens = 0;
     this.freshWanted = false;
     this.kill();
   }
 
+  /** When the conversation rolls over: 45k tokens above where a fresh session starts, at least ROLL_TOKENS. */
+  rollAt() { return Math.max(ROLL_TOKENS, (this.baseTokens || 0) + 45000); }
+
   /** What the HUD's Memory view shows about the conversation. */
   contextInfo() {
     const c = this.context;
-    return { summary: c.summary, rolledAt: c.rolledAt, lines: c.lines.length, tokens: this.contextTokens, limit: ROLL_TOKENS, rolling: !!this.rolling || !!this.rollWanted };
+    return { summary: c.summary, rolledAt: c.rolledAt, lines: c.lines.length, tokens: this.contextTokens, limit: this.rollAt(), rolling: !!this.rolling || !!this.rollWanted };
   }
 
   /** Summarise now, from the HUD. Runs as soon as nothing is running. */
@@ -106,7 +109,7 @@ class ClaudeCodeBrain extends EventEmitter {
   /** Fold the older turns into the summary once the context is big or from yesterday, then start fresh. */
   async maybeRoll() {
     if (this.rolling || this.freshWanted) return;
-    if (!this.rollWanted && (Date.now() - (this.rollFailedAt || 0) < RETRY_MS || !this.context.due(this.contextTokens, ROLL_TOKENS))) return;
+    if (!this.rollWanted && (Date.now() - (this.rollFailedAt || 0) < RETRY_MS || !this.context.due(this.contextTokens, this.rollAt()))) return;
     if (this.isBusy || this.tasks.size || this.turn) return;
     this.rolling = true;
     this.rollWanted = false;
@@ -129,7 +132,7 @@ class ClaudeCodeBrain extends EventEmitter {
     log(`context: fresh session (was ${this._sessionId || '-'})`);
     this._sessionId = null;
     try { fs.unlinkSync(C.SESSION_FILE); } catch {}
-    this.contextTokens = 0;
+    this.contextTokens = 0; this.baseTokens = 0;
     this.emit('context', this.contextInfo());
     this.restartWanted = false;      // the new process picks up any new settings too
     this.kill();
@@ -380,6 +383,9 @@ class ClaudeCodeBrain extends EventEmitter {
       case 'assistant': {
         const u = obj.message && obj.message.usage;
         if (u) this.contextTokens = (u.input_tokens || 0) + (u.cache_read_input_tokens || 0) + (u.cache_creation_input_tokens || 0);
+        // The size a fresh session starts at (prompt, tools, skills, MCP): rolling is measured from it, so a
+        // big setup doesn't roll over (and restart) after every turn.
+        if (u && !this.baseTokens) { this.baseTokens = this.contextTokens; log(`context: a fresh session starts at ${this.baseTokens} tokens; rolls over at ${this.rollAt()}`); }
         if (!this.turn) this.turn = 'bg';
         if (this.turn === 'bg' || this.discard) break;
         for (const b of (obj.message && obj.message.content) || []) {

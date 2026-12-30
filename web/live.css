@@ -987,3 +987,25 @@ button.hud-read.hr-br { right: -14%; bottom: 5%; }
 .mic-meter-row { display: flex; align-items: center; gap: 10px; margin-top: 12px; font-size: 12.5px; }
 .mic-meter { width: 200px; height: 8px; border-radius: 4px; background: var(--hover); overflow: hidden; }
 .mic-meter i { display: block; height: 100%; width: 0; background: var(--accent); transition: width .08s linear; }
+
+/* Chat on: the HUD stays whole beside the chat (or above it in a narrow window); the chat scrolls in its
+   own area with soft fades; nothing sits under the input bar. Same in a session's view. */
+#v-talk { container-type: inline-size; container-name: talk; }
+#v-talk[data-mode="chat"] .stage { display: flex; }
+#v-talk[data-mode="chat"] .mascot { display: none; }
+#v-talk[data-mode="chat"] .hud-read { display: none; }
+#v-talk[data-mode="chat"] .thread { -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 36px, #000 calc(100% - 24px), transparent 100%); mask-image: linear-gradient(to bottom, transparent 0, #000 36px, #000 calc(100% - 24px), transparent 100%); padding-top: 30px; padding-bottom: 26px; }
+#v-talk[data-mode="chat"] .thread-wrap { background: none; }
+#v-talk.no-chat:not(.in-session)[data-mode="chat"] .thread-wrap { display: none; }
+@container talk (min-width: 720px) {
+  #v-talk[data-mode="chat"] { display: grid; grid-template-columns: minmax(260px, 40%) minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto auto; column-gap: 20px; }
+  #v-talk[data-mode="chat"] > .v-head, #v-talk[data-mode="chat"] > .composer, #v-talk[data-mode="chat"] > .c-heard, #v-talk[data-mode="chat"] > .canvas-panel { grid-column: 1 / -1; }
+  #v-talk[data-mode="chat"] > .stage { grid-column: 1; grid-row: 2; min-height: 0; }
+  #v-talk[data-mode="chat"] > .thread-wrap { grid-column: 2; grid-row: 2; min-height: 0; }
+  #v-talk[data-mode="chat"] .hud { width: min(100%, 52vh); }
+  #v-talk[data-mode="chat"] .stage .status { font-size: 13px; text-align: center; }
+}
+@container talk (max-width: 719px) {
+  #v-talk[data-mode="chat"] > .stage { flex: none; height: 34vh; min-height: 160px; }
+  #v-talk[data-mode="chat"] .hud { width: min(100%, 34vh); }
+}
