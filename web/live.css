@@ -1098,3 +1098,28 @@ table.tl .bad { color: #c0392b; } table.tl .faint { font-size: 11px; }
 .pill-form .yt-field input { min-width: 0; max-width: none; }
 .yt .mu-ctl .btn.primary { min-width: 86px; }
 .yt-meta .mu-x { position: static; flex: none; padding: 2px 4px; opacity: .55; } .yt-meta .mu-x:hover { opacity: 1; }
+/* ---------- One input style for the whole app: rounded, theme-aware, one height, a focus ring ----------
+   :where() keeps it at zero specificity, so a control with its own design (the chat bar, the link pill)
+   keeps it; everything else stops looking like a raw browser field. */
+:where(input:not([type=checkbox], [type=radio], [type=range], [type=color], [type=file], [type=hidden], [type=submit], [type=button], [type=image]), select, textarea) {
+  box-sizing: border-box; min-height: 38px; padding: 0 14px; border-radius: 12px;
+  border: 1px solid var(--border); background: var(--card); color: var(--fg);
+  font: inherit; font-size: 14px; outline: none; transition: border-color .15s, box-shadow .15s, background .15s;
+}
+:where(textarea) { padding: 10px 14px; min-height: 84px; line-height: 1.5; resize: vertical; }
+:where(select) { appearance: none; -webkit-appearance: none; padding-right: 34px; cursor: pointer;
+  background-image: linear-gradient(45deg, transparent 50%, var(--fg-muted) 50%), linear-gradient(135deg, var(--fg-muted) 50%, transparent 50%);
+  background-position: calc(100% - 18px) 52%, calc(100% - 13px) 52%; background-size: 5px 5px; background-repeat: no-repeat; }
+:where(input, select, textarea):hover:not(:focus, :disabled) { border-color: color-mix(in srgb, var(--accent) 35%, var(--border)); }
+:where(input, select, textarea):focus { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 16%, transparent); }
+:where(input, textarea)::placeholder { color: var(--fg-faint, var(--fg-muted)); }
+:where(input, select, textarea):disabled { opacity: .55; cursor: not-allowed; }
+/* The older field styles, brought in line. */
+.field input { border-radius: 12px; background: var(--card); }
+.cf select { border-radius: 12px; font-family: inherit; font-size: 14px; padding-right: 34px; background-color: var(--card);
+  background-image: linear-gradient(45deg, transparent 50%, var(--fg-muted) 50%), linear-gradient(135deg, var(--fg-muted) 50%, transparent 50%);
+  background-position: calc(100% - 18px) 52%, calc(100% - 13px) 52%; background-size: 5px 5px; background-repeat: no-repeat; appearance: none; -webkit-appearance: none; }
+.field input:focus, .cf select:focus { box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 16%, transparent); }
+.wake-pill select { border-radius: 999px; min-height: 0; padding: 0 22px 0 8px; background-position: calc(100% - 12px) 52%, calc(100% - 8px) 52%; background-size: 4px 4px; }
+/* A field with its button inside (the YouTube link and the radio search) keeps its pill shape. */
+.yt-field input { min-height: 0; }
