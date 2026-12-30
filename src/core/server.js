@@ -134,8 +134,11 @@ function startJarvis(brains) {
   }
   watchReactorApprovals();
   serveInbox();
-  // Quiet until onboarding is done; then the mic, unless started with --no-voice.
-  orch.start(!flags.has('--no-voice') && cfg.onboarded);
+  // Quiet until onboarding is done. The server hears and speaks only with the LiveKit Agents engine; with
+  // the Custom engine (the default) the window does (wake.js, its speech-to-text and voices).
+  log(`voice engine: ${cfg.liveEngine === 'livekit' ? 'LiveKit Agents' : 'Custom (in the window)'}`);
+  engineAtStart = cfg.liveEngine;
+  orch.start(cfg.liveEngine === 'livekit' && cfg.onboarded && !flags.has('--no-mic'));
   watchRestart();
 }
 
@@ -147,7 +150,7 @@ function sidecarPath() {
 // ---------- the window's settings (web/live.js) ----------
 // What the window may read and change. Keys are stored encrypted (secrets.js) and never sent back.
 const LIVE_KEYS = ['onboarded', 'userName', 'themeMode', 'liveLook', 'liveAccent', 'liveHud', 'liveBrain', 'liveBrains', 'liveFrontline', 'liveFrontlineChosen', 'liveVoiceMode', 'liveQuiet', 'liveTts', 'liveStt', 'liveRealtime', 'brainProvider', 'reactorAgent', 'reactorModel', 'anthropicModel', 'geminiModel', 'openaiModel',
-  'voiceMuted', 'wakeOff', 'liveTalk', 'hudChat', 'liveRightHidden', 'confirmLevel', 'guardrails', 'voiceVolume', 'ollamaModel', 'ttsEngine', 'kokoroVoice', 'kokoroSpeed', 'sttEngine', 'requireEndWord', 'model'];
+  'voiceMuted', 'wakeOff', 'liveTalk', 'hudChat', 'liveRightHidden', 'confirmLevel', 'guardrails', 'liveEngine', 'voiceVolume', 'ollamaModel', 'ttsEngine', 'kokoroVoice', 'kokoroSpeed', 'sttEngine', 'requireEndWord', 'model'];
 
 function liveSend() {
   const c = C.load();
@@ -289,6 +292,8 @@ async function liveAction(name, msg = {}) {
       setupSave(patch);
       Object.assign(cfg, C.load());
       liveSend();
+      // Another voice engine: Jarvis restarts with it (the window reconnects and reloads by itself).
+      if ('liveEngine' in patch && patch.liveEngine !== engineAtStart) { log(`voice engine -> ${patch.liveEngine}: restarting`); setTimeout(relaunch, 400); }
       // The confirmation rules are part of the brain's instructions: it restarts with them (same conversation).
       if (('confirmLevel' in patch || 'guardrails' in patch) && orch && orch.brain && orch.brain.reconfigure) orch.brain.reconfigure();
       if (brainChanged && cfg.onboarded) swapBrain();
@@ -405,6 +410,7 @@ async function testKey(kind, key) {
 }
 
 /** Restart: a new Jarvis with the same arguments, once this one has let go of its port. */
+let engineAtStart = null;
 function relaunch() {
   log('jarvis: restarting');
   const args = process.argv.slice(1).filter((a) => a !== '--no-window');

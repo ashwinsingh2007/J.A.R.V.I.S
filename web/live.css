@@ -1009,3 +1009,5 @@ button.hud-read.hr-br { right: -14%; bottom: 5%; }
   #v-talk[data-mode="chat"] > .stage { flex: none; height: 34vh; min-height: 160px; }
   #v-talk[data-mode="chat"] .hud { width: min(100%, 34vh); }
 }
+.rp-engine { display: block; margin: -8px 0 16px 2px; font-size: 12px; color: var(--fg-muted); }
+.cf-level.soon { opacity: .55; cursor: not-allowed; }

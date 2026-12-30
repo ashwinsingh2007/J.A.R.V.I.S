@@ -94,6 +94,7 @@ const DEFAULTS = {
   deskbridgeToken: '',            // DeskBridge OAuth access token, for listing its sessions
   deskbridgeJarvisToken: '',      // DeskBridge Jarvis mode (deskbridge.js): from pairing, used only by the server
   deskbridgeFolder: '',
+  liveEngine: 'custom',           // the voice engine: custom (the window hears and speaks) | livekit (LiveKit Agents on this Mac) | pipecat (coming)
   coreModel: 'sonnet',             // Jarvis's core (the background brain that does the real work): sonnet | opus | haiku
   confirmLevel: 'risky',          // what Jarvis asks before acting: always | risky (only the guardrails) | never
   guardrails: ['deleting files, data, emails or messages', 'deploying, pushing or publishing', 'sending a message, email or post to anyone', 'paying, buying or subscribing', 'quitting apps', 'cleaning files or freeing disk space', 'using your screen (moving the mouse or typing in apps)', 'changing security, privacy or permission settings', 'changing account settings', 'anything that can\'t be undone'],           // where Jarvis's agent tasks run through DeskBridge ('' = ~/Projects or home)
@@ -186,6 +187,7 @@ const ENUMS = {
   liveFrontline: ['nano', 'claude-code', 'gemini-cli', 'anthropic', 'openai', 'gemini', 'groq', 'openrouter', 'ollama', 'custom'],
   liveVoiceMode: ['own', 'ready'],
   confirmLevel: ['always', 'risky', 'never'],
+  liveEngine: ['custom', 'livekit'],
 };
 const RANGES = {
   commandSilenceSeconds: [0.5, 15], pauseGraceSeconds: [1, 30], kokoroSpeed: [0.5, 2],
