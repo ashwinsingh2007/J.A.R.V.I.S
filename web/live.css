@@ -882,3 +882,7 @@ button.hud-read.hr-br { right: -6%; bottom: 2%; }
 .hr-tl .hs2 { color: var(--fg); letter-spacing: .14em; }
 #v-talk .v-head > div:first-child { min-width: 0; }
 #v-talk.in-session #talk-title { font-size: 22px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* The backdrop is a deep shade of the theme's own colour (Stark: deep red, Jarvis: deep blue, Forest: deep
+   green), strongest behind the HUD, blending into the theme's background. Rings and readouts stay light on it. */
+:root, html[data-mode="light"] { --hud-shade: color-mix(in srgb, var(--accent) 42%, #05070a); --hud-line: color-mix(in srgb, var(--accent) 55%, #fff); }
+html[data-mode="light"] .hud-read { color: color-mix(in srgb, var(--fg) 85%, var(--accent) 15%); }
