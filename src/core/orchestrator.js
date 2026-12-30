@@ -200,7 +200,9 @@ class Orchestrator extends EventEmitter {
       if (this._state !== 'booting') return;
       this.state = 'idle';
       hud.send('boot', { ok: true });
-      if (this.cfg.greetOnStart) speaker.speak(`Online, ${this.cfg.honorific}. Say wake up when you need me.`);
+      // The web app never greets out loud on start: a restart (an update, an engine switch) would sound like
+      // Jarvis talking by itself whenever the window reconnects. greetOnStart is for the windowless voice only.
+      if (this.cfg.greetOnStart && !this.hud.visible) speaker.speak(`Online, ${this.cfg.honorific}. Say wake up when you need me.`);
     });
 
     this.wireBrain(brain);

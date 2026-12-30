@@ -1662,10 +1662,14 @@
   addEventListener('jarvis-duck', (e) => { if (cv.el) cv.el.volume = Math.max(0, Math.min(1, +e.detail || 0)); });
   addEventListener('jarvis-tts-stop', cloudStop);
   window.__ttsCloud = { playing: () => !!cv.el || cv.q.length > 0 };
+  // Nothing is said after a load or a reconnect until the person has done something here (spoken, clicked
+  // or typed): history and replayed events render silently.
+  let userActed = false;
+  for (const ev of ['pointerdown', 'keydown']) addEventListener(ev, () => { userActed = true; }, { once: true, capture: true });
   /** Says a line with the chosen voice: Chrome's voices here, a cloud voice through the server. */
   function sayLocal(text) {
     const t = vals.liveTts || {};
-    if (!text || vals.liveEngine === 'livekit') return;
+    if (!text || vals.liveEngine === 'livekit' || !userActed) return;
     const tp = TTS.find((x) => x.id === t.provider);
     if (tp && ((tp.key && keysSaved[tp.key]) || tp.id === 'kokoro')) { cloudSay(text); return; }   // Kokoro: via its local server, Chrome meanwhile
     chromeSay(text);
@@ -1769,7 +1773,7 @@
   if (window.Wake) {
     // Speaking: Chrome's voice, the page's voice clip (sound.js) or the voice agent's (its level in the last 0.4 s).
     Wake.speaking = () => !!((window.__ttsCloud && window.__ttsCloud.playing()) || (window.speechSynthesis && (speechSynthesis.speaking || speechSynthesis.pending) && !bi.paused) || bi.paused || (window.__ttsSound && window.__ttsSound.playing()) || performance.now() - bi.voiceAt < 400);
-    Wake.onWake = () => { try { speechSynthesis.cancel(); } catch {} setState('listening'); sayLocal('Yes?'); };
+    Wake.onWake = () => { userActed = true; try { speechSynthesis.cancel(); } catch {} setState('listening'); sayLocal('Yes?'); };
     // The person talks over Jarvis: it stops speaking now, and the rest of that answer stays on screen.
     Wake.onBargeIn = (why) => bargeStop(why || 'words');
     // An utterance for the cloud speech-to-text: transcribed on the server, then taken as what was said.
@@ -1792,6 +1796,7 @@
     Wake.onDictated = (text) => { $('ask-input').value = ''; if (text) { showView('talk'); post({ type: 'text', text, spoken: true }); } renderVoiceButtons(); };
     Wake.onCommand = (text) => {
       if (!String(text || '').replace(/[^\p{L}\p{N}]/gu, '')) return;   // "." or noise: nothing to send
+      userActed = true;
       try { speechSynthesis.cancel(); } catch {}
       const quick = quickAnswer(text);
       tt = { ...(Wake.lastTurn || {}), posted: Date.now(), local: !!quick };
