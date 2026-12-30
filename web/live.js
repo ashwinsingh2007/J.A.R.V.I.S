@@ -368,6 +368,21 @@
     permissions: () => `<section><div class="tiles c3" style="max-width:760px">
       ${tile({ on: micPerm === 'granted', art: micArt(), name: 'Microphone', hint: micPerm === 'granted' ? 'Allowed' : micPerm === 'denied' ? 'Blocked: click the icon left of the window title and allow the mic' : 'Needed to hear you', chip: micPerm === 'granted' ? null : { text: 'ALLOW' }, data: 'data-perm="mic"' })}
       ${tile({ on: !!claude.loggedIn, art: `<span class="mono">CC</span>`, name: 'Claude Code', hint: claude.loggedIn ? 'Signed in on this computer' : claude.installed ? 'Run “claude” once in a terminal to sign in' : 'Not installed', data: 'data-noop' })}</div></section>`,
+    deskbridge: () => {
+      const d = dbs, p = d.pairing;
+      const st = !d.checked ? { st: 'busy', text: 'Looking for DeskBridge…' } : d.paired ? { st: 'ok', text: `Connected${d.version ? ' · DeskBridge ' + d.version : ''}` }
+        : p ? { st: 'busy', text: 'Waiting for you to allow it in DeskBridge' } : d.found ? { st: d.old || d.off ? 'warn' : 'off', text: d.old ? 'DeskBridge is too old' : d.off ? 'Jarvis mode is off' : 'Not connected' } : { st: 'bad', text: 'DeskBridge isn’t running' };
+      const code = p ? `<div class="db-code" aria-label="Pairing code">${esc(p.code.slice(0, 3))}<span></span>${esc(p.code.slice(3))}</div>
+        <p class="desc">Open the DeskBridge dashboard. On <b>Jarvis on this computer</b>, check the code is the same and press <b>Allow</b>. <span class="faint" id="db-left"></span></p>
+        <button class="btn" type="button" data-db="cancel">Cancel</button>` : '';
+      const acts = p ? '' : `${d.found && !d.paired && !d.old && !d.off ? '<button class="btn primary" type="button" data-db="pair">Connect DeskBridge</button>' : ''}
+        <button class="btn" type="button" data-db="status">Check again</button>
+        ${d.paired || d.hasToken ? '<button class="btn" type="button" data-db="forget">Disconnect</button>' : ''}`;
+      return `<section class="msec"><p class="desc">Lets Jarvis reach your Claude Code sessions on this computer: “what is the Jarvis session doing?”, “ask the website session to fix the footer”. Jarvis reads back what it will send and waits for your yes.</p>
+        <div class="msec-body"><p class="brain-st ${st.st}" style="font-size:13px"><i></i>${esc(st.text)}</p>
+        ${d.message && !d.paired && !p ? `<p class="faint">${esc(d.message)}</p>` : ''}${code}<div class="db-acts">${acts}</div>
+        <p class="faint" style="margin-top:18px">Only on 127.0.0.1. The key DeskBridge gives stays encrypted on this computer and is used only by the Jarvis server. Disconnect forgets it here; remove Jarvis in the DeskBridge dashboard to revoke it there too.</p></div></section>`;
+    },
     system: () => `<dl class="kv"><dt>Platform</dt><dd>${esc(platform)}</dd><dt>Claude Code</dt><dd>${esc(claude.version || 'not found')}</dd><dt>Settings file</dt><dd>~/.jarvis/config.json</dd><dt>Log</dt><dd>~/.jarvis/jarvis.log</dd></dl>
       ${autostart.supported ? `<section style="margin-top:24px"><div class="label">Start at login</div>
         <label class="switch-row"><input type="checkbox" id="autostart" ${autostart.on ? 'checked' : ''}><span><b>Start Jarvis when I log in</b><br><span class="faint">Runs Jarvis in the background (a launchd agent) and brings it back if it stops. Turn it off here any time.</span></span></label>
@@ -378,6 +393,13 @@
   // Gemini Nano: what this Chrome can do, and the download (it needs a click to start).
   const nano = { state: '', progress: 0, error: '', startedAt: 0, stuck: false };
   let autostart = { supported: false, on: false, message: '' };
+  let dbs = { checked: false, found: false, paired: false, pairing: null, message: '' }, dbTimer = 0;
+  function dbTick() {
+    clearInterval(dbTimer);
+    if (!dbs.pairing) return;
+    const show = () => { const el = $('db-left'); const s = Math.max(0, Math.round((dbs.pairing ? dbs.pairing.expiresAt - Date.now() : 0) / 1000)); if (el) el.textContent = `The code expires in ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}.`; if (!s || !dbs.pairing) clearInterval(dbTimer); };
+    show(); dbTimer = setInterval(show, 1000);
+  }
   const NANO_DISK_GB = 22;
   async function nanoCheck() { nano.state = window.Nano ? await window.Nano.availability() : 'no-api'; autoPickBrain(); rerenderPanes(); nanoBadge(); }
   /** Is this speech brain set up here (so it can be preselected)? */
@@ -845,6 +867,7 @@
     const v = voiceClick(e); if (v === 'keep') return; if (v) { rerenderPanes(); return; }
     const b = e.target.closest('button'); if (!b || b.disabled) return;
     const d = b.dataset;
+    if (d.db) { b.disabled = true; if (d.db === 'pair') b.textContent = 'Asking DeskBridge…'; act('live:deskbridge', { op: d.db }); return; }
     if (d.mode) save({ themeMode: d.mode });
     else if (d.look) save({ liveLook: d.look });
     else if (d.accent) save({ liveAccent: d.accent });
@@ -1109,7 +1132,7 @@
   applyRight();
   // ---------- main window ----------
   let view = 'home', setSection = 'voice';
-  const SET_SECTIONS = [['voice', 'Voice'], ['listening', 'Listening'], ['frontline', 'Speech brain'], ['agents', 'Harness agents'], ['appearance', 'Appearance'], ['hud', 'HUD'], ['permissions', 'Permissions'], ['system', 'System']];
+  const SET_SECTIONS = [['voice', 'Voice'], ['listening', 'Listening'], ['frontline', 'Speech brain'], ['agents', 'Harness agents'], ['deskbridge', 'DeskBridge'], ['appearance', 'Appearance'], ['hud', 'HUD'], ['permissions', 'Permissions'], ['system', 'System']];
   function showView(v) {
     stopPreview();
     view = v;
@@ -1127,12 +1150,13 @@
   function renderSettings() {
     $('set-nav').innerHTML = SET_SECTIONS.map(([id, l]) => `<button type="button" data-sec="${id}" class="${id === setSection ? 'on' : ''}">${l}</button>`).join('');
     const title = SET_SECTIONS.find((s) => s[0] === setSection)[1];
-    const lead = { voice: 'How Jarvis sounds.', listening: 'How Jarvis hears you, and when it listens.', frontline: 'The model Jarvis thinks and talks with.', agents: 'Full agents with their own loop and tools that do the real work.', appearance: 'Theme, accent colour, light or dark.', hud: 'How Jarvis looks while it listens, thinks and talks.', permissions: 'What Jarvis may use on this computer.', system: 'Versions and files.' }[setSection];
+    const lead = { voice: 'How Jarvis sounds.', listening: 'How Jarvis hears you, and when it listens.', frontline: 'The model Jarvis thinks and talks with.', agents: 'Full agents with their own loop and tools that do the real work.', deskbridge: 'Your Claude Code sessions, by voice and chat.', appearance: 'Theme, accent colour, light or dark.', hud: 'How Jarvis looks while it listens, thinks and talks.', permissions: 'What Jarvis may use on this computer.', system: 'Versions and files.' }[setSection];
     orbOff('preview-orb'); orbOff('theme-orb');
     $('set-pane').innerHTML = `<h2>${title}</h2><p class="lead">${lead}</p>` + PANES[setSection]();
     if (setSection === 'appearance') orbOn('theme-orb', 'idle');
     if (setSection === 'hud') { orbOn('preview-orb', 'idle'); previewState(previewSt); }
     if (setSection === 'frontline') { if (!nano.state) nanoCheck(); if (!oll.checked) act('live:ollama', { op: 'status' }); }
+    if (setSection === 'deskbridge') { if (!dbs.asked) { dbs.asked = true; act('live:deskbridge', { op: 'status' }); } dbTick(); }
   }
   $('set-nav').addEventListener('click', (e) => { const b = e.target.closest('button[data-sec]'); if (b) { setSection = b.dataset.sec; renderSettings(); } });
   $('set-pane').addEventListener('click', paneClick);
@@ -1535,11 +1559,12 @@
           Object.assign(vals, e.values || {}); claude = e.claude || {}; connect = e.connect || {}; keysSaved = e.keys || {}; azureRegion = e.azureSpeechRegion || ''; sysInfo = e.system || {};
           if (first || wasOnboarded !== vals.onboarded) render(); else { applyTheme(); rerenderPanes(); }
           wakeConfig(); renderChatToggle();
-          if (first) act('live:autostart');
+          if (first) { act('live:autostart'); act('live:deskbridge', { op: 'status' }); }
           break;
         }
         case 'reactor': if (Array.isArray(e.harnesses)) { harnesses = e.harnesses; if (loaded) rerenderPanes(); } break;
         case 'autostart': autostart = e; rerenderPanes(); break;
+        case 'deskbridge': { const was = !!dbs.pairing; dbs = { ...e, checked: true, asked: true, hasToken: e.paired || /no longer knows/.test(e.message || '') }; if (view === 'settings' && setSection === 'deskbridge') renderSettings(); else if (was !== !!dbs.pairing) dbTick(); break; }
         case 'disk': diskEvent(e); break;
         case 'sysinfo': sys = e; if (view === 'system') { renderSys(); renderFixTop(); } break;
         case 'apps': disk.apps = e.items || []; renderApps(); break;

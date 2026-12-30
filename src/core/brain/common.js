@@ -88,6 +88,8 @@ class SentenceSplitter {
 /** Placeholders, and the screen-control parts (between <!--screen--> markers) only when allowed. */
 function fill(text, cfg) {
   text = text.replace(/<!--screen-->([\s\S]*?)<!--\/screen-->\n?/g, (_, inner) => (cfg.screenControl ? inner : ''));
+  // DeskBridge parts: a whole block (closing marker on its own line) or a note inside a line.
+  text = text.replace(/<!--deskbridge-->([\s\S]*?)(\n?)<!--\/deskbridge-->(\n?)/g, (_, inner, nl1, nl2) => (cfg.deskbridgeJarvisToken ? inner + nl1 : '') + (nl1 ? '' : nl2));
   return text.replaceAll('{{SCRIPTS}}', paths.scripts).replaceAll('{{HONORIFIC}}', cfg.honorific).replaceAll('{{HOME}}', C.HOME)
     .replaceAll('{{ROOT}}', paths.root).replaceAll('{{STATE}}', C.STATE_DIR)
     .replaceAll('{{NAME}}', assistantOf(cfg.assistant, cfg).name).replaceAll('{{PERSONA}}', assistantOf(cfg.assistant, cfg).persona);

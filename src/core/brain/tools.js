@@ -7,7 +7,7 @@ const C = require('../config');
 const { run, paths } = require('../util');
 
 // Same reach as the Claude Code brain: everything in scripts/ except opening terminals.
-const SCRIPTS = ['sessions.sh', 'terminals.sh', 'read.sh', 'send.sh', 'keys.sh', 'mac.sh', 'memory.py', 'remind.py'];
+const SCRIPTS = ['sessions.sh', 'terminals.sh', 'read.sh', 'send.sh', 'keys.sh', 'mac.sh', 'memory.py', 'remind.py', 'deskbridge.sh'];
 
 const SPECS = [
   {
@@ -97,7 +97,7 @@ async function execute(name, input = {}, cfg = null) {
         // Small models sometimes send the arguments as one string; split it the way a shell would, roughly.
         const args = Array.isArray(input.args) ? input.args.map(String) : typeof input.args === 'string' ? (input.args.match(/"[^"]*"|'[^']*'|\S+/g) || []).map((a) => a.replace(/^(["'])(.*)\1$/, '$2')) : [];
         const file = path.join(paths.scripts, input.script);
-        const r = input.script.endsWith('.py') ? await run('/usr/bin/python3', ['-I', file, ...args], { timeout: 60000, extraEnv }) : await run('/bin/sh', [file, ...args], { timeout: 60000 });
+        const r = input.script.endsWith('.py') ? await run('/usr/bin/python3', ['-I', file, ...args], { timeout: 60000, extraEnv }) : await run('/bin/sh', [file, ...args], { timeout: input.script === 'deskbridge.sh' ? 90000 : 60000, extraEnv: { JARVIS_NODE: process.execPath } });
         return (r.out + (r.code !== 0 ? `\n[exit ${r.code}] ${r.err}` : '')).slice(0, 12000) || '(no output)';
       }
       case 'open': {

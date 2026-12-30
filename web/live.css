@@ -700,3 +700,8 @@ a.btn { text-decoration: none; }
 @keyframes blink { 50% { opacity: 0.5; } }
 .run .dot.working { animation: dot-pulse 1.4s ease-in-out infinite; box-shadow: 0 0 0 3px var(--accent-soft); }
 @keyframes dot-pulse { 0%, 100% { opacity: 1; } 50% { opacity: .55; } }
+
+/* Settings → DeskBridge */
+.db-code { font: 600 34px/1 ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: .12em; margin: 14px 0 6px; display: flex; align-items: center; gap: 10px; }
+.db-code span { width: 10px; }
+.db-acts { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }

@@ -234,7 +234,7 @@ class ClaudeCodeBrain extends EventEmitter {
     if (this._sessionId) args.push('--resume', this._sessionId);
     let p;
     try {
-      p = spawn(this.claudePath, args, { env: env({ JARVIS: '1', ...memoryEnv(this.cfg) }), cwd: C.HOME });
+      p = spawn(this.claudePath, args, { env: env({ JARVIS: '1', JARVIS_NODE: process.execPath, ...memoryEnv(this.cfg) }), cwd: C.HOME });
     } catch (e) { log(`brain: failed to start claude: ${e}`); return; }
     this.proc = p;
     this.startedAt = Date.now();

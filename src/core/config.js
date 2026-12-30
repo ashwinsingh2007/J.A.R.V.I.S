@@ -7,7 +7,7 @@ const path = require('path');
 const HOME = os.homedir();
 const STATE_DIR = process.env.JARVIS_STATE_DIR || path.join(HOME, '.jarvis');
 const CONFIG_FILE = path.join(STATE_DIR, 'config.json');
-const SECRET_KEYS = new Set(['anthropicApiKey', 'geminiApiKey', 'elevenLabsApiKey', 'telegramToken', 'openaiApiKey', 'deskbridgeToken', 'groqApiKey', 'openrouterApiKey', 'customApiKey', 'fishApiKey', 'cartesiaApiKey', 'deepgramApiKey', 'googleCloudApiKey', 'azureSpeechKey', 'assemblyaiApiKey', 'humeApiKey']);
+const SECRET_KEYS = new Set(['anthropicApiKey', 'geminiApiKey', 'elevenLabsApiKey', 'telegramToken', 'openaiApiKey', 'deskbridgeToken', 'deskbridgeJarvisToken', 'groqApiKey', 'openrouterApiKey', 'customApiKey', 'fishApiKey', 'cartesiaApiKey', 'deepgramApiKey', 'googleCloudApiKey', 'azureSpeechKey', 'assemblyaiApiKey', 'humeApiKey']);
 const { SCOPED, PROFILE, assistantOf, exists } = require('./assistants');
 
 const DEFAULTS = {
@@ -91,6 +91,7 @@ const DEFAULTS = {
   hudChat: true,                  // Jarvis with chat (the conversation shows) or without (just the orb)                // the Live button: a conversation that stays on until it is turned off                 // Listening: Built-in, the window's wake word is switched off (the pill's ✕)
   liveRealtime: { provider: 'gemini-live', agent: '' },  // with liveVoiceMode 'ready'              // a custom OpenAI-compatible endpoint, e.g. https://host/v1
   deskbridgeToken: '',            // DeskBridge OAuth access token, for listing its sessions
+  deskbridgeJarvisToken: '',      // DeskBridge Jarvis mode (deskbridge.js): from pairing, used only by the server
   elevenLabsVoiceId: 'JBFqnCBsd6RMkjVDRZzb',   // "George", British
   elevenLabsModel: 'eleven_flash_v2_5',
   maxSpokenSentences: 99,
