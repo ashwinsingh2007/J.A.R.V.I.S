@@ -44,6 +44,9 @@ class Music extends EventEmitter {
     this.playlist = [];
     this.track = 0;
     this.yt = (cfg.ytPlaylist || []).filter((v) => v && YT_ID.test(v.id));
+    // The first shipped list (five AC/DC songs) saved unchanged: the new one, one song per artist.
+    const OLD = 'eBlZbFQHtZc,pAgnJDJN4VA,v2AC41dglnM,l482T0yNkeo,Lo2qQmj0_h4,etAIpkdhU9Q,o1tj2zJ2Wvg,1w7OgIMMRc4,rY0WxgSXdEE,0UIB9Y4OFPs,lDK9QqIzhwk,btPJPFnesV4,CD-E-LDc384,y8OtzJtp-EM,tMDFv5m18Pw';
+    if (this.yt.map((v) => v.id).join(',') === OLD) { this.yt = C.DEFAULTS.ytPlaylist.map((v) => ({ ...v })); C.save({ ytPlaylist: this.yt }); }
     this.ytPlaying = false;   // what the page last reported
     this.ytIndex = 0;
     this.ytActive = false;    // the playlist, not the radio, was played last: voice pause/next go to it
@@ -193,6 +196,10 @@ class Music extends EventEmitter {
     // More than shown, as the Hindi film-song stations are left out of the list.
     const found = (await rbFetch(`${RB}/search?countrycode=${encodeURIComponent(this.cfg.radioCountry)}&order=votes&reverse=true&limit=60&hidebroken=true`)).filter((f) => !hindiSongs(f)).slice(0, 15);
     this.popular = found.map((f) => ({ id: f.id, name: f.name, note: `${f.country} · radio`, stream: f.url, group: 'popular' }));
+    // Stations from other countries too: the most-voted worldwide (Hindi film-song stations left out).
+    const world = (await rbFetch(`${RB}/search?order=votes&reverse=true&limit=80&hidebroken=true`).catch(() => []))
+      .filter((f) => !hindiSongs(f) && f.country !== this.cfg.radioCountry).slice(0, 18);
+    this.world = world.map((f) => ({ id: f.id, name: f.name, note: `${f.country} · radio`, stream: f.url, group: 'world' }));
     this.rebuild();
   }
 
@@ -226,7 +233,7 @@ class Music extends EventEmitter {
   rebuild() {
     const keep = this.stations.length ? this.current.id : null;
     const seen = new Set();
-    this.stations = [...this.favourites, ...BUILT_IN, ...this.popular].filter((s) => !seen.has(s.id) && seen.add(s.id));
+    this.stations = [...this.favourites, ...BUILT_IN, ...this.popular, ...(this.world || [])].filter((s) => !seen.has(s.id) && seen.add(s.id));
     const i = keep ? this.stations.findIndex((s) => s.id === keep) : -1;
     this.index = i >= 0 ? i : 0;
     this.emit('change');

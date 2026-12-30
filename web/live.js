@@ -1536,7 +1536,7 @@
   });
   function ytReport(error) { act('music:yt-page', { playing: yt.playing, index: yt.index, ...(error ? { error } : {}) }); }
   function ytState(st) {
-    { const h = document.getElementById('yt-host'); if (h) { const on = st === 1 || st === 2 || st === 3 || (st === 0 && yt.want); h.classList.toggle('on', on); h.setAttribute('aria-hidden', String(!on)); } }
+    { const h = document.getElementById('yt-host'); if (h) { const on = !yt.closed && (st === 1 || st === 2 || st === 3 || (st === 0 && yt.want)); h.classList.toggle('on', on); h.setAttribute('aria-hidden', String(!on)); ytPlace(); } }
     if (st === 0) { if (yt.want) ytNext(); return; }          // ended: the next song; after the last, the first again
     if (st === 1) yt.errors = 0;
     const playing = st === 1 || (st === 3 && yt.playing);    // buffering keeps "playing"
@@ -1560,6 +1560,7 @@
   }
   function ytNext() { ytGo(yt.gone ? yt.index : yt.index + 1); }
   function ytPlay() {
+    yt.closed = false;
     const list = ytList();
     if (!list.length) { ytMsg('The playlist is empty: paste a YouTube link above.'); return; }
     if (yt.gone || yt.index >= list.length) { ytGo(Math.min(yt.index, list.length - 1)); return; }
@@ -1568,6 +1569,21 @@
     ytPlayer().then(() => { if (yt.cur === id && yt.st !== 0) ytSend({ op: 'play' }); else { yt.cur = id; ytSend({ op: 'load', id }); } }).catch(() => {});
   }
   function ytPause() { yt.want = false; if (yt.ready) ytSend({ op: 'pause' }); }
+  /** On Music the player sits in its page (over #yt-slot); on every other page, a mini-player in a corner.
+   *  It is never moved in the DOM (that would reload it), only placed, so the music never stops. */
+  function ytPlace() {
+    const h = document.getElementById('yt-host'), slot = document.getElementById('yt-slot'); if (!h) return;
+    const inline = view === 'music' && slot && slot.offsetParent && h.classList.contains('on');
+    h.classList.toggle('inline', !!inline);
+    if (inline) { const r = slot.getBoundingClientRect(); Object.assign(h.style, { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px', right: 'auto', bottom: 'auto' }); }
+    else for (const k of ['left', 'top', 'width', 'height', 'right', 'bottom']) h.style[k] = '';
+  }
+  addEventListener('resize', () => ytPlace());
+  document.addEventListener('scroll', () => { if (view === 'music') ytPlace(); }, true);
+  document.addEventListener('click', (e) => {
+    if (e.target.closest('#yt-close')) { ytPause(); yt.closed = true; const h = $('yt-host'); h.classList.remove('on', 'inline'); h.setAttribute('aria-hidden', 'true'); ytPlace(); renderYt(); }
+    if (e.target.closest('#yt-open')) showView('music');
+  });
   function ytDo(cmd, index) {
     if (cmd === 'play') { if (Number.isInteger(index)) ytGo(index); else ytPlay(); }
     else if (cmd === 'pause') ytPause();
@@ -1596,7 +1612,7 @@
     }
   });
   $('yt-add').addEventListener('submit', (e) => { e.preventDefault(); const u = $('yt-url').value.trim(); if (u) act('music:yt-add', { url: u }); });
-  const MU_GROUPS = [['favourite', 'Your stations'], ['instrumental', 'Calm, mostly instrumental'], ['popular', 'Popular near you']];
+  const MU_GROUPS = [['favourite', 'Your stations'], ['instrumental', 'Calm, mostly instrumental'], ['popular', 'Popular near you'], ['world', 'Around the world']];
   function renderMusic() {
     const st = mu.state;
     if (st && !yt.synced) { yt.synced = true; yt.index = Math.min(st.ytIndex || 0, Math.max(0, ytList().length - 1)); }
@@ -1611,7 +1627,7 @@
         <button type="button" class="btn soft sm" data-mu="next" aria-label="Next">⏭</button>
         <label class="mu-vol"><span class="faint">Volume</span><input type="range" min="0" max="100" step="5" value="${st.volume}" data-mu-vol aria-label="Music volume"></label></div>`;
     const by = (g) => (st.stations || []).filter((x) => x.group === g);
-    $('mu-list').innerHTML = MU_GROUPS.map(([g, title]) => { const list = by(g); if (!list.length) return g === 'popular' ? `<section class="mu-group"><div class="label">${title}</div><p class="faint">Loading the stations…</p></section>` : '';
+    $('mu-list').innerHTML = MU_GROUPS.map(([g, title]) => { const list = by(g); if (!list.length) return g === 'popular' || g === 'world' ? `<section class="mu-group"><div class="label">${title}</div><p class="faint">Loading the stations…</p></section>` : '';
       return `<section class="mu-group"><div class="label">${title}${g === 'popular' && st.country ? ` · ${esc(st.country)}` : ''}</div><div class="mu-grid">${list.map((x) => `<div class="mu-st${x.id === st.id ? ' on' : ''}${x.id === st.id && st.playing ? ' playing' : ''}"><button type="button" class="mu-pick" data-mu-play="${esc(x.id)}"><b>${esc(x.name)}</b><span class="faint">${esc(x.note || '')}</span></button>${g === 'favourite' ? `<button type="button" class="link mu-x" data-mu-forget="${esc(x.id)}" aria-label="Remove ${esc(x.name)}">✕</button>` : ''}</div>`).join('')}</div></section>`; }).join('');
     $('mu-credit').textContent = st.credit || '';
     renderMusicFind();
@@ -1627,6 +1643,7 @@
     document.querySelectorAll('.rail a[data-view]:not(.rail-logo)').forEach((a) => a.classList.toggle('on', a.dataset.view === v));
     for (const id of ['home', 'talk', 'sessions', 'history', 'system', 'music', 'settings']) $('v-' + id).hidden = id !== v;
     if (v === 'music') { act('music:get'); renderMusic(); }
+    requestAnimationFrame(() => ytPlace());
     hudOn(v === 'talk');
     clearInterval(sysTimer); sysTimer = null;
     if (v === 'system') { renderSys(); act('live:sysinfo'); act('live:apps'); sysTimer = setInterval(() => act('live:sysinfo'), 3000); if (!disk.started) diskScan(); }

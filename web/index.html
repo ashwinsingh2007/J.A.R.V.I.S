@@ -144,16 +144,19 @@
       <div class="list" id="hist-list"></div>
     </section>
     <section class="view" id="v-music" hidden>
-      <div class="v-head"><div><div class="label">Radio and calm tracks</div><h1>Music</h1></div></div>
+      <div class="v-head"><div><div class="label">Radios and YouTube</div><h1>Music</h1></div></div>
+      <h2 class="mu-h">Radios</h2>
       <div class="mu-now card" id="mu-now"></div>
       <form class="mu-find" id="mu-find" autocomplete="off"><input id="mu-q" type="search" placeholder="Find a radio station: Radio Mirchi, 98.3, BBC…" aria-label="Find a radio station"><button class="btn soft" type="submit">Find and play</button><span class="faint" id="mu-find-msg"></span></form>
+      <div id="mu-list"></div>
+      <h2 class="mu-h">YouTube</h2>
       <section class="yt card" id="yt" aria-label="YouTube playlist">
+        <div class="yt-slot" id="yt-slot"><span class="faint">Press Play: the video shows here, and keeps playing in a corner on other pages.</span></div>
         <div class="yt-head"><div><div class="label">YouTube</div><b id="yt-now">Your playlist</b><span class="faint" id="yt-sub"></span></div>
           <div class="mu-ctl"><button type="button" class="btn soft sm" data-yt="prev" aria-label="Previous song">⏮</button><button type="button" class="btn primary" data-yt="toggle" id="yt-toggle">Play</button><button type="button" class="btn soft sm" data-yt="next" aria-label="Next song">⏭</button></div></div>
         <form class="mu-find yt-add" id="yt-add" autocomplete="off"><input id="yt-url" type="url" placeholder="Paste a YouTube link to add a song" aria-label="YouTube link"><button class="btn soft" type="submit">Add</button><span class="faint" id="yt-msg">Or say: “Jarvis, play my song”.</span></form>
         <ol class="yt-list" id="yt-list"></ol>
       </section>
-      <div id="mu-list"></div>
       <p class="faint mu-credit" id="mu-credit"></p>
     </section>
     <section class="view" id="v-system" hidden>
@@ -205,7 +208,7 @@
 <script src="room.js"></script>
 <script src="nano.js"></script>
 <!-- The YouTube player (IFrame Player API), mounted once outside the views so music keeps playing on every screen. -->
-<div class="yt-host" id="yt-host" aria-hidden="true"><div id="yt-player"></div></div>
+<div class="yt-host" id="yt-host" aria-hidden="true"><div id="yt-player"></div><button type="button" class="yt-close" id="yt-close" aria-label="Stop the music and close the player" title="Stop and close">✕</button><button type="button" class="yt-open" id="yt-open" title="Open Music">Music</button></div>
 <dialog class="confirm card" id="confirm"><h3 id="cf-title"></h3><div id="cf-body"></div><div class="cf-acts"><button type="button" class="btn" value="no" id="cf-no">Cancel</button><button type="button" class="btn primary" id="cf-yes">Confirm</button></div></dialog>
 </body>
 </html>
