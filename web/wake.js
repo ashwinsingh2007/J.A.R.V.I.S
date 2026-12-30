@@ -15,7 +15,7 @@
   const NAME = '(?:jarvis|jarvi[sz]h?|jarwis|jervis|jarves|jarvice|jarbis|jaarvis|javis|charvis|travis|garvis|jarvees|जार्विस|जारविस|जार्वीस)';
   const WAKE = new RegExp(`(?:^|\\b|\\s)(?:(?:hey|hi|hello|ok|okay|oye|arre)\\s+)?${NAME}(?:\\s*,)?(?:\\s+(?:wake\\s*up|uth\\s*jao|are\\s+you\\s+there|you\\s+there))?[\\s,.!?]*`, 'i');
 
-  const W = { onWake() {}, onCommand() {}, onState() {}, onBargeIn() {}, onEnd() {}, onInterim() {}, onDictated() {}, speaking: () => false, saying: '' };
+  const W = { onWake() {}, onCommand() {}, onState() {}, onBargeIn() {}, onEnd() {}, onInterim() {}, onDictated() {}, onFinalLag() {}, speaking: () => false, saying: '' };
   let cfg = { wake: false, live: false, lang: '', gain: 1 };
   let dictating = false;   // the Mic button: one message, then back to what it was
   let stream = null, ctx = null, gainNode = null, analyser = null, dest = null, rec = null, running = false;
@@ -25,6 +25,13 @@
   const CONVERSE_MS = 18000;
   const STOP = /^(?:that'?s (?:all|it)|that is all|stop(?: it)?|bas(?: karo)?|ok(?:ay)? thanks?|thanks?(?: you)?|never ?mind|go to sleep|sleep|chup|ruko|bye)[.!]?$/i;
   let convUntil = 0;
+  // Fast end of turn: Chrome's final result comes 1-2 s after the person stops. When the words in progress
+  // haven't changed for ENDPOINT_MS, they are taken as said; Chrome's final for them is then skipped,
+  // unless the person went on (then the longer request goes as a new one).
+  const ENDPOINT_MS = 700;
+  let recGen = 0, pending = null, endTimer = 0;
+  const committed = new Map();   // "gen:index" -> { words, acted }
+  W.lastTurn = null;             // { speechEnd, committed, early }: for the latency log
   const inConversation = () => convUntil > Date.now();
   function command(text) { awaitUntil = 0; convUntil = Infinity; set('awake'); W.onCommand(text); }
   function endConversation() { convUntil = 0; awaitUntil = 0; if (state === 'awake') set(cfg.live ? 'live' : 'listening'); }
@@ -70,6 +77,7 @@
   function startRec() {
     if (!running || rec) return;
     rec = new SR();
+    const gen = ++recGen; committed.clear(); pending = null; clearTimeout(endTimer);
     rec.lang = cfg.lang || navigator.language || 'en-GB';
     rec.continuous = true; rec.interimResults = true; rec.maxAlternatives = 3;
     rec.onstart = () => { console.info('[wake] listening in', rec.lang); restarts = 0; if (state !== 'awake') set(cfg.live ? 'live' : dictating ? 'dictating' : 'listening'); };
@@ -82,23 +90,47 @@
         const talking = cfg.live || dictating || inConversation() || awaitUntil > Date.now();
         // Barge-in: the person speaks while Jarvis talks (two words, or the name) -> Jarvis stops at once.
         if (W.speaking() && !bargedIn && (WAKE.test(alts[0]) || alts[0].split(/\s+/).length >= 2)) { bargedIn = true; W.onBargeIn(); }
+        const key = `${gen}:${i}`;
         if (!r.isFinal) {
           if (dictating) W.onInterim(alts[0]);
           if (!talking && alts.some((t) => WAKE.test(t))) { awaitUntil = Date.now() + 8000; set('awake'); W.onWake(); }
+          // Words that would be acted on: wait ENDPOINT_MS for more, then take them.
+          if (!committed.has(key) && (talking || alts.some((t) => WAKE.test(t)))) {
+            if (!pending || pending.key !== key || pending.text !== alts[0]) pending = { key, alts, text: alts[0], at: Date.now() };
+            clearTimeout(endTimer);
+            endTimer = setTimeout(() => { const p = pending; pending = null; if (p && !committed.has(p.key) && running) { committed.set(p.key, { words: p.text.split(/\s+/).length, at: p.at, acted: finish(p.alts, true, p.at) }); } }, ENDPOINT_MS);
+          }
           emit(); continue;
         }
-        bargedIn = false;
-        const said = alts[0];
-        if (dictating) { dictating = false; W.onDictated(said); apply(); continue; }
-        if (talking && STOP.test(said.replace(WAKE, '').trim())) { if (cfg.live) { W.onBargeIn(); continue; } endConversation(); W.onEnd(); continue; }
-        const hit = alts.find((t) => WAKE.test(t));
-        if (hit) {
-          const rest = hit.slice(hit.search(WAKE)).replace(WAKE, '').trim();
-          if (rest && !/^(please|sir|yaar|ji)$/i.test(rest)) command(rest);
-          else { if (!talking) W.onWake(); awaitUntil = Date.now() + 8000; set('awake'); }
-        } else if (talking) command(said);
+        if (pending && pending.key === key) { clearTimeout(endTimer); pending = null; }
+        const early = committed.get(key);
+        if (early && early.at && !early.lagged) { early.lagged = true; W.onFinalLag(Date.now() - early.at); }
+        if (early) {
+          // Already taken: only a longer request (the person went on) goes again.
+          const more = alts[0].split(/\s+/).length - early.words;
+          if (!(early.acted ? more >= 3 : more >= 1)) { bargedIn = false; continue; }
+        }
+        committed.set(key, { words: alts[0].split(/\s+/).length, acted: true });
+        finish(alts, false, Date.now());
       }
     };
+    /** What was said, taken: a request, a stop, the name alone, or a dictation. True when it was acted on. */
+    function finish(alts, early, speechEnd) {
+      bargedIn = false;
+      const said = alts[0];
+      const talking = cfg.live || dictating || inConversation() || awaitUntil > Date.now();
+      W.lastTurn = { speechEnd, committed: Date.now(), early };
+      if (dictating) { dictating = false; W.onDictated(said); apply(); return true; }
+      if (talking && STOP.test(said.replace(WAKE, '').trim())) { if (cfg.live) { W.onBargeIn(); return true; } endConversation(); W.onEnd(); return true; }
+      const hit = alts.find((t) => WAKE.test(t));
+      if (hit) {
+        const rest = hit.slice(hit.search(WAKE)).replace(WAKE, '').trim();
+        if (rest && !/^(please|sir|yaar|ji)$/i.test(rest)) { command(rest); return true; }
+        if (!talking) W.onWake(); awaitUntil = Date.now() + 8000; set('awake'); return false;
+      }
+      if (talking) { command(said); return true; }
+      return false;
+    }
     rec.onerror = (e) => {
       console.warn('[wake] recognition error:', e.error, e.message || '');
       if (e.error === 'no-speech' || e.error === 'aborted') return;

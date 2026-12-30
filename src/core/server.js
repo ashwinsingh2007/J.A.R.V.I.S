@@ -274,6 +274,13 @@ async function liveAction(name, msg = {}) {
     case 'live:ollama': return ollamaAction(msg);
     case 'live:openrouter-connect': return openrouterConnect();
     case 'live:deskbridge': return deskbridgeAction(msg);
+    case 'live:timing': {
+      // From the window, after each spoken turn: where the time went (ms).
+      const n = (v) => (Number.isFinite(+v) && v !== null ? `${Math.round(+v)}` : '-');
+      if (msg.chromeFinal != null) { log(`timing: Chrome's own end of speech came ${n(msg.chromeFinal)}ms after the words stopped (the early end used ${700}ms)`); return; }
+      log(`timing: voice turn ${n(msg.total)}ms speech end → first audio (endpoint ${n(msg.endpoint)}${msg.early ? ' early' : ''}, first words ${n(msg.server)}, speech start ${n(msg.speak)}${msg.local ? ', answered in the window' : ''})`);
+      return;
+    }
     case 'live:restart': relaunch(); return;
     // Settings › System › Run setup again: onboarding from step 1, the choices made so far kept.
     case 'live:reset-setup': C.save({ onboarded: false }); Object.assign(cfg, C.load()); liveSend(); return;

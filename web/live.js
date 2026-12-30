@@ -1184,6 +1184,18 @@
 
   // ---------- Voice in the window (Listening: Built-in): wake word -> request -> reply read aloud ----------
   let voiceTurn = false, spokenUpTo = 0, lastReply = '', wakeState = { state: 'off' };
+  // One spoken turn's timing (ms since epoch): end of speech, request sent, first words back, first audio.
+  let tt = null;
+  function timed(step) {
+    if (!tt || tt[step]) return;
+    tt[step] = Date.now();
+    if (step !== 'audio') return;
+    const from = tt.speechEnd || tt.posted, ms = (a, b) => (a && b ? b - a : null);
+    const r = { total: ms(from, tt.audio), endpoint: ms(tt.speechEnd, tt.committed), early: !!tt.early, server: ms(tt.posted, tt.reply), speak: ms(tt.reply || tt.posted, tt.audio), local: !!tt.local };
+    console.info('[timing] speech end → first audio', r.total, 'ms', r);
+    act('live:timing', r);
+    tt = null;
+  }
   const voiceReady = () => !!vals.onboarded && vals.liveVoiceMode !== 'ready';
   /** The time and the date are answered in the window at once (English and Hinglish), not by the brain. */
   function quickAnswer(text) {
@@ -1198,6 +1210,12 @@
       const s2 = d.toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' });
       return hing ? `Aaj ${s2} hai.` : `It's ${s2}.`;
     }
+    // Small talk that needs no thinking.
+    if (/^(hi|hello|hey|namaste|namaskar)( there)?$/.test(t)) return hing || /namas/.test(t) ? 'Namaste! Boliye, kya karna hai?' : 'Hi! What can I do for you?';
+    if (/^(how are you|how are you doing|how's it going)( today)?$/.test(t)) return 'All good, thanks. What can I do for you?';
+    if (/^(kaise ho|kya haal hai|kaisa hai|aap kaise ho)$/.test(t)) return 'Main badhiya hoon. Boliye, kya karna hai?';
+    if (/^(can you hear me|are you there|you there|are you listening)$/.test(t)) return 'Yes, I can hear you.';
+    if (/^(sun rahe ho|sun raha hai|suno)$/.test(t)) return 'Haan, sun raha hoon.';
     return '';
   }
   function wakeOn() { return voiceReady() && !vals.wakeOff && !vals.voiceMuted; }
@@ -1216,16 +1234,17 @@
     const v = (speechSynthesis.getVoices() || []).find((x) => x.voiceURI === t.voice);
     if (v) { u.voice = v; u.lang = v.lang; }
     u.rate = +t.speed || 1;
-    u.onstart = () => { setState('speaking'); if (window.Wake) Wake.saying = text; };
+    u.onstart = () => { timed('audio'); setState('speaking'); if (window.Wake) Wake.saying = text; };
     u.onend = () => { if (window.Wake && Wake.saying === text) Wake.saying = ''; if (!speechSynthesis.speaking && !speechSynthesis.pending) { setState('idle'); if (window.Wake && !voiceTurn) Wake.converse(); } };
     speechSynthesis.speak(u);
   }
-  /** A spoken turn's reply: each finished sentence is read as it arrives; the rest when the turn ends. */
+  /** A spoken turn's reply. The server sends whole sentences (SentenceSplitter), so each one is read the
+   *  moment it arrives. */
   function speakReply(text, end) {
     if (!voiceTurn) return;
     if (text != null) { if (text.length < spokenUpTo) spokenUpTo = 0; lastReply = text; }
     const fresh = lastReply.slice(spokenUpTo);
-    const cut = end ? fresh.length : (() => { const m = [...fresh.matchAll(/[.!?।](?=\s)/g)].pop(); return m ? m.index + 1 : 0; })();
+    const cut = fresh.length;
     if (cut > 0) {
       const say = fresh.slice(0, cut).replace(/```[\s\S]*?```/g, ' ').replace(/[*_#`>|]/g, '').trim();
       spokenUpTo += cut;
@@ -1239,12 +1258,15 @@
     // The person talks over Jarvis: it stops speaking now, and the rest of that answer stays on screen.
     Wake.onBargeIn = () => { voiceTurn = false; try { speechSynthesis.cancel(); } catch {} if (window.Wake) Wake.saying = ''; setState('listening'); };
     Wake.onEnd = () => { if (jState === 'listening') setState('idle'); };
+    // Chrome's own end of speech, after we already took the words: how much the early end saved.
+    Wake.onFinalLag = (ms) => act('live:timing', { chromeFinal: ms });
     // The Mic button: words appear in the box as they are heard; the message goes when he stops talking.
     Wake.onInterim = (text) => { $('ask-input').value = text; };
     Wake.onDictated = (text) => { $('ask-input').value = ''; if (text) { showView('talk'); post({ type: 'text', text }); } renderVoiceButtons(); };
     Wake.onCommand = (text) => {
       try { speechSynthesis.cancel(); } catch {}
       const quick = quickAnswer(text);
+      tt = { ...(Wake.lastTurn || {}), posted: Date.now(), local: !!quick };
       if (quick) { addMsg({ role: 'you', text }); openId = null; addMsg({ role: 'jarvis', text: quick }); openId = null; renderThread(); sayLocal(quick); return; }
       voiceTurn = true; spokenUpTo = 0; lastReply = '';
       post({ type: 'text', text });
@@ -1595,6 +1617,7 @@
         case 'reply': {
           if (!e.text) { openId = null; break; }       // a new turn: the next words start a new message
           const m = jarvisMsg(); m.text = e.text; m.error = !!e.error;
+          if (voiceTurn) timed('reply');
           speakReply(e.text, false);
           setMode('chat'); renderThread();
           if (e.error) health(String(e.text).slice(0, 80), true);

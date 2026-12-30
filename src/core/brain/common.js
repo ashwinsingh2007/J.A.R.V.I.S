@@ -77,6 +77,11 @@ class SentenceSplitter {
       this.buf = this.buf.slice(m.index + m[0].length);
       if (s) { this.spokeFirst = true; this.onSentence(s); }
     }
+    // The first sentence, finished right at the end of what came so far ("Paris, sir."): said now, not
+    // when the next word arrives. Not after a number ("3.") or a short abbreviation ("Dr.", "e.g.").
+    if (!force && !this.spokeFirst && this.buf.trim().length > 3 && /[!?]$|[^\d\s.]{3,}\.$/.test(this.buf) && !/\b(?:mrs?|dr|st|vs|etc|e\.g|i\.e|approx|no)\.$/i.test(this.buf)) {
+      const s = this.buf.trim(); this.buf = ''; this.spokeFirst = true; this.onSentence(s);
+    }
     if (force) {
       const rest = this.buf.trim();
       this.buf = '';
