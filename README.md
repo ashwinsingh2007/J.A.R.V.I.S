@@ -1,16 +1,16 @@
 <p align="center">
-  <img src="docs/icon.png" width="104" alt="Jarvis icon">
+  <img src="docs/icon.png" width="104" alt="Jarvis logo">
 </p>
 
 <h1 align="center">Jarvis</h1>
 
 <p align="center"><b>A voice assistant for your computer that runs on the AI agents you already use.</b><br>
-Talk to it in a Chrome window. It answers out loud in about a second, and hands real work to Claude Code, Codex, Gemini CLI and your other coding agents.</p>
+Talk to it on your Mac or PC. It answers out loud in about a second, and hands real work to Claude Code, Codex, Gemini CLI and your other coding agents.</p>
 
 <p align="center">
   <a href="https://github.com/ashwinsingh2007/J.A.R.V.I.S/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/ashwinsingh2007/J.A.R.V.I.S/actions/workflows/ci.yml/badge.svg"></a>
   <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-d97757"></a>
-  <img alt="Runs in Chrome" src="https://img.shields.io/badge/runs%20in-Chrome-141413">
+  <img alt="Mac and PC" src="https://img.shields.io/badge/runs%20on-Mac%20%C2%B7%20PC-141413">
   <img alt="Status: early" src="https://img.shields.io/badge/status-early%20preview-b07a2a">
 </p>
 
@@ -24,7 +24,7 @@ Talk to it in a Chrome window. It answers out loud in about a second, and hands 
 
 ## What it is
 
-Jarvis is a small Node server on your computer and a web app that opens in Chrome (or installs as its own app from Chrome). You talk; a fast **speech brain** answers out loud at once, and anything that takes real work goes to a **harness agent** in the background: Claude Code, Codex, Gemini CLI, OpenCode, Hermes Agent or OpenClaw. Jarvis tells you when it's done, or when it needs you.
+Jarvis runs on your own computer, Mac or PC: a small local server and an app window. You talk; a fast **speech brain** answers out loud at once, and anything that takes real work goes to a **harness agent** in the background: Claude Code, Codex, Gemini CLI, OpenCode, Hermes Agent or OpenClaw. Jarvis tells you when it's done, or when it needs you.
 
 - **Talk naturally.** Say "Jarvis" before or after what you want, or turn on Live and just talk. Interrupt it any time; it stops and listens.
 - **Quick answers, long jobs in the background.** The speech brain answers in about a second. Real work runs on a harness agent while you keep talking.
@@ -39,7 +39,7 @@ The voice engine runs listening, turn-taking and speaking. Pick one in **Setting
 
 | Engine | How it works | Good for |
 |---|---|---|
-| **Custom** (default) | Jarvis's own pipeline in the Chrome window: voice activity detection, the wake word, barge-in, and the listening and voice you choose. | Starting fast, with nothing extra to run. |
+| **Custom** (default) | Jarvis's own pipeline in the app window: voice activity detection, the wake word, barge-in, and the listening and voice you choose. | Starting fast, with nothing extra to run. |
 | **LiveKit Agents** | A local LiveKit server and agent on your computer run the conversation: turn detection, barge-in and interruptions. They use the same listening, brain and voice you chose, through Jarvis. | Smoother turn-taking in long conversations. |
 | Pipecat | Coming soon. | |
 
@@ -50,7 +50,7 @@ The voice engine runs listening, turn-taking and speaking. Pick one in **Setting
 The first run walks you through setup, and you can change everything later in Settings.
 
 - **Ready-made voice:** one speech-to-speech service hears, thinks and speaks in one go: Gemini Live, OpenAI Realtime, ElevenLabs Conversational or Hume EVI. Add a key and you're done.
-- **Own setup:** you pick each part: the voice engine, how Jarvis listens, the speech brain and the voice. Chrome's built-in options are free and need no key.
+- **Own setup:** you pick each part: the voice engine, how Jarvis listens, the speech brain and the voice. The built-in options are free and need no key.
 
 <p align="center"><img src="docs/screenshots/voice.png" alt="Settings › Voice: Ready-made voice or Own setup, the voice engine (Custom, LiveKit Agents, Pipecat coming soon) and Jarvis's voice" width="900"></p>
 
@@ -58,13 +58,13 @@ The first run walks you through setup, and you can change everything later in Se
 
 | | Options |
 |---|---|
-| **Listening** (speech to text) | Chrome's built-in recognition (free) · Groq Whisper · ElevenLabs Scribe · Deepgram · AssemblyAI · OpenAI Whisper · Google Cloud Speech · local Whisper |
-| **Voice** (text to speech) | Chrome's built-in voices (free) · ElevenLabs · OpenAI · Fish Audio · Cartesia · Deepgram Aura · Google Cloud TTS · Azure Speech · Edge voices · Kokoro (local) |
-| **Speech brain** (the fast talker) | Claude Code · Gemini Nano (in Chrome) · Gemini Flash · Gemini CLI · Groq · OpenRouter · Anthropic API · OpenAI API · any OpenAI-compatible server · Ollama |
+| **Listening** (speech to text) | Built-in recognition (free) · Groq Whisper · ElevenLabs Scribe · Deepgram · AssemblyAI · OpenAI Whisper · Google Cloud Speech · local Whisper |
+| **Voice** (text to speech) | Built-in voices (free) · ElevenLabs · OpenAI · Fish Audio · Cartesia · Deepgram Aura · Google Cloud TTS · Azure Speech · Edge voices · Kokoro (local) |
+| **Speech brain** (the fast talker) | Claude Code · Gemini Nano (on-device) · Gemini Flash · Gemini CLI · Groq · OpenRouter · Anthropic API · OpenAI API · any OpenAI-compatible server · Ollama |
 | **Harness agents** (the workers) | Claude Code · Codex · Gemini CLI · OpenCode · Hermes Agent · OpenClaw · Jarvis's own agent · DeskBridge |
 | **Ready-made voice** | Gemini Live · OpenAI Realtime · ElevenLabs Conversational · Hume EVI |
 
-Every listening and voice choice works with both engines. Under LiveKit, cloud listening and the ElevenLabs, OpenAI and Fish voices run inside the LiveKit pipeline, Chrome's voice speaks from the window, and any other voice falls back to Kokoro. The live log says which one actually ran.
+Every listening and voice choice works with both engines. Under LiveKit, cloud listening and the ElevenLabs, OpenAI and Fish voices run inside the LiveKit pipeline, the built-in voice speaks from the window, and any other voice falls back to Kokoro. The live log says which one actually ran.
 
 ## A look around
 
@@ -111,15 +111,15 @@ Each turn is also saved as one line in `~/.jarvis/turns.jsonl`. Keys are never w
 
 ## Install
 
-You need **Google Chrome**, **Node.js 20+** and **Python 3.10+**. Jarvis is developed and tested on macOS, where you also need the Xcode command line tools (`xcode-select --install`). Windows support is early and untested.
+You need **Google Chrome** (or Microsoft Edge), **Node.js 20+** and **Python 3.10+**. Jarvis is developed and tested on macOS, where you also need the Xcode command line tools (`xcode-select --install`). Windows support is early and untested.
 
 ```sh
 git clone https://github.com/ashwinsingh2007/J.A.R.V.I.S.git jarvis && cd jarvis
 ./setup.sh        # Node packages, voices, the local voice stack (LiveKit, Whisper, Kokoro), music
-npm start         # starts Jarvis and opens it in a Chrome window
+npm start         # starts Jarvis and opens its window (in Chrome)
 ```
 
-The first run asks your name, then walks you through the voice, the brain, the agents, DeskBridge, permissions and the theme. Install at least one harness agent: [Claude Code](https://docs.claude.com/en/docs/claude-code) gets every feature; [Codex](https://github.com/openai/codex), [Gemini CLI](https://github.com/google-gemini/gemini-cli), [OpenCode](https://opencode.ai), Hermes Agent and OpenClaw work too. Once Jarvis is open, Chrome's install button makes it its own app.
+The first run asks your name, then walks you through the voice, the brain, the agents, DeskBridge, permissions and the theme. Install at least one harness agent: [Claude Code](https://docs.claude.com/en/docs/claude-code) gets every feature; [Codex](https://github.com/openai/codex), [Gemini CLI](https://github.com/google-gemini/gemini-cli), [OpenCode](https://opencode.ai), Hermes Agent and OpenClaw work too. Once Jarvis is open, the browser's install button makes it its own app.
 
 ## What to say
 
