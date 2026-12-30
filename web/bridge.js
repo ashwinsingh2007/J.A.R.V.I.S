@@ -23,6 +23,7 @@
       else if (msg.ch === 'audio') audioListeners.forEach((fn) => { try { fn(msg.m); } catch (e) { console.error(e); } });
       else if (msg.ch === 'nano' && window.nanoHost) window.__nanoListeners().forEach((fn) => { try { fn(msg.m); } catch (e) { console.error(e); } });
       else if (msg.ch === 'reload') location.reload();
+      else if (msg.ch === 'hello') { if (window.__build && window.__build !== msg.build) location.reload(); window.__build = msg.build; }
     };
     ws.onclose = (ev) => {
       document.documentElement.classList.add('offline');

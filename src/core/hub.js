@@ -14,6 +14,15 @@ const { log, paths } = require('./util');
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.ico': 'image/x-icon' };
 const MAX_FRAME = 8 * 1024 * 1024;
 
+/** The web app's build: its files' sizes and times, read once per start (a window compares it on reconnect). */
+let buildId = '';
+function build() {
+  if (buildId) return buildId;
+  const dir = path.join(paths.root, 'web'), h = require('crypto').createHash('sha1');
+  try { for (const f of fs.readdirSync(dir).sort()) { const st = fs.statSync(path.join(dir, f)); if (st.isFile()) h.update(`${f}:${st.size}:${st.mtimeMs}`); } } catch {}
+  return (buildId = h.digest('hex').slice(0, 12));
+}
+
 /** The token: made once, kept by the user only. */
 function token() {
   const file = path.join(C.STATE_DIR, 'web-token');
@@ -139,6 +148,7 @@ class Hub extends EventEmitter {
       const m = msg.m;
       if (m.type === 'ready') {
         // A window that opens later gets what happened before it, then the live stream.
+        ws.send(JSON.stringify({ ch: 'hello', build: build() }));   // a window on an older build reloads itself
         for (const e of this.backlog) ws.send(JSON.stringify({ ch: 'hud', e }));
         this.ready = true;
         this.emit('visible', true);

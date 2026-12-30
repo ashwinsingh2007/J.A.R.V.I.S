@@ -98,13 +98,16 @@ test('HUD events reach the page (with the backlog), and the page\'s messages rea
   hub.on('action', (n, m) => actions.push([n, m.patch]));
   c.send({ ch: 'hud', m: { type: 'ready' } });
   await wait(80);
-  assert.deepEqual(c.got.map((m) => m.e && m.e.type), ['state']);
+  assert.equal(c.got[0].ch, 'hello');           // the web app's build first (an old window reloads)
+  assert.match(c.got[0].build, /^[0-9a-f]{12}$/);
+  const hud = () => c.got.filter((m) => m.ch === 'hud');
+  assert.deepEqual(hud().map((m) => m.e.type), ['state']);
   hub.send('reply', { text: 'Hello' });
   hub.send('mic', { level: 0.4 });             // live levels are not kept for later windows
   c.send({ ch: 'hud', m: { type: 'text', text: 'what is running?' } });
   c.send({ ch: 'hud', m: { type: 'action', name: 'live:save', patch: { liveHud: 'cloud' } } });
   await wait(80);
-  assert.deepEqual(c.got.slice(1).map((m) => m.e.type), ['reply', 'mic']);
+  assert.deepEqual(hud().slice(1).map((m) => m.e.type), ['reply', 'mic']);
   assert.deepEqual(texts, ['what is running?']);
   assert.deepEqual(actions, [['live:save', { liveHud: 'cloud' }]]);
   assert.deepEqual(hub.backlog.map((e) => e.type), ['state', 'reply']);

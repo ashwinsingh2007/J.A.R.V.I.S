@@ -116,11 +116,13 @@
         <button class="c-plus" id="c-plus" type="button" aria-label="Attach a file" title="Mention a file">+</button>
         <label for="ask-input" style="position:absolute;left:-9999px">Message Jarvis</label>
         <input id="ask-input" type="text" placeholder="Message Jarvis, or just talk…" autocomplete="off" spellcheck="false">
+        <button class="c-wake" id="wake-btn" type="button" aria-pressed="false" data-tip="Listen for “Jarvis”"><span class="wk-dot"></span><span class="wk-txt">“Jarvis”</span></button>
         <button class="c-chat on" id="chat-toggle" type="button" aria-pressed="true" aria-label="Hide chat" data-tip="Hide chat"><svg class="ic-on" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12h5"/></svg><svg class="ic-off" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/><path d="M3 3l18 18"/></svg></button>
         <button class="c-mic" id="mic-btn" type="button" aria-pressed="false" aria-label="Dictate one message" title="Dictate one message"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
         <button class="c-live" id="live-btn" type="button" aria-pressed="false" aria-label="Talk live" title="Talk live"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 10v4M8 7v10M12 4v16M16 7v10M20 10v4"/></svg><span>Live</span></button>
         <button class="c-send" type="submit" aria-label="Send"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button>
       </form>
+      <div class="c-heard" id="c-heard" aria-live="polite"></div>
     </section>
     <section class="view" id="v-sessions" hidden>
       <div class="v-head"><div><div class="label">Your coding sessions</div><h1>Sessions</h1></div></div>
@@ -166,7 +168,6 @@
     <footer><button type="button" class="btn primary" id="modal-done">Done</button></footer>
   </div>
 </div>
-<div class="wake-pill" id="wake-pill" hidden data-state="off"><span class="wp-meter" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span><span class="wp-txt">Listening for “Jarvis”</span><span class="wp-heard" hidden></span><select id="wake-gain" aria-label="Mic boost" title="Mic boost, for speaking from across the room"><option value="1">1×</option><option value="1.5">1.5×</option><option value="2">2×</option><option value="3">3×</option></select><button type="button" id="wake-toggle" class="wp-x" aria-label="Stop listening" title="Stop listening">✕</button></div>
 <div class="install-bar" id="install-bar" hidden><img src="icon.svg" alt="" width="22" height="22"><span>Install Jarvis as an app: its own icon in the Dock, and it opens like any app.</span><button type="button" class="btn primary sm" id="install-yes">Install</button><button type="button" class="btn sm" id="install-no">Not now</button></div>
 <script src="bridge.js"></script>
 <script src="vendor/three.min.js"></script>

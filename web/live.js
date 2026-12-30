@@ -363,7 +363,8 @@
       ${tile({ on: !vals.requireEndWord, art: earArt(false), name: 'When I pause', hint: 'Answer as soon as you stop talking', data: 'data-endword="0"' })}
       ${tile({ on: !!vals.requireEndWord, art: earArt(true), name: 'When I say “over”', hint: 'Wait for the end word, for long thoughts', data: 'data-endword="1"' })}</div></div></section>
       <section class="msec"><h2>Wake word</h2><p class="desc">Optional. The Mic and Live buttons in the input bar work without it.</p>
-        <label class="switch-row"><input type="checkbox" id="wake-word" ${vals.wakeOff ? '' : 'checked'}><span><b>Start a conversation by saying “Jarvis”</b><br><span class="faint">Jarvis listens for its name in the background while the window is open.</span></span></label></section>`,
+        <label class="switch-row"><input type="checkbox" id="wake-word" ${vals.wakeOff ? '' : 'checked'}><span><b>Start a conversation by saying “Jarvis”</b><br><span class="faint">Jarvis listens for its name in the background while the window is open.</span></span></label>
+        <label class="cf" style="max-width:260px;margin-top:14px"><span class="label">Mic boost</span><select id="mic-boost">${[1, 1.5, 2, 3].map((g) => `<option value="${g}" ${(+(vals.liveStt || {}).gain || 1) === g ? 'selected' : ''}>${g === 1 ? 'Normal' : g + '× (across the room)'}</option>`).join('')}</select></label></section>`,
     permissions: () => `<section><div class="tiles c3" style="max-width:760px">
       ${tile({ on: micPerm === 'granted', art: micArt(), name: 'Microphone', hint: micPerm === 'granted' ? 'Allowed' : micPerm === 'denied' ? 'Blocked: click the icon left of the window title and allow the mic' : 'Needed to hear you', chip: micPerm === 'granted' ? null : { text: 'ALLOW' }, data: 'data-perm="mic"' })}
       ${tile({ on: !!claude.loggedIn, art: `<span class="mono">CC</span>`, name: 'Claude Code', hint: claude.loggedIn ? 'Signed in on this computer' : claude.installed ? 'Run “claude” once in a terminal to sign in' : 'Not installed', data: 'data-noop' })}</div></section>`,
@@ -983,6 +984,7 @@
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') document.querySelectorAll('.lp-pop').forEach((x) => { x.hidden = true; }); });
   document.addEventListener('toggle', (e) => { if (e.target.matches && e.target.matches('details.more-prov')) vstate.moreOpen[e.target.dataset.more] = e.target.open; }, true);
   document.addEventListener('change', (e) => {
+    if (e.target.id === 'mic-boost') { save({ liveStt: { ...(vals.liveStt || {}), gain: +e.target.value } }); act('live:voice-save', { values: { stt: vals.liveStt } }); }
     if (e.target.id === 'wake-word') save({ wakeOff: !e.target.checked });
     if (e.target.id === 'autostart') { autostart.message = e.target.checked ? 'Turning it on…' : 'Turning it off…'; act('live:autostart', { on: e.target.checked }); }
     if (e.target.matches('select[data-oll-model]')) save({ ollamaModel: e.target.value, liveFrontline: 'ollama' });
@@ -1214,31 +1216,47 @@
       renderVoiceButtons();
     };
   }
+  /** Voice state lives in the input bar: the wake-word chip, the Live button's meter, the placeholder,
+      and a quiet line under the bar with what was heard. Nothing floats over the page. */
   function renderWakePill(w) {
-    const el = $('wake-pill'); if (!el) return;
-    // Off is shown too (when voice is set up), so 'not listening' is never invisible.
-    el.hidden = w.state === 'off' && !voiceReady();
-    el.dataset.state = w.state;
-    const txt = { off: 'Not listening', live: 'Live · just talk', dictating: 'Listening… stop talking to send', starting: 'Starting the mic…', listening: 'Listening for “Jarvis”', awake: jState === 'thinking' ? 'Thinking… (you can talk over me)' : jState === 'speaking' ? 'Talk any time to interrupt' : 'Listening… no need to say “Jarvis”', error: w.error || 'Listening stopped' }[w.state] || '';
-    const label = el.querySelector('.wp-txt'); if (label && label.textContent !== txt) label.textContent = txt;
-    const heard = el.querySelector('.wp-heard'); if (heard) { const h = w.heard && w.state !== 'error' ? `“${w.heard.slice(-60)}”` : ''; if (heard.textContent !== h) heard.textContent = h; heard.hidden = !h; }
-    const tg = $('wake-toggle'), off = w.state === 'off';
-    tg.textContent = off ? 'Listen for “Jarvis”' : '✕'; tg.classList.toggle('wp-on', off);
-    tg.title = tg.ariaLabel = off ? 'Turn the wake word on' : vals.liveTalk ? 'Turn Live off' : 'Stop listening for “Jarvis”';
-    $('wake-gain').hidden = off;
-    if (w.level !== undefined) el.querySelectorAll('.wp-meter i').forEach((b, i) => { b.style.transform = `scaleY(${Math.max(0.15, Math.min(1, w.level * 1.6 - i * 0.12))})`; });
+    const wk = $('wake-btn'); if (!wk) return;
+    const wakeOn = !vals.wakeOff, st = w.state;
+    wk.classList.toggle('on', wakeOn && (st === 'listening' || st === 'awake'));
+    wk.classList.toggle('err', st === 'error');
+    wk.setAttribute('aria-pressed', String(wakeOn));
+    const tip = st === 'error' ? w.error : wakeOn ? 'Listening for “Jarvis”. Click to stop.' : 'Not listening for “Jarvis”. Click to turn it on.';
+    wk.dataset.tip = tip; wk.setAttribute('aria-label', tip);
+    if (w.level !== undefined) { const lvl = Math.min(1, w.level * 1.6).toFixed(2); $('live-btn').style.setProperty('--lvl', lvl); wk.style.setProperty('--lvl', lvl); }
+    const i = $('ask-input');
+    if (document.activeElement !== i || !i.value) i.placeholder = voiceHint(w);
+    const h = $('c-heard');
+    if (h) { const t = st === 'error' ? w.error : w.heard && st !== 'off' ? `Heard: “${w.heard.slice(-80)}”` : ''; if (h.textContent !== t) h.textContent = t; h.classList.toggle('bad', st === 'error'); }
+    if (jState === 'idle') { const el = $('status'); if (el) el.textContent = idleText(); }
   }
-  $('wake-gain').addEventListener('change', (e) => { save({ liveStt: { ...(vals.liveStt || {}), gain: +e.target.value } }); act('live:voice-save', { values: { stt: vals.liveStt } }); });
-  $('wake-toggle').addEventListener('click', () => {
-    if (vals.liveTalk) save({ liveTalk: false });
-    else save({ wakeOff: !vals.wakeOff });
-  });
+  /** What to do now, in words that match what is really listening. */
+  function voiceHint(w = wakeState) {
+    if (w.state === 'error') return 'Voice is off: ' + (w.error || 'a problem with the mic');
+    if (w.dictating || w.state === 'dictating') return 'Listening… stop talking to send';
+    if (vals.liveTalk) return w.state === 'awake' ? 'Live: listening…' : 'Live: just talk, or type';
+    if (w.state === 'awake') return 'Listening… no need to say “Jarvis”';
+    if (w.state === 'listening') return 'Say “Jarvis”, or type a message…';
+    return 'Type a message, or press Mic or Live to talk';
+  }
+  function idleText() {
+    const w = wakeState;
+    if (w.state === 'error') return 'Voice is off. ' + (w.error || '');
+    if (vals.liveTalk) return 'Live: just talk';
+    if (w.state === 'awake') return 'Listening…';
+    if (w.state === 'listening') return 'Say “Jarvis” to talk';
+    return 'Type, or press Live to talk';
+  }
+  $('wake-btn').addEventListener('click', () => save({ wakeOff: !vals.wakeOff }));
 
   const STATUS = { booting: 'Starting…', idle: 'Say “Jarvis” to talk', listening: 'Listening…', thinking: 'Thinking…', speaking: 'Speaking…', muted: 'Microphone off', error: 'Something went wrong' };
   function setState(s) {
     jState = s || 'idle';
     for (const id of ['orb', 'mini-orb', 'panel-orb']) if (orbs[id]) orbs[id].setState(jState);
-    $('status').innerHTML = esc(STATUS[jState] || '');
+    $('status').innerHTML = esc(jState === 'idle' ? idleText() : STATUS[jState] || '');
     $('m-st').textContent = (STATUS[jState] || '').replace(/ —.*/, '');
     homeStatus(); if (orbs['home-orb']) orbs['home-orb'].setState(jState); renderWakePill(wakeState);
   }
@@ -1250,7 +1268,7 @@
     mic.setAttribute('aria-label', d ? 'Stop and send' : 'Dictate one message'); mic.title = d ? 'Stop and send' : 'Dictate one message';
     live.classList.toggle('on', l); live.setAttribute('aria-pressed', String(l));
     live.setAttribute('aria-label', l ? 'Turn Live off' : 'Talk live'); live.title = l ? 'Live is on: just talk. Click to turn it off.' : 'Talk live: a conversation until you turn it off';
-    $('ask-input').placeholder = d ? 'Listening… stop talking to send' : l ? 'Live: just talk, or type' : 'Message Jarvis, or just talk…';
+    $('ask-input').placeholder = voiceHint();
   }
   $('mic-btn').addEventListener('click', () => {
     if (!window.Wake) return;
@@ -1411,7 +1429,7 @@
   function homeStatus() {
     const el = $('hh-status'); if (!el) return;
     const w = wakeState.state;
-    const text = w === 'error' ? wakeState.error : w === 'awake' ? 'Listening… go ahead' : jState === 'idle' && w === 'listening' ? 'Listening for “Jarvis”. Say it, or press Talk' : STATUS[jState] || 'Ready';
+    const text = jState === 'idle' || w === 'error' ? idleText() : STATUS[jState] || 'Ready';
     el.textContent = text;
     $('hh-dot').className = w === 'error' || jState === 'error' ? 'bad' : jState === 'thinking' || jState === 'speaking' || w === 'awake' ? 'busy' : jState === 'booting' ? 'off' : 'ok';
   }
