@@ -137,11 +137,12 @@ class VoiceStack extends EventEmitter {
     this.url = `ws://127.0.0.1:${port}`;
     await this.listen();
     this.startServer(port, tcp, udp);
-    await this.startSpeaches();
+    if (!this.skipSpeaches) await this.startSpeaches();
     this.startAgent();
     this.join();
     this.speechOk = false;
-    this.speechReady().then((ok) => {
+    if (this.skipSpeaches) { this.speechOk = true; log('voice: listening and voice are cloud services; the local Whisper/Kokoro stays off'); }
+    else this.speechReady().then((ok) => {
       log(`voice: speech ${ok ? 'ready' : 'NOT ready'} after ${((Date.now() - t0) / 1000).toFixed(1)} s`);
       this.speechOk = ok;
       if (ok) this.emit('speech');

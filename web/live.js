@@ -147,9 +147,11 @@
   const chromeTag = (t) => (t === 'hinglish' ? 'en-IN' : t || defaultLang());
   const vstate = { moreOpen: {}, modePicked: false, rtOpen: '', ttsOpen: '', sttOpen: '', voices: {}, msg: {}, filter: 'all', mics: [], heard: '', level: 0 };
   let connectOpen = '', brainTest = {};
-  const STEPS = ['Welcome', 'Voice engine', 'HUD', 'Voice & Listening', 'Speech brain', 'Harness agents', 'DeskBridge', 'Permissions', 'Theme', 'Ready'];
+  // Voice first: ready-made (one service hears, thinks and speaks) or your own setup; only your own setup
+  // then asks for the engine, listening, the speech brain and the voice.
+  const STEPS = ['Welcome', 'Voice mode', 'Voice engine', 'Listening', 'Speech brain', 'Voice', 'HUD', 'Harness agents', 'DeskBridge', 'Permissions', 'Theme', 'Ready'];
   // A ready-made voice hears, thinks and speaks in one: no Brain step, and no Listening or Voice screens.
-  const skipped = (name) => vals.liveVoiceMode === 'ready' && name === 'Speech brain';
+  const skipped = (name) => vals.liveVoiceMode === 'ready' && ['Voice engine', 'Listening', 'Speech brain', 'Voice'].includes(name);
   // Voice & Listening has screens of its own, one at a time: the mode, then (own setup) listening, then voice.
   let sub = 0;
   const SUBS = ['Voice mode', 'Listening', 'Voice'];
@@ -359,7 +361,8 @@
     },
     voice: () => {
       const t = vals.liveTts || {};
-      if (vals.onboarded && view === 'settings' && setSection === 'voice') { const head = voiceModeHtml(); if ((vals.liveVoiceMode || 'own') === 'ready') return head; return head + voiceTts(t); }
+      // Settings › Voice in setup's order: ready-made or own; then (own) the engine, then the voice.
+      if (vals.onboarded && view === 'settings' && setSection === 'voice') { const head = voiceModeHtml(); if ((vals.liveVoiceMode || 'own') === 'ready') return head; return head + engineHtml() + voiceTts(t); }
       return voiceTts(t);
     },
     voiceTtsUnused: () => '',
@@ -1508,7 +1511,7 @@
     const title = SET_SECTIONS.find((s) => s[0] === setSection)[1];
     const lead = { voice: 'How Jarvis sounds.', listening: 'How Jarvis hears you, and when it listens.', frontline: 'The model Jarvis thinks and talks with.', agents: 'Full agents with their own loop and tools that do the real work.', deskbridge: 'One connection to all your AI coding agents.', appearance: 'Theme, accent colour, light or dark.', hud: 'How Jarvis looks while it listens, thinks and talks.', permissions: 'What Jarvis may use on this computer.', system: 'Versions and files.' }[setSection];
     orbOff('preview-orb'); orbOff('theme-orb');
-    $('set-pane').innerHTML = `<h2>${title}</h2><p class="lead">${lead}</p>` + (setSection === 'voice' ? engineHtml() : '') + PANES[setSection]();
+    $('set-pane').innerHTML = `<h2>${title}</h2><p class="lead">${lead}</p>` + PANES[setSection]();
     if (setSection === 'appearance') orbOn('theme-orb', 'idle');
     if (setSection === 'hud') { orbOn('preview-orb', 'idle'); previewState(previewSt); }
     if (setSection === 'frontline') { if (!nano.state) nanoCheck(); if (!oll.checked) act('live:ollama', { op: 'status' }); }
@@ -1577,17 +1580,17 @@
   // Far-field: how hard Jarvis listens (gain boost into a compressor, lower voice thresholds).
   const SENS = [['normal', 'Normal', 'Close to the Mac'], ['high', 'High', 'Across the room'], ['max', 'Max', 'Far away, quiet voice']];
   // The voice engine: Custom (the window hears and speaks), LiveKit Agents (on this Mac), Pipecat (coming).
-  const ENGINES = [['custom', 'Custom', 'The window hears and speaks: Chrome or your speech-to-text, your voices. Fast to start, light on memory.'], ['livekit', 'LiveKit Agents', 'LiveKit on this Mac: its turn detection and voice detection for barge-in, local Whisper and Kokoro. Uses about 2–3 GB more memory.'], ['pipecat', 'Pipecat', 'Another voice framework.']];
+  const ENGINES = [['custom', 'Custom', 'Jarvis’s own pipeline in this window. Light and quick to start.'], ['livekit', 'LiveKit Agents', 'LiveKit runs the conversation on this Mac: its turn detection and barge-in. It uses the listening, brain and voice you choose.'], ['pipecat', 'Pipecat', 'Another voice framework.']];
   function engineHtml() {
     const cur = vals.liveEngine || 'custom';
     return `<section class="msec"><h2>Voice engine</h2><p class="desc">What runs listening and speaking. Switching restarts Jarvis for a moment; your settings stay.</p>
-      <div class="msec-body">${cur === 'livekit' ? `<p class="faint lk-note">LiveKit uses your choices below: listening with ${esc(liveKitInfo.stt || 'local Whisper')}, speaking with ${esc(liveKitInfo.tts || 'Kokoro')}.${[liveKitInfo.sttNote, liveKitInfo.ttsNote].filter(Boolean).map((x) => ' ' + esc(x) + '.').join('')}</p>` : ''}<div class="cf-levels" role="radiogroup" aria-label="Voice engine">${ENGINES.map(([id, name, hint]) => { const soon = id === 'pipecat'; return `<label class="cf-level${cur === id ? ' on' : ''}${soon ? ' soon' : ''}"><input type="radio" name="voice-engine" value="${id}" ${cur === id ? 'checked' : ''} ${soon ? 'disabled' : ''}><span><b>${name}${soon ? ' <span class="chip grey">COMING SOON</span>' : id === 'custom' ? ' <span class="chip">DEFAULT</span>' : ''}</b><span class="faint">${hint}</span></span></label>`; }).join('')}</div></div></section>`;
+      <div class="msec-body">${cur === 'livekit' && (liveKitInfo.sttNote || liveKitInfo.ttsNote) ? `<p class="faint lk-note">${[liveKitInfo.sttNote, liveKitInfo.ttsNote].filter(Boolean).map((x) => esc(x) + '.').join(' ')}</p>` : ''}<div class="cf-levels" role="radiogroup" aria-label="Voice engine">${ENGINES.map(([id, name, hint]) => { const soon = id === 'pipecat'; return `<label class="cf-level${cur === id ? ' on' : ''}${soon ? ' soon' : ''}"><input type="radio" name="voice-engine" value="${id}" ${cur === id ? 'checked' : ''} ${soon ? 'disabled' : ''}><span><b>${name}${soon ? ' <span class="chip grey">COMING SOON</span>' : id === 'custom' ? ' <span class="chip">DEFAULT</span>' : ''}</b><span class="faint">${hint}</span></span></label>`; }).join('')}</div></div></section>`;
   }
   document.addEventListener('change', (e) => {
     if (e.target.name !== 'voice-engine') return;
     const v = e.target.value;
     if (!vals.onboarded) { save({ liveEngine: v }); rerenderPanes(); return; }   // setup restarts Jarvis at its end anyway
-    confirmBox(`Switch to ${v === 'livekit' ? 'LiveKit Agents' : 'Custom'}?`, `<p>Jarvis restarts for a moment and the window reconnects by itself. ${v === 'livekit' ? 'LiveKit, Whisper and Kokoro start on this Mac (about 2–3 GB of memory). Switch back here any time.' : 'The window does listening and speaking again.'}</p>`, 'Switch').then((yes) => { if (yes) { save({ liveEngine: v }); health('Switching the voice engine…', false); } else rerenderPanes(); });
+    confirmBox(`Switch to ${v === 'livekit' ? 'LiveKit Agents' : 'Custom'}?`, `<p>Jarvis restarts for a moment and the window reconnects by itself. ${v === 'livekit' ? 'LiveKit starts on this Mac and uses your listening, brain and voice choices. Switch back here any time.' : 'Jarvis’s own pipeline takes over again, with the same choices.'}</p>`, 'Switch').then((yes) => { if (yes) { save({ liveEngine: v }); health('Switching the voice engine…', false); } else rerenderPanes(); });
   });
   function micSensHtml() {
     const t = vals.liveStt || {}, sens = t.sens || 'high';
@@ -1597,6 +1600,16 @@
       <div class="mic-meter-row"><span class="faint">Mic level</span><span class="mic-meter" aria-hidden="true"><i id="mic-lvl"></i></span><span class="faint" id="mic-lvl-note">${wakeState.state === 'off' ? 'Turn on Live or the wake word to see it.' : 'Speak from where you sit.'}</span></div></div>`;
   }
   function wakeOn() { return voiceReady() && !vals.wakeOff && !vals.voiceMuted; }
+  // One window listens: with two Jarvis windows open (the app and a tab), the one used last takes the mic
+  // and the others step aside, so nothing is heard and sent twice.
+  const micId = Math.random().toString(36).slice(2);
+  let micYield = false;
+  const micBus = 'BroadcastChannel' in window ? new BroadcastChannel('jarvis-mic') : null;
+  const claimMic = () => { micYield = false; if (micBus) micBus.postMessage({ claim: micId }); wakeConfig(); };
+  if (micBus) micBus.onmessage = (e) => { if (e.data && e.data.claim && e.data.claim !== micId && !micYield) { micYield = true; wakeConfig(); act('live:wake-log', { line: 'another Jarvis window took the mic; this one stops listening' }); } };
+  addEventListener('focus', claimMic);
+  addEventListener('pointerdown', () => { if (micYield) claimMic(); });
+  setTimeout(() => { if (document.hasFocus()) claimMic(); }, 1500);
   function wakeConfig() {
     if (!window.Wake) return;
     const t = vals.liveStt || {};
@@ -1604,7 +1617,7 @@
     // A cloud speech-to-text with its key saved: Mic and Live use it (wake.js records each utterance).
     const sp = STT.find((x) => x.id === t.provider), ext = !!(sp && sp.key && keysSaved[sp.key] && !sttFallback);
     const sens = t.sens || 'high';
-    const lk = vals.liveEngine === 'livekit';   // LiveKit Agents hears on the server: the window's own listening steps aside
+    const lk = vals.liveEngine === 'livekit' || micYield;   // LiveKit hears on the server, or another window has the mic
     Wake.configure({ wake: !lk && wakeOn(), live: !lk && voiceReady() && !!vals.liveTalk, lang, gain: { normal: 1, high: 2, max: 3 }[sens] || +t.gain || 1, sens, ns: sens !== 'max' || t.ns !== false, ext });
     renderVoiceButtons();
   }

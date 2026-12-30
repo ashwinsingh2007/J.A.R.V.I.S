@@ -287,12 +287,24 @@ function forLiveKit(cfg = C.load()) {
 }
 async function pcmSay(text, speed) {
   const cfg = C.load(), t = cfg.liveTts || {}, p = TTS[t.provider];
-  return PCM[t.provider](keyFor(p, {}, cfg), t.voice, String(text).slice(0, 2000), Math.max(0.5, Math.min(2, +speed || +t.speed || 1)), cfg);
+  return PCM[t.provider](keyFor(p, {}, cfg), voiceFor(t.provider, t.voice), String(text).slice(0, 2000), Math.max(0.5, Math.min(2, +speed || +t.speed || 1)), cfg);
+}
+
+/** A saved voice that belongs to another provider (a Chrome voice name after switching to ElevenLabs): that
+ *  provider's default voice instead, so it never fails on "invalid ID". */
+const DEFAULT_VOICE = { elevenlabs: 'JBFqnCBsd6RMkjVDRZzb', openai: 'alloy' };
+function voiceFor(id, voice) {
+  const v = String(voice || '');
+  if (id === 'elevenlabs') return /^[A-Za-z0-9]{16,32}$/.test(v) ? v : DEFAULT_VOICE.elevenlabs;
+  if (id === 'openai') return /^[a-z]+$/.test(v) ? v : DEFAULT_VOICE.openai;
+  if (id === 'fish') return /^[a-f0-9]{24,40}$/i.test(v) ? v : undefined;
+  return v;
 }
 
 /** One reply sentence in the chosen voice, for the window to play (the Custom voice engine). */
 async function say(id, voice, text, speed = 1) {
   const p = TTS[id]; if (!p) return { ok: false, message: 'Unknown voice provider' };
+  voice = voiceFor(id, voice);
   const cfg = C.load(), k = keyFor(p, {}, cfg);
   if (p.key && !k) return { ok: false, message: 'No key saved for this voice.' };
   try { return await p.speak(k, voice, String(text).slice(0, 1200), Math.max(0.5, Math.min(2, +speed || 1)), cfg); } catch (e) { return { ok: false, message: e.message }; }

@@ -87,7 +87,7 @@
     U.quiet = lvl < thr * 0.7 ? U.quiet + blockMs : 0;
     if (lvl >= thr * 0.7) U.voiced += blockMs;
     const len = U.cur.length * blockMs;
-    if (U.quiet >= (dictating ? 1100 : 800) || len > 30000) {
+    if (U.quiet >= (dictating ? 1000 : 600) || len > 30000) {
       const parts = U.cur; U.cur = null; U.pre = []; U.loud = 0;
       if (U.voiced < 300) return;   // too short to be words (a knock, a cough): not sent
       W.lastTurn = { speechEnd: Date.now() - U.quiet, committed: Date.now(), early: false };

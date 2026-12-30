@@ -120,6 +120,7 @@ function startJarvis(brains) {
     hub.routes['/speech/v1/audio/transcriptions'] = speechProxy;
     hub.routes['/speech/v1/audio/speech'] = speechProxy;
     const lk = require('./live-voice').forLiveKit(cfg);
+    voice.stack.skipSpeaches = !!(lk.stt && lk.tts);   // cloud listening and voice: no local Whisper/Kokoro to start
     log(`voice: LiveKit speech uses ${lk.stt || 'local Whisper'} to listen and ${lk.tts || 'Kokoro'} to speak${lk.sttNote || lk.ttsNote ? ` (${[lk.sttNote, lk.ttsNote].filter(Boolean).join('; ')})` : ''}`);
   }
 
