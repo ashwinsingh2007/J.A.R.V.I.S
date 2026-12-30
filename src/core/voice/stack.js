@@ -194,6 +194,7 @@ class VoiceStack extends EventEmitter {
 
   /** Speaches takes about 10 s to load its models, so one left running by an earlier JARVIS is used as is. */
   async startSpeaches() {
+    const own = this.procs.speaches; if (own && own.exitCode == null && !own.killed) return;   // already starting
     if (await this.health()) { log(`voice: Speaches already running on port ${this.cfg.speechPort}`); return; }
     const w = where();
     this.spawnLogged('speaches', w.speachesPython, ['-m', 'uvicorn', '--factory', '--host', '127.0.0.1', '--port', String(this.cfg.speechPort), 'speaches.main:create_app'], {
@@ -221,12 +222,16 @@ class VoiceStack extends EventEmitter {
 
   /** Waits for Speaches, then says one word so Kokoro and Whisper are warm before the first real turn. */
   async speechReady() {
+    // A Kokoro voice only (a saved Chrome or ElevenLabs voice name would fail every warm-up).
+    const v = /^[abefhijpz][fm]_[a-z]+$/.test(String(this.cfg.kokoroVoice || '')) ? this.cfg.kokoroVoice : 'bm_george';
+    let up = 0;
     for (let i = 0; i < 240 && !this.stopping; i++) {
       if (await this.health()) {
+        if (++up > 20) { log('voice: Speaches answers but the warm-up keeps failing; going on without it'); return true; }
         try {
           const r = await fetch(`${this.speechUrl}/audio/speech`, {
             method: 'POST', headers: { 'content-type': 'application/json' },
-            body: JSON.stringify({ model: TTS_MODEL, voice: this.cfg.kokoroVoice || 'bm_george', input: 'Ready.', response_format: 'wav' }),
+            body: JSON.stringify({ model: TTS_MODEL, voice: v, input: 'Ready.', response_format: 'wav' }),
             signal: AbortSignal.timeout(60000),
           });
           if (r.ok) {
