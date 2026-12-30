@@ -25,9 +25,12 @@ test('the worker gets the shared rules and what used to be the crew\'s know-how'
   assert.doesNotMatch(p, /HANDOFF|FRIDAY|KAREN|EDITH|VISION|\{\{/);
 });
 
-test('the brain prompt has one worker, and the Claude Code brain has no web search of its own', () => {
+test('the brain prompt hands work to the core, and the Claude Code brain has no web search or agents of its own', () => {
   const p = systemPrompt(C.DEFAULTS);
-  assert.match(p, /subagent_type "worker"/);
+  assert.match(p, /core\.sh "<short -ing description>"/);
+  assert.doesNotMatch(p, /subagent_type "worker"/);
+  assert.match(claudeDisallowed(C.DEFAULTS, { brain: true }), /Agent,Task/);
+  assert.doesNotMatch(claudeDisallowed(C.DEFAULTS), /Bash\(curl/);
   assert.doesNotMatch(p, /FRIDAY|KAREN|EDITH|VISION|HANDOFF/);
   assert.match(claudeDisallowed(C.DEFAULTS, { brain: true }), /WebSearch,WebFetch/);
   assert.doesNotMatch(claudeDisallowed(C.DEFAULTS), /WebSearch/);
