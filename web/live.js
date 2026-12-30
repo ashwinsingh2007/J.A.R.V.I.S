@@ -436,25 +436,34 @@
     const d = e.target.closest('[data-gr-del]'); if (d) { const g = [...(vals.guardrails || [])]; g.splice(+d.dataset.grDel, 1); save({ guardrails: g }); return; }
     if (e.target.closest('[data-gr-reset]')) save({ guardrails: [] });   // empty = the defaults (config.js)
   });
-  // Settings › System › Turn log: what actually ran in each turn (turnlog.js), and a copy button.
-  let turnLog = null;
+  // Settings › System › Live log: every step of every turn as it happens (turnlog.js), like a terminal:
+  // speech-to-text, brain, voice, fallbacks and errors (red, in full). Copy is a small extra.
+  const tlog = { lines: [], asked: false, paused: false };
+  const KIND = { turn: 'TURN', stt: 'STT ', brain: 'BRAIN', tts: 'TTS ', barge: 'BARGE', timing: 'TIME' };
+  function tlLine(l) {
+    const t = new Date(l.at), hh = t.toLocaleTimeString([], { hour12: false }) + '.' + String(t.getMilliseconds()).padStart(3, '0');
+    return `<div class="tl-l ${esc(l.level || '')} k-${esc(l.kind)}${l.kind === 'turn' && l.phase === 'start' ? ' tl-start' : ''}"><span class="tl-t">${hh}</span><span class="tl-id">${esc((l.turn || '').slice(-4) || '····')}</span><span class="tl-k">${esc(KIND[l.kind] || l.kind)}</span><span class="tl-p">${esc(l.phase || '')}</span><span class="tl-m">${esc(l.msg)}</span></div>`;
+  }
   function turnLogHtml() {
-    if (!turnLog) { turnLog = []; act('live:turns', { n: 20 }); }
-    const ms = (v) => (v == null ? '·' : v >= 1000 ? (v / 1000).toFixed(1) + ' s' : Math.round(v) + ' ms');
-    const rows = [...turnLog].reverse().map((t) => `<tr><td>${esc(new Date(t.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }))}<br><span class="faint">${esc(t.engine)} · ${esc(t.source || '')}</span></td>
-      <td>${esc(t.text || '').slice(0, 80)}</td>
-      <td>${esc((t.stt && t.stt.provider) || '·')} ${t.stt && t.stt.ms != null ? ms(t.stt.ms) : ''}${t.stt && t.stt.fallback ? `<br><span class="bad">↳ ${esc(t.stt.fallback)}</span>` : ''}</td>
-      <td>${esc((t.brain && t.brain.brain) || '·')}<br><span class="faint">first ${ms(t.brain && t.brain.firstTokenMs)} · all ${ms(t.brain && t.brain.totalMs)}</span>${t.brain && t.brain.error ? `<br><span class="bad">${esc(t.brain.error)}</span>` : ''}</td>
-      <td>${esc((t.tts && t.tts.provider) || '·')}${t.tts && t.tts.voice ? ` · ${esc(String(t.tts.voice).slice(0, 24))}` : ''}<br><span class="faint">${t.tts ? `${t.tts.chars || 0} chars` : ''}${t.tts && t.tts.firstAudioMs != null ? ' · ' + ms(t.tts.firstAudioMs) : ''}</span>${t.tts && t.tts.fallback ? `<br><span class="bad">↳ ${esc(t.tts.fallback)}</span>` : ''}</td>
-      <td>${ms(t.timing && t.timing.speechEndToFirstAudioMs)}${(t.barge || []).length ? `<br><span class="faint">${t.barge.length} barge-in</span>` : ''}${t.open ? '<br><span class="faint">open</span>' : ''}</td></tr>`).join('');
-    return `<section class="msec"><h2>Turn log</h2><p class="desc">What actually ran in each turn: speech-to-text, brain, voice and its characters (to match your provider’s credits). Saved in ~/.jarvis/turns.jsonl; keys are never written.</p>
-      <div class="msec-body"><div class="db-acts" style="margin:0 0 10px"><button type="button" class="btn soft sm" data-turns-reload>Refresh</button><button type="button" class="btn primary sm" data-turns-copy>Copy last 20 turns</button></div>
-      ${turnLog.length ? `<div class="tl-wrap"><table class="tl"><thead><tr><th>When</th><th>Said</th><th>Heard by</th><th>Brain</th><th>Voice</th><th>Speech end → audio</th></tr></thead><tbody>${rows}</tbody></table></div>` : '<p class="faint">No turns yet.</p>'}</div></section>`;
+    if (!tlog.asked) { tlog.asked = true; act('live:turn-steps'); }
+    return `<section class="msec"><h2>Live log</h2><p class="desc">Every step of every turn as it happens: what was heard and by whom, the brain, the voice and its characters, fallbacks and errors. Also saved per turn in ~/.jarvis/turns.jsonl; keys are never written.</p>
+      <div class="msec-body"><div class="tl-term" id="tl-term" aria-live="off">${tlog.lines.map(tlLine).join('') || '<div class="tl-l faint">Waiting for the next turn…</div>'}</div>
+      <div class="tl-bar"><button type="button" class="link" data-tl-pause>${tlog.paused ? 'Resume' : 'Pause'}</button><button type="button" class="link" data-tl-copy>Copy log</button><button type="button" class="link" data-tl-clear>Clear view</button></div></div></section>`;
+  }
+  function tlAppend(lines) {
+    tlog.lines.push(...lines); if (tlog.lines.length > 400) tlog.lines.splice(0, tlog.lines.length - 400);
+    const term = document.getElementById('tl-term'); if (!term || tlog.paused) return;
+    const atBottom = term.scrollHeight - term.scrollTop - term.clientHeight < 40;
+    if (term.firstElementChild && term.firstElementChild.classList.contains('faint')) term.innerHTML = '';
+    term.insertAdjacentHTML('beforeend', lines.map(tlLine).join(''));
+    while (term.children.length > 400) term.firstElementChild.remove();
+    if (atBottom) term.scrollTop = term.scrollHeight;
   }
   document.addEventListener('click', (e) => {
-    if (e.target.closest('[data-turns-reload]')) { turnLog = null; renderSettings(); }
-    const c = e.target.closest('[data-turns-copy]');
-    if (c) navigator.clipboard.writeText(JSON.stringify(turnLog || [], null, 1)).then(() => { c.textContent = 'Copied'; setTimeout(() => { c.textContent = 'Copy last 20 turns'; }, 1500); });
+    if (e.target.closest('[data-tl-pause]')) { tlog.paused = !tlog.paused; renderSettings(); const t = document.getElementById('tl-term'); if (t) t.scrollTop = t.scrollHeight; }
+    if (e.target.closest('[data-tl-clear]')) { tlog.lines = []; renderSettings(); }
+    const c = e.target.closest('[data-tl-copy]');
+    if (c) navigator.clipboard.writeText(tlog.lines.map((l) => `${l.at} ${l.turn || '-'} ${l.kind} ${l.phase} ${l.level ? '[' + l.level + '] ' : ''}${l.msg}`).join('\n')).then(() => { c.textContent = 'Copied'; setTimeout(() => { c.textContent = 'Copy log'; }, 1500); });
   });
   // Gemini Nano: what this Chrome can do, and the download (it needs a click to start).
   const nano = { state: '', progress: 0, error: '', startedAt: 0, stuck: false };
@@ -1638,7 +1647,8 @@
     const sp = STT.find((x) => x.id === t.provider), ext = !!(sp && sp.key && keysSaved[sp.key] && !sttFallback);
     const sens = t.sens || 'high';
     const lk = vals.liveEngine === 'livekit' || micYield;   // LiveKit hears on the server, or another window has the mic
-    Wake.configure({ wake: !lk && wakeOn(), live: !lk && voiceReady() && !!vals.liveTalk, lang, gain: { normal: 1, high: 2, max: 3 }[sens] || +t.gain || 1, sens, ns: sens !== 'max' || t.ns !== false, ext });
+    const preview = vals.liveEngine === 'livekit' && !micYield && voiceReady();   // LiveKit: Chrome shows the words live (display only)
+    Wake.configure({ preview, wake: !lk && wakeOn(), live: !lk && voiceReady() && !!vals.liveTalk, lang, gain: { normal: 1, high: 2, max: 3 }[sens] || +t.gain || 1, sens, ns: sens !== 'max' || t.ns !== false, ext });
     renderVoiceButtons();
   }
   // A cloud voice (ElevenLabs, OpenAI…) with the Custom engine: each sentence is made on the server as it
@@ -1798,6 +1808,14 @@
     Wake.onWake = () => { userActed = true; try { speechSynthesis.cancel(); } catch {} setState('listening'); sayLocal('Yes?'); };
     // The person talks over Jarvis: it stops speaking now, and the rest of that answer stays on screen.
     Wake.onBargeIn = (why) => bargeStop(why || 'words');
+    // LiveKit engine: what he says, shown live as he speaks (Chrome's recognition, display only); LiveKit's
+    // own transcript is the one Jarvis acts on and shows in the chat.
+    let pvT = 0;
+    Wake.onPreview = (text, final) => {
+      const h = $('c-heard'); if (!h || !text) return;
+      h.textContent = `You: ${String(text).slice(-160)}${final ? '' : '…'}`; h.classList.add('sending');
+      clearTimeout(pvT); pvT = setTimeout(() => { h.classList.remove('sending'); h.textContent = ''; }, final ? 4000 : 6000);
+    };
     // An utterance for the cloud speech-to-text: transcribed on the server, then taken as what was said.
     Wake.onUtterance = (b64) => {
       const t = vals.liveStt || {}, id = 'u' + Date.now();
@@ -2205,8 +2223,9 @@
         case 'live-openrouter': if (e.url) window.open(e.url, '_blank', 'noopener'); break;
         case 'live-realtime': vstate.msg['rt:' + e.provider] = { ok: e.ok, message: e.message }; rerenderPanes(); break;
         case 'live-say': cloudGot(e); break;
-        case 'turns': turnLog = e.list || []; if (view === 'settings' && setSection === 'system') renderSettings(); break;
-        case 'lk-user': { const h = $('c-heard'); if (h && vals.liveEngine === 'livekit') { h.textContent = e.on ? 'Listening… (LiveKit)' : ''; h.classList.toggle('sending', !!e.on); } break; }
+        case 'turn-steps': tlog.lines = (e.list || []).slice(-400); if (view === 'settings' && setSection === 'system') { renderSettings(); const t = document.getElementById('tl-term'); if (t) t.scrollTop = t.scrollHeight; } break;
+        case 'turn-step': tlAppend([e]); break;
+        case 'lk-user': { const h = $('c-heard'); if (h && vals.liveEngine === 'livekit' && e.on && !/^You:/.test(h.textContent)) { h.textContent = 'Listening…'; h.classList.add('sending'); } break; }
         case 'local-voice': lvState = e; rerenderPanes(); break;
         case 'live-heard': if (e.utt) { uttHeard(e); break; } vstate.heard = e.ok ? e.text : ''; vstate.msg['stt:' + e.provider] = { ok: e.ok, message: e.ok ? 'Heard you:' : e.message }; rerenderPanes(); break;
         case 'live-perm': micPerm = e.mic || ''; rerenderPanes(); break;

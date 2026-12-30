@@ -164,7 +164,7 @@ class Hub extends EventEmitter {
   /** What the HUD window offered. Events are kept (the last 400) for a window that opens later. */
   send(type, payload = {}) {
     const e = { ...payload, type };
-    if (!['mic', 'voice', 'window', 'music-cmd', 'music', 'music-search'].includes(type)) { this.backlog.push(e); if (this.backlog.length > 400) this.backlog.shift(); }
+    if (!['mic', 'voice', 'window', 'music-cmd', 'music', 'music-search', 'turn-step', 'turn-steps'].includes(type)) { this.backlog.push(e); if (this.backlog.length > 400) this.backlog.shift(); }
     this.broadcast({ ch: 'hud', e });
   }
   sendRaw(type, data) { this.send(type, { data }); }

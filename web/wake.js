@@ -15,7 +15,7 @@
   const NAME = '(?:jarvis|jarvi[sz]h?|jarwis|jervis|jarves|jarvice|jarbis|jaarvis|javis|charvis|travis|garvis|jarvees|जार्विस|जारविस|जार्वीस)';
   const WAKE = new RegExp(`(?:^|\\b|\\s)(?:(?:hey|hi|hello|ok|okay|oye|arre)\\s+)?${NAME}(?:\\s*,)?(?:\\s+(?:wake\\s*up|uth\\s*jao|are\\s+you\\s+there|you\\s+there))?[\\s,.!?]*`, 'i');
 
-  const W = { log() {}, onUtterance() {}, onWake() {}, onCommand() {}, onState() {}, onBargeIn() {}, onEnd() {}, onInterim() {}, onDictated() {}, onFinalLag() {}, onVoiceStart() {}, onVoiceSustained() {}, onVoiceEnd() {}, speaking: () => false, saying: '' };
+  const W = { log() {}, onPreview() {}, onUtterance() {}, onWake() {}, onCommand() {}, onState() {}, onBargeIn() {}, onEnd() {}, onInterim() {}, onDictated() {}, onFinalLag() {}, onVoiceStart() {}, onVoiceSustained() {}, onVoiceEnd() {}, speaking: () => false, saying: '' };
   // Barge-in at the audio level, while Jarvis talks: a voice louder than Jarvis's own echo in the mic
   // (its floor is learnt while it talks) starts it; 350 ms of it is "sustained"; 250 ms of quiet ends it.
   const VAD = { on: false, since: 0, last: 0, floor: 0.03, sustained: false, talkStart: 0, MIN: 0.11, HANG: 250, SUSTAIN: 350, LEARN: 450 };
@@ -41,7 +41,8 @@
   // A cloud speech-to-text (Groq, Deepgram…): Mic and Live record each utterance here (voice detection plus
   // 0.4 s from before it began) and live.js has it transcribed; the wake word stays on Chrome's recognition.
   const extOn = () => !!cfg.ext && (cfg.live || dictating);
-  const useSR = () => !extOn() && (cfg.wake || cfg.live || dictating);
+  // preview: words shown live while another engine (LiveKit) does the real listening; nothing is sent from here.
+  const useSR = () => cfg.preview || (!extOn() && (cfg.wake || cfg.live || dictating));
   let dictating = false;   // the Mic button: one message, then back to what it was
   let micNs = true;
   let stream = null, ctx = null, gainNode = null, analyser = null, dest = null, rec = null, running = false;
@@ -192,6 +193,7 @@
         // Barge-in: the person speaks while Jarvis talks (two words, or the name) -> Jarvis stops at once.
         if (W.speaking() && !bargedIn && (WAKE.test(alts[0]) || alts[0].replace(/[^\p{L}\p{N}]/gu, '').length >= 2)) { bargedIn = true; W.onBargeIn('words'); }
         const key = `${gen}:${i}`;
+        if (cfg.preview) { W.onPreview(alts[0], r.isFinal); continue; }   // shown only
         if (!r.isFinal) {
           if (dictating) W.onInterim(alts[0]);
           if (!talking && alts.some((t) => WAKE.test(t))) { awaitUntil = Date.now() + 8000; set('awake'); W.onWake(); }
@@ -254,7 +256,7 @@
   /** Runs while something needs it: the wake word, Live, or a Mic dictation. */
   function apply() {
     if (gainNode) gainNode.gain.value = cfg.gain || 1;
-    const need = cfg.wake || cfg.live || dictating;
+    const need = cfg.wake || cfg.live || dictating || cfg.preview;
     if (!need) { if (running) stop(); return; }
     if (!running) { start(); return; }
     if (!useSR() && rec) { try { rec.stop(); } catch {} }

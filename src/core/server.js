@@ -76,6 +76,7 @@ function startJarvis(brains) {
   jsess.on('change', () => hub.send('jsessions', { list: jsess.summary() }));
   jsess.on('reply', (s, text, ok) => hub.send('jsession-reply', { id: s.id, name: s.name, text: String(text).slice(0, 20000), ok }));
   orch.jsessIntent = jsessIntent;
+  require('./turnlog').bus.on('step', (line) => hub.send('turn-step', line));
 
   // Memory and the project map for each turn (recall.js); facts the user asks to remember go to
   // DeskBridge's shared memory too. DeskBridge's session list (titles) is refreshed every 2 minutes.
@@ -350,9 +351,10 @@ async function liveAction(name, msg = {}) {
     case 'live:brain-save': brains().save(String(msg.id), msg.values || {}); Object.assign(cfg, C.load()); liveSend(); return;
     case 'live:voices': hub.send('live-voices', { provider: msg.provider, ...(await voices().voices(String(msg.provider), msg.values || {})) }); return;
     case 'live:preview': hub.send('live-preview', { provider: msg.provider, voice: msg.voice, ...(await voices().preview(String(msg.provider), String(msg.voice || ''), msg.speed, msg.values || {})) }); return;
+    case 'live:turn-steps': hub.send('turn-steps', { list: require('./turnlog').steps() }); return;
     case 'live:turns': hub.send('turns', { list: require('./turnlog').last(Math.min(50, +msg.n || 20)) }); return;
     case 'live:note': { const k = String(msg.kind || ''); if (['stt', 'tts', 'barge'].includes(k) && msg.data && typeof msg.data === 'object') require('./turnlog').note(k, JSON.parse(JSON.stringify(msg.data).slice(0, 2000))); return; }
-    case 'live:hear': if (msg.utt) { const t0 = Date.now(), r = await voices().hear(String(msg.provider), msg.audio, String(msg.lang || ''), msg.values || {}); require('./turnlog').note('stt', { provider: String(msg.provider), ms: Date.now() - t0, ...(r.ok ? { transcript: String(r.text).slice(0, 300) } : { fallback: `chrome (${String(r.message || '').slice(0, 80)})` }) }); hub.send('live-heard', { provider: msg.provider, utt: String(msg.utt).slice(0, 40), ...r }); return; }
+    case 'live:hear': if (msg.utt) { require('./turnlog').step('stt', 'start', `${msg.provider} · sending the utterance`); const t0 = Date.now(), r = await voices().hear(String(msg.provider), msg.audio, String(msg.lang || ''), msg.values || {}); require('./turnlog').note('stt', { provider: String(msg.provider), ms: Date.now() - t0, ...(r.ok ? { transcript: String(r.text).slice(0, 300) } : { fallback: `chrome (${String(r.message || '').slice(0, 80)})` }) }); hub.send('live-heard', { provider: msg.provider, utt: String(msg.utt).slice(0, 40), ...r }); return; }
     case 'live:hear-test': case 'live:hear': hub.send('live-heard', { provider: msg.provider, ...(msg.utt ? { utt: String(msg.utt).slice(0, 40) } : {}), ...(await voices().hear(String(msg.provider), msg.audio, String(msg.lang || ''), msg.values || {})) }); return;
     case 'live:realtime-test': hub.send('live-realtime', { provider: msg.provider, ...(await voices().realtimeTest(String(msg.provider), msg.values || {})) }); return;
     case 'live:voice-save': voices().save(msg.values || {}); Object.assign(cfg, C.load()); liveSend(); return;
@@ -370,8 +372,9 @@ async function liveAction(name, msg = {}) {
     case 'live:local-voice': return localVoice(String(msg.op || 'status'));
     case 'live:say': {
       const t = C.load().liveTts || {}, t0 = Date.now();
+      require('./turnlog').step('tts', 'start', `${t.provider} · ${String(msg.text || '').length} chars`);
       const r = await voices().say(String(t.provider || ''), String(t.voice || ''), String(msg.text || ''), t.speed);
-      require('./turnlog').note('tts', r.ok ? { provider: t.provider, voice: r.voiceUsed || t.voice, chars: String(msg.text || '').length, sentenceMs: Date.now() - t0 } : { provider: t.provider, fallback: `chrome (${String(r.message || '').slice(0, 80)})` });
+      require('./turnlog').note('tts', r.ok ? { provider: t.provider, voice: r.voiceUsed || t.voice, chars: String(msg.text || '').length, sentenceMs: Date.now() - t0 } : { provider: t.provider, error: String(r.message || 'failed').slice(0, 400), fallback: 'chrome' });
       hub.send('live-say', { id: String(msg.id || ''), ...(r.ok ? { ok: true, mime: r.mime, data: r.data } : { ok: false, message: r.message }) });
       if (!r.ok) log(`voice: ${t.provider} couldn't speak: ${String(r.message || '').slice(0, 120)}`);
       return;
@@ -604,18 +607,20 @@ async function speechProxy(req, res, u) {
       if (!lk.stt) return local();
       const form = await new Request('http://x', { method: 'POST', headers: { 'content-type': req.headers['content-type'] }, body }).formData();
       const file = form.get('file'); if (!file) return bad(400, 'no file');
+      require('./turnlog').step('stt', 'start', `${lk.stt} (LiveKit, through Jarvis)`); const st0 = Date.now();
       const r = await lv.hear(lk.stt, Buffer.from(await file.arrayBuffer()).toString('base64'), (C.load().liveStt || {}).lang || '');
       if (!r.ok) { log(`voice: ${lk.stt} couldn't transcribe (${String(r.message).slice(0, 80)}); local Whisper this time`); require('./turnlog').note('stt', { provider: 'local Whisper', fallback: `${lk.stt}: ${String(r.message).slice(0, 80)}` }); return local(); }
-      require('./turnlog').note('stt', { provider: lk.stt, transcript: String(r.text).slice(0, 300) });
+      require('./turnlog').note('stt', { provider: lk.stt, ms: Date.now() - st0, transcript: String(r.text).slice(0, 300) });
       res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify({ text: r.text === '(heard nothing)' ? '' : r.text }));
       return;
     }
     const j = JSON.parse(body.toString('utf8') || '{}');
     if (!lk.tts) { require('./turnlog').note('tts', { provider: 'Kokoro (local)', chars: String(j.input || '').length, ...(lk.ttsNote ? { fallback: lk.ttsNote } : {}) }); return local(); }
+    require('./turnlog').step('tts', 'start', `${(C.load().liveTts || {}).provider} (LiveKit, through Jarvis) · ${String(j.input || '').length} chars`);
     const pcm = await lv.pcmSay(j.input || '', j.speed);
     require('./turnlog').note('tts', { provider: (C.load().liveTts || {}).provider, voice: lv.voiceFor((C.load().liveTts || {}).provider, (C.load().liveTts || {}).voice), chars: String(j.input || '').length });
     res.writeHead(200, { 'content-type': 'audio/pcm' }); res.end(pcm);
-  } catch (e) { log(`voice: speech proxy: ${e.message}; local this time`); try { await local(); } catch { bad(502, e.message); } }
+  } catch (e) { log(`voice: speech proxy: ${e.message}; local this time`); require('./turnlog').note(u.pathname.endsWith('/transcriptions') ? 'stt' : 'tts', { error: e.message, fallback: 'local (Whisper/Kokoro)' }); try { await local(); } catch { bad(502, e.message); } }
 }
 
 /** The local speech server (Speaches: Kokoro and Whisper) for the Custom engine: status, start. The

@@ -12,6 +12,32 @@ const SECRET = /\b(sk-[A-Za-z0-9_-]{12,}|sk-ant-[A-Za-z0-9_-]{12,}|gsk_[A-Za-z0-
 const redact = (v) => (typeof v === 'string' ? v.replace(SECRET, '[redacted]') : v);
 
 let cur = null, pendingStt = null, timer = null;
+// Every step as it happens, for the live log in Settings › System (last 400 kept for a viewer that opens later).
+const EventEmitter = require('events');
+const bus = new EventEmitter();
+const ring = [];
+const fmt = (v) => (typeof v === 'number' ? (/Ms$/.test(String(v)) ? v : v) : v);
+function step(kind, phase, msg, level = '') {
+  const line = { at: new Date().toISOString(), turn: cur ? cur.id : '', kind, phase, msg: redact(String(msg || '')).slice(0, 2000), level };
+  ring.push(line); if (ring.length > 400) ring.shift();
+  bus.emit('step', line);
+}
+/** Turns a note's data into a readable line: provider, ms, chars, transcript…, and its level. */
+function describe(kind, data) {
+  const parts = [];
+  const ms = (k, label) => { if (data[k] != null) parts.push(`${label || k.replace(/Ms$/, '')} ${Math.round(data[k])} ms`); };
+  if (data.provider) parts.push(String(data.provider));
+  if (data.brain) parts.push(String(data.brain));
+  if (data.voice) parts.push(`voice ${String(data.voice).slice(0, 40)}`);
+  ms('ms', 'took'); ms('firstTokenMs', 'first token'); ms('totalMs', 'total'); ms('firstAudioMs', 'first audio'); ms('sentenceMs', 'sentence ready');
+  ms('speechEndToFirstAudioMs', 'speech end → first audio'); ms('endpointMs', 'end of speech'); ms('firstWordsMs', 'first words');
+  if (data.chars) parts.push(`${data.chars} chars`);
+  if (data.what) parts.push(`${data.what}${data.why ? ' (' + data.why + ')' : ''}${data.ms != null ? ' after ' + data.ms + ' ms' : ''}`);
+  if (data.transcript) parts.push(`"${String(data.transcript).slice(0, 160)}"`);
+  if (data.fallback) parts.push(`fallback → ${data.fallback}`);
+  if (data.error) parts.push(`ERROR ${data.error}`);
+  return { msg: parts.join(' · '), level: data.error ? 'error' : data.fallback ? 'warn' : '' };
+}
 
 function engine() { return C.load().liveEngine === 'livekit' ? 'LiveKit' : 'Custom'; }
 
@@ -22,12 +48,16 @@ function begin(text, source = '') {
     stt: pendingStt && Date.now() - pendingStt.atMs < 15000 ? strip(pendingStt) : null, brain: {}, tts: { chars: 0, sentences: 0 }, barge: [], timing: {} };
   pendingStt = null;
   clearTimeout(timer); timer = setTimeout(finish, 90000);
+  step('turn', 'start', `${cur.engine} · ${source || 'turn'} · "${cur.text.slice(0, 160)}"`);
+  if (cur.stt) step('stt', 'done', describe('stt', cur.stt).msg, describe('stt', cur.stt).level);
   return cur.id;
 }
 const strip = (o) => { const { atMs, ...rest } = o; return rest; };
 
 /** Something that ran, for the current turn: kind = stt | brain | tts | barge | timing. */
 function note(kind, data = {}) {
+  if (kind !== 'brain' || data.firstTokenMs != null || data.totalMs != null || data.error) { const d = describe(kind, data); if (d.msg) step(kind, data.firstTokenMs != null && data.totalMs == null ? 'first token' : data.firstAudioMs != null ? 'first audio' : data.totalMs != null ? 'end' : 'note', d.msg, d.level); }
+  else if (data.brain) step('brain', 'start', String(data.brain));
   if (kind === 'stt' && !cur) { pendingStt = { ...data, atMs: Date.now() }; return; }   // heard before the turn starts
   if (kind === 'stt' && cur && cur.stt && Date.now() - Date.parse(cur.at) > 2000) { pendingStt = { ...data, atMs: Date.now() }; return; }
   if (!cur) return;
@@ -46,6 +76,7 @@ function finish() {
   clearTimeout(timer);
   if (!cur) return;
   const rec = JSON.parse(JSON.stringify(cur), (k, v) => redact(v));
+  step('turn', 'end', `${rec.tts && rec.tts.chars ? rec.tts.chars + ' chars spoken · ' : ''}${rec.timing && rec.timing.speechEndToFirstAudioMs != null ? 'speech end → first audio ' + rec.timing.speechEndToFirstAudioMs + ' ms' : 'done'}`);
   cur = null;
   try {
     fs.appendFileSync(FILE(), JSON.stringify(rec) + '\n');
@@ -63,4 +94,4 @@ function last(n = 20) {
   return out.slice(-n);
 }
 
-module.exports = { begin, note, finish, last, redact };
+module.exports = { begin, note, finish, last, redact, step, bus, steps: () => ring.slice() };

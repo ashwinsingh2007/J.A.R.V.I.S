@@ -1023,3 +1023,12 @@ table.tl { width: 100%; border-collapse: collapse; font-size: 12px; }
 table.tl th { position: sticky; top: 0; background: var(--bg); text-align: left; font-weight: 600; color: var(--fg-muted); padding: 8px 10px; border-bottom: 1px solid var(--border); }
 table.tl td { padding: 8px 10px; border-bottom: 1px solid var(--border); vertical-align: top; }
 table.tl .bad { color: #c0392b; } table.tl .faint { font-size: 11px; }
+/* Settings › System › Live log: a terminal */
+.tl-term { height: 360px; overflow: auto; padding: 10px 12px; border-radius: 10px; background: #0e1013; color: #c9d1d9; font: 12px/1.55 ui-monospace, SFMono-Regular, Menlo, monospace; border: 1px solid rgba(255,255,255,.06); }
+.tl-l { display: grid; grid-template-columns: 96px 40px 52px 84px 1fr; gap: 8px; white-space: pre-wrap; word-break: break-word; }
+.tl-l.tl-start { margin-top: 8px; padding-top: 6px; border-top: 1px dashed rgba(255,255,255,.08); }
+.tl-t { color: #6e7681; } .tl-id { color: #6e7681; } .tl-p { color: #8b949e; }
+.tl-l.k-stt .tl-k { color: #79c0ff; } .tl-l.k-brain .tl-k { color: #d2a8ff; } .tl-l.k-tts .tl-k { color: #7ee787; } .tl-l.k-turn .tl-k { color: #f0f6fc; font-weight: 700; } .tl-l.k-barge .tl-k, .tl-l.k-timing .tl-k { color: #e3b341; }
+.tl-l.warn .tl-m { color: #e3b341; } .tl-l.error, .tl-l.error .tl-m { color: #ff7b72; } .tl-l.error { background: rgba(255,123,114,.06); }
+.tl-l.faint { display: block; color: #6e7681; }
+.tl-bar { display: flex; gap: 14px; justify-content: flex-end; margin-top: 6px; font-size: 12px; }
