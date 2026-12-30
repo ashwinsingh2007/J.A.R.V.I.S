@@ -27,7 +27,7 @@
 
   window.onYouTubeIframeAPIReady = () => {
     player = new YT.Player('p', {
-      width: 200, height: 113,
+      width: '100%', height: '100%',   // fills the visible mini-player (YouTube asks for at least 200×200)
       playerVars: { playsinline: 1, rel: 0, origin: location.origin },
       events: {
         onReady: () => { ready = true; tell({ ev: 'ready' }); const q = queued; queued = []; q.forEach(run); },

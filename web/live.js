@@ -1536,6 +1536,7 @@
   });
   function ytReport(error) { act('music:yt-page', { playing: yt.playing, index: yt.index, ...(error ? { error } : {}) }); }
   function ytState(st) {
+    { const h = document.getElementById('yt-host'); if (h) { const on = st === 1 || st === 2 || st === 3 || (st === 0 && yt.want); h.classList.toggle('on', on); h.setAttribute('aria-hidden', String(!on)); } }
     if (st === 0) { if (yt.want) ytNext(); return; }          // ended: the next song; after the last, the first again
     if (st === 1) yt.errors = 0;
     const playing = st === 1 || (st === 3 && yt.playing);    // buffering keeps "playing"
