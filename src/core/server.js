@@ -263,6 +263,7 @@ async function liveAction(name, msg = {}) {
       // The frontline picks the provider and its model (live-brains.js).
       if (patch.liveFrontline) Object.assign(patch, brains().frontlinePatch(patch.liveFrontline) || {});
       const brainChanged = 'brainProvider' in patch && patch.brainProvider !== cfg.brainProvider;
+      if (patch.liveFrontline && patch.liveFrontline !== cfg.liveFrontline) log(`settings: speech brain ${cfg.liveFrontline} -> ${patch.liveFrontline} (chosen in the window${msg.why ? ': ' + String(msg.why).slice(0, 60) : ''})`);
       setupSave(patch);
       Object.assign(cfg, C.load());
       liveSend();

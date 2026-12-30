@@ -1248,6 +1248,7 @@
   function jsessOpen(id) {
     jss.active = id || ''; act('jsess:active', { id: jss.active });
     if (jss.active) { act('jsess:get', { id: jss.active }); if (view !== 'talk') showView('talk'); setMode('chat', true); }
+    else if (!chatShown()) setMode('hud', true);   // back to Jarvis with the chat hidden: the orb, never a blank page
     renderSessChrome(); renderThread(); hudRead();
   }
   function renderSessChrome() {

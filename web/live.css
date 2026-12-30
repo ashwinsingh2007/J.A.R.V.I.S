@@ -939,3 +939,9 @@ html[data-mode="light"] .hud-read .hk, html[data-mode="light"] .hr-tl .hs { colo
 .gr-add input { flex: 1; min-width: 220px; }
 .c-heard.sending, #c-heard.sending { color: var(--accent); font-weight: 600; }
 .c-heard.sending::before, #c-heard.sending::before { content: ''; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); margin-right: 6px; animation: blink 1s infinite; vertical-align: middle; }
+/* Chat hidden never means a blank Talk page: the orb shows (outside a session's view), and a session's
+   view always shows its conversation. The input bar stays at the bottom. */
+#v-talk.no-chat:not(.in-session) .stage { display: flex; }
+#v-talk.no-chat.in-session .thread-wrap { display: flex; }
+#v-talk.no-chat.in-session .stage { display: none; }
+#v-talk .composer, #v-talk form#ask { margin-top: auto; }
