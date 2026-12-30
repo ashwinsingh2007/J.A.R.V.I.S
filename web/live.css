@@ -799,3 +799,64 @@ button.rc { cursor: pointer; } button.rc:hover { background: var(--hover); } but
 .rc .dot { grid-area: dot; align-self: start; margin-top: 5px; }
 .rc b { grid-area: name; } .rc small { grid-area: when; } .rc .faint { grid-area: msg; grid-column: auto; }
 .sess-body { margin-top: 18px; }
+
+/* ---------- The HUD (Talk): our own design. A radial backdrop, turning rings, readouts, scan lines ---------- */
+:root { --hud-shade: color-mix(in srgb, #000 74%, var(--accent) 6%); --hud-line: color-mix(in srgb, var(--accent) 75%, #fff 25%); --hud-text: color-mix(in srgb, var(--fg) 78%, var(--accent) 22%); }
+html[data-mode="light"] { --hud-shade: color-mix(in srgb, var(--fg) 30%, var(--bg)); --hud-line: var(--accent); --hud-text: color-mix(in srgb, var(--fg) 85%, var(--accent) 15%); }
+.talk .stage { position: relative; isolation: isolate; }
+/* Darkest right behind the HUD, fading into the theme's background */
+.talk .stage::before { content: ''; position: absolute; z-index: -1; left: 50%; top: 50%; width: min(150%, 130vh); aspect-ratio: 1; transform: translate(-50%, -52%);
+  background: radial-gradient(closest-side, var(--hud-shade) 0%, color-mix(in srgb, var(--hud-shade) 78%, transparent) 30%, color-mix(in srgb, var(--hud-shade) 35%, transparent) 58%, transparent 100%);
+  filter: blur(18px); pointer-events: none; }
+.hud { position: relative; width: min(100%, 64vh); aspect-ratio: 1; max-height: 100%; min-height: 0; --lvl: 0; --spin: 1; }
+.hud > canvas#orb { position: absolute; inset: 13%; width: 74%; height: 74%; }
+.stage .hud canvas { aspect-ratio: auto; max-height: none; }
+.hud-rings { position: absolute; inset: 0; pointer-events: none; }
+.hr { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; will-change: transform; transition: opacity .6s ease, transform .6s ease; }
+.hr path, .hr circle { fill: none; stroke: var(--hud-line); vector-effect: non-scaling-stroke; }
+.hr .thin { stroke-width: 1; opacity: .28; } .hr .dim { opacity: .18; }
+.hr .tick { stroke-width: 1; opacity: .5; } .hr .tick.dim { opacity: .3; }
+.hr .seg { stroke-width: 2.4; stroke-linecap: round; opacity: .75; }
+.hr .bracket { stroke-width: 3; stroke-linecap: butt; opacity: .85; }
+.hr .lvl { stroke-width: 6; stroke-dasharray: 1.2 3.2; opacity: calc(.18 + var(--lvl) * .8); transform: scale(calc(1 + var(--lvl) * .07)); transform-origin: 0 0; transition: transform .09s linear, opacity .09s linear; }
+.hr .sweep { stroke-width: 2; opacity: 0; transition: opacity .5s ease; }
+.hr-a { animation: hud-rot 140s linear infinite; }
+.hr-b { animation: hud-rot 46s linear infinite reverse; }
+.hr-d { animation: hud-rot 28s linear infinite; }
+.hr-e { animation: hud-rot 5s linear infinite; }
+@keyframes hud-rot { to { transform: rotate(360deg); } }
+/* States: how it moves and glows, smoothly */
+.hud[data-state="listening"] .hr-c { filter: drop-shadow(0 0 6px var(--hud-line)); }
+.hud[data-state="listening"] .hr .sweep { opacity: .55; }
+.hud[data-state="thinking"] .hr-b { animation-duration: 9s; } .hud[data-state="thinking"] .hr-d { animation-duration: 5s; }
+.hud[data-state="thinking"] .hr .sweep { opacity: .9; } .hud[data-state="thinking"] .hr-e { animation-duration: 1.6s; }
+.hud[data-state="speaking"] .hr .lvl { animation: hud-talk .42s ease-in-out infinite alternate; }
+@keyframes hud-talk { from { opacity: .3; transform: scale(1.005); } to { opacity: .85; transform: scale(1.055); } }
+.hud[data-state="muted"] .hr, .hud[data-state="booting"] .hr { opacity: .35; }
+.hud[data-state="error"] .hr .seg, .hud[data-state="error"] .hr .bracket { stroke: #d9534f; }
+/* Scan lines and a slow scan band, inside the ring only */
+.hud::after { content: ''; position: absolute; inset: 6%; border-radius: 50%; pointer-events: none; opacity: .5;
+  background: repeating-linear-gradient(0deg, transparent 0 3px, color-mix(in srgb, var(--hud-line) 9%, transparent) 3px 4px);
+  -webkit-mask: radial-gradient(closest-side, #000 60%, transparent); mask: radial-gradient(closest-side, #000 60%, transparent); }
+.hud-scan { position: absolute; inset: 6%; border-radius: 50%; overflow: hidden; pointer-events: none; }
+.hud-scan::before { content: ''; position: absolute; left: 0; right: 0; height: 18%; top: -20%;
+  background: linear-gradient(180deg, transparent, color-mix(in srgb, var(--hud-line) 16%, transparent), transparent); animation: hud-scan 6s ease-in-out infinite; }
+@keyframes hud-scan { 0% { transform: translateY(0); } 100% { transform: translateY(650%); } }
+/* Readouts at the four corners */
+.hud-read { position: absolute; display: flex; flex-direction: column; gap: 3px; font: 500 10.5px/1.35 ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: .08em; color: var(--hud-text); text-transform: uppercase; min-width: 120px; pointer-events: none; }
+.hud-read b { font-weight: 700; color: var(--fg); } .hud-read .warn { color: #d9534f; }
+.hud-read .hk { font-size: 9.5px; letter-spacing: .18em; color: var(--accent); opacity: .9; padding-bottom: 3px; border-bottom: 1px solid color-mix(in srgb, var(--hud-line) 35%, transparent); margin-bottom: 2px; }
+.hud-read .hd { opacity: .65; }
+.hr-tl { left: -6%; top: 2%; } .hr-tr { right: -6%; top: 2%; text-align: right; align-items: flex-end; }
+.hr-bl { left: -6%; bottom: 2%; } .hr-br { right: -6%; bottom: 2%; text-align: right; align-items: flex-end; }
+.hr-tl b { font-size: 22px; letter-spacing: .04em; } .hr-tl b small { font-size: 12px; opacity: .55; }
+.hr-tl .hs { margin-top: 4px; color: var(--accent); letter-spacing: .2em; }
+.hud-read .hb { display: inline-block; width: 54px; height: 3px; margin-left: 6px; vertical-align: middle; background: color-mix(in srgb, var(--hud-line) 18%, transparent); border-radius: 2px; overflow: hidden; }
+.hud-read .hb > i { display: block; height: 100%; background: var(--hud-line); transition: width .8s ease; }
+button.hud-read { all: unset; position: absolute; display: flex; flex-direction: column; gap: 3px; font: 500 10.5px/1.35 ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: .08em; text-transform: uppercase; color: var(--hud-text); cursor: pointer; pointer-events: auto; text-align: right; align-items: flex-end; min-width: 120px; padding: 4px; border-radius: 6px; }
+button.hud-read:hover { background: color-mix(in srgb, var(--hud-line) 10%, transparent); }
+button.hud-read:focus-visible { outline: 2px solid var(--accent); }
+@container (max-width: 640px) { .hud-read { display: none; } }
+@media (max-width: 900px) { .hud-read { display: none; } }
+@media (prefers-reduced-motion: reduce) { .hr, .hud-scan::before, .hr .lvl { animation: none !important; } }
+button.hud-read.hr-br { right: -6%; bottom: 2%; }

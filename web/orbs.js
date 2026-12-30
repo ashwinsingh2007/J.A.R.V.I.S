@@ -127,7 +127,7 @@
       const g = new THREE.Group(); g.add(new THREE.LineLoop(arcGeometry(r, 0, Math.PI * 2, 160), m));
       g.add(new THREE.Line(arcGeometry(r + 0.025, 0, 1.2, 40), m)); g.rotation.set(rx, ry, 0); hand.add(g);
     });
-    add(hand);
+    // Not added: the two extra rings for tasks elsewhere are gone (the HUD's readouts show sessions).
 
     const boot = { t: 0, done: false };
     let spinA = 0, colour = new THREE.Color(), ringCol = new THREE.Color(), coreCol = new THREE.Color();

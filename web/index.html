@@ -99,7 +99,15 @@
         <button class="btn soft brain-chip" id="brain-chip" type="button">Speech brain: <strong id="brain-name">Claude Code</strong></button>
       </div>
       <div class="stage">
-        <canvas id="orb" aria-label="Jarvis" role="img"></canvas>
+        <div class="hud" id="hud" data-state="idle">
+          <div class="hud-rings" id="hud-rings" aria-hidden="true"></div>
+          <canvas id="orb" aria-label="Jarvis" role="img"></canvas>
+          <div class="hud-scan" aria-hidden="true"></div>
+          <div class="hud-read hr-tl" id="hud-time" aria-hidden="true"></div>
+          <div class="hud-read hr-tr" id="hud-sys" aria-hidden="true"></div>
+          <div class="hud-read hr-bl" id="hud-net" aria-hidden="true"></div>
+          <button type="button" class="hud-read hr-br" id="hud-sess" data-go="sessions" title="Open Sessions"></button>
+        </div>
         <div class="status" id="status" aria-live="polite">Starting…</div>
       </div>
       <div class="thread-wrap">

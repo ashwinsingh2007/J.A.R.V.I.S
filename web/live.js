@@ -1208,6 +1208,49 @@
   // ---------- main window ----------
   let view = 'home', setSection = 'voice';
   const SET_SECTIONS = [['voice', 'Voice'], ['listening', 'Listening'], ['frontline', 'Speech brain'], ['agents', 'Harness agents'], ['deskbridge', 'DeskBridge'], ['appearance', 'Appearance'], ['hud', 'HUD'], ['permissions', 'Permissions'], ['system', 'System']];
+  // ---------- The HUD around the orb: rings that turn and answer the voice, live readouts ----------
+  // SVG layers rotated by CSS (each its own compositor layer, so it stays cheap); the mic level and the
+  // state only set a CSS variable and an attribute. Readouts: time, this Mac, the network, the sessions.
+  (function buildHud() {
+    const el = $('hud-rings'); if (!el) return;
+    const P = (r, a) => [Math.cos(a) * r, Math.sin(a) * r].map((v) => v.toFixed(2)).join(' ');
+    const arc = (r, a0, a1) => `M ${P(r, a0)} A ${r} ${r} 0 ${a1 - a0 > Math.PI ? 1 : 0} 1 ${P(r, a1)}`;
+    const ticks = (r, n, long, len) => Array.from({ length: n }, (_, i) => { const a = (i / n) * Math.PI * 2, l = i % long ? len : len * 2.4; return `M ${P(r, a)} L ${P(r - l, a)}`; }).join(' ');
+    const deg = Math.PI / 180;
+    const svg = (cls, body) => `<svg class="hr ${cls}" viewBox="-100 -100 200 200">${body}</svg>`;
+    el.innerHTML = [
+      svg('hr-a', `<circle r="97" class="thin"/><path d="${ticks(96, 120, 10, 2.2)}" class="tick"/>`),
+      svg('hr-b', [[0, 52], [64, 118], [130, 200], [214, 262], [276, 340]].map(([a, b]) => `<path d="${arc(90, a * deg, b * deg)}" class="seg"/>`).join('') + `<path d="${ticks(86.5, 72, 6, 1.4)}" class="tick dim"/>`),
+      svg('hr-c', `<circle r="82" class="lvl"/>`),
+      svg('hr-d', [0, 90, 180, 270].map((a) => `<path d="${arc(76, (a - 14) * deg, (a + 14) * deg)}" class="bracket"/>`).join('') + `<circle r="72" class="thin dim"/>`),
+      svg('hr-e', `<path d="${arc(93.5, 0, 38 * deg)}" class="sweep"/><path d="${arc(93.5, 180 * deg, 218 * deg)}" class="sweep"/>`),
+    ].join('');
+  })();
+  let hudLvl = 0, hudTimer = 0;
+  function hudLevel(v) { hudLvl = Math.max(v, hudLvl * 0.6); const h = $('hud'); if (h) h.style.setProperty('--lvl', hudLvl.toFixed(2)); }
+  const HUD_STATE = { idle: 'STANDING BY', listening: 'LISTENING', thinking: 'THINKING', speaking: 'SPEAKING', muted: 'MIC OFF', error: 'ATTENTION', booting: 'STARTING' };
+  function hudState() { const h = $('hud'); if (h) h.dataset.state = jState; hudRead(); }
+  function hudRead() {
+    if (!$('hud') || view !== 'talk') return;
+    const d = new Date(), pad = (n) => String(n).padStart(2, '0');
+    $('hud-time').innerHTML = `<b>${pad(d.getHours())}:${pad(d.getMinutes())}<small>:${pad(d.getSeconds())}</small></b><span>${esc(d.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' }).toUpperCase())}</span><span class="hs">${HUD_STATE[jState] || jState.toUpperCase()}</span>`;
+    const s = sys || {}, gb = (b) => (b / 1073741824).toFixed(1);
+    const memPct = s.mem && s.mem.total ? Math.round((s.mem.used / s.mem.total) * 100) : null;
+    const bar = (p) => `<i class="hb"><i style="width:${Math.max(2, Math.min(100, p || 0))}%"></i></i>`;
+    $('hud-sys').innerHTML = `<span class="hk">SYSTEM</span><span>CPU <b>${s.cpu != null ? Math.round(s.cpu) + '%' : '··'}</b>${bar(s.cpu)}</span><span>MEM <b>${memPct != null ? memPct + '%' : '··'}</b>${bar(memPct)}</span>${s.mem ? `<span class="hd">${gb(s.mem.used)} / ${gb(s.mem.total)} GB</span>` : ''}`;
+    const n = s.net || {}, bat = s.battery;
+    $('hud-net').innerHTML = `<span class="hk">LINK</span><span>${n.online === false ? '<b class="warn">OFFLINE</b>' : '<b>ONLINE</b>'}${n.wifi && n.wifi.name ? ' · ' + esc(n.wifi.name) : ''}</span>${n.ip ? `<span class="hd">${esc(n.ip)}</span>` : ''}${bat ? `<span>PWR <b>${bat.pct}%</b>${bat.ac ? ' · AC' : ''}</span>` : ''}`;
+    const working = sessions.filter((x) => x.status === 'working').length;
+    $('hud-sess').innerHTML = `<span class="hk">SESSIONS</span><span><b>${sessions.length}</b> session${sessions.length === 1 ? "" : "s"}${working ? ` · <b>${working}</b> working` : ''}</span><span class="hd">${approvals.length ? `<b class="warn">${approvals.length} need you</b>` : 'Open Sessions →'}</span>`;
+  }
+  function hudOn(on) {
+    clearInterval(hudTimer); hudTimer = 0;
+    if (!on) return;
+    hudRead(); act('live:sysinfo');
+    let n = 0;
+    hudTimer = setInterval(() => { hudRead(); if (++n % 4 === 0) act('live:sysinfo'); if (hudLvl > 0.01) hudLevel(0); }, 1000);
+  }
+
   // ---------- Music: the server keeps the stations; this window plays them ----------
   const mu = { state: null, search: null, audio: null, base: 0.3 };
   function musicAudio() {
@@ -1258,6 +1301,7 @@
     document.querySelectorAll('.rail a[data-view]:not(.rail-logo)').forEach((a) => a.classList.toggle('on', a.dataset.view === v));
     for (const id of ['home', 'talk', 'sessions', 'history', 'system', 'music', 'settings']) $('v-' + id).hidden = id !== v;
     if (v === 'music') { act('music:get'); renderMusic(); }
+    hudOn(v === 'talk');
     clearInterval(sysTimer); sysTimer = null;
     if (v === 'system') { renderSys(); act('live:sysinfo'); act('live:apps'); sysTimer = setInterval(() => act('live:sysinfo'), 3000); if (!disk.started) diskScan(); }
     // The activity panel belongs to Home and Talk; the other pages use the full width.
@@ -1410,7 +1454,7 @@
     wk.setAttribute('aria-pressed', String(wakeOn));
     const tip = st === 'error' ? w.error : wakeOn ? 'Listening for “Jarvis”. Click to stop.' : 'Not listening for “Jarvis”. Click to turn it on.';
     wk.dataset.tip = tip; wk.setAttribute('aria-label', tip);
-    if (w.level !== undefined) { const lvl = Math.min(1, w.level * 1.6).toFixed(2); $('live-btn').style.setProperty('--lvl', lvl); wk.style.setProperty('--lvl', lvl); }
+    if (w.level !== undefined) { const lvl = Math.min(1, w.level * 1.6).toFixed(2); $('live-btn').style.setProperty('--lvl', lvl); wk.style.setProperty('--lvl', lvl); hudLevel(+lvl); }
     const i = $('ask-input');
     if (document.activeElement !== i || !i.value) i.placeholder = voiceHint(w);
     const h = $('c-heard');
@@ -1439,7 +1483,7 @@
   const STATUS = { booting: 'Starting…', idle: 'Say “Jarvis” to talk', listening: 'Listening…', thinking: 'Thinking…', speaking: 'Speaking…', muted: 'Microphone off', error: 'Something went wrong' };
   function setState(s) {
     jState = s || 'idle';
-    musicDuck();
+    musicDuck(); hudState();
     for (const id of ['orb', 'mini-orb', 'panel-orb']) if (orbs[id]) orbs[id].setState(jState);
     $('status').innerHTML = esc(jState === 'idle' ? idleText() : STATUS[jState] || '');
     $('m-st').textContent = (STATUS[jState] || '').replace(/ —.*/, '');
@@ -1731,7 +1775,7 @@
         case 'autostart': autostart = e; rerenderPanes(); break;
         case 'deskbridge': { const was = !!dbs.pairing; dbs = { ...e, checked: true, asked: true, hasToken: e.paired || /no longer knows/.test(e.message || '') }; renderSessDb(); if (!vals.onboarded && STEPS[step] === 'DeskBridge') renderOnboarding(); else if (view === 'settings' && (setSection === 'deskbridge' || setSection === 'agents')) renderSettings(); else if (was !== !!dbs.pairing) dbTick(); break; }
         case 'disk': diskEvent(e); break;
-        case 'sysinfo': sys = e; if (view === 'system') { renderSys(); renderFixTop(); } break;
+        case 'sysinfo': sys = e; if (view === 'system') { renderSys(); renderFixTop(); } if (view === 'talk') hudRead(); break;
         case 'apps': disk.apps = e.items || []; renderApps(); break;
         case 'live-brain': brainTest[e.id] = e; brainNews(e.id); if (modal && modal.kind === 'model') renderModal(); { const fb = FRONT.find((x) => 'front:' + x.id === e.id); if (fb && e.models) document.querySelectorAll(`[data-b="${e.id}"] .sel-sum`).forEach((el) => { el.outerHTML = modelSum(fb); }); } break;
         case 'live-restart': health('Restart Jarvis to use the new speech brain (Settings → System)', true); break;
@@ -1776,8 +1820,8 @@
           openId = null; break;
         }
         case 'live-picked': { const i = $('ask-input'); i.value = (i.value ? i.value + ' ' : '') + (e.paths || []).join(' '); i.focus(); break; }
-        case 'mic': for (const id of ['orb', 'mini-orb', 'panel-orb']) if (orbs[id]) orbs[id].mic(e.level); break;
-        case 'voice': for (const id of ['orb', 'mini-orb', 'panel-orb']) if (orbs[id]) orbs[id].voice(e.level); break;
+        case 'mic': for (const id of ['orb', 'mini-orb', 'panel-orb']) if (orbs[id]) orbs[id].mic(e.level); hudLevel(Math.min(1, (+e.level || 0) * 1.6)); break;
+        case 'voice': for (const id of ['orb', 'mini-orb', 'panel-orb']) if (orbs[id]) orbs[id].voice(e.level); hudLevel(Math.min(1, +e.level || 0)); break;
         case 'sessions': sessions = Array.isArray(e.data) ? e.data : []; renderSessions(); break;
         case 'music': mu.state = e; renderMusic(); break;
         case 'music-cmd': musicCmd(e); break;
