@@ -5,7 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Jarvis · a voice assistant that runs on the AI agents you already use</title>
 <meta name="description" content="Jarvis is a free, open-source voice assistant for your Mac or PC. It answers out loud in about a second and hands real work to Claude Code, Codex, Gemini CLI and your other coding agents.">
-<meta name="theme-color" content="#0b0504">
+<meta name="theme-color" content="#0b0504" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#fbf5ee" media="(prefers-color-scheme: light)">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Jarvis">
 <meta property="og:title" content="Jarvis: a voice assistant for the AI agents you already use">
@@ -29,21 +30,64 @@
 </script>
 <style>
   /* Jarvis's Classic light theme: warm ivory, a clay accent, serif headings, hairlines. */
-  /* The app's Stark theme (dark): near-black with a red glow, gold accent (web/looks.css). */
+  /* The app's Stark theme (web/looks.css), dark and light. It follows the system; the toggle overrides it. */
   :root {
     --bg: #0b0504; --bg-soft: #120705; --raised: #170906;
     --fg: #ffe8cf; --muted: #c9946a; --faint: #a67b5e;
     --line: rgba(255, 178, 64, 0.16); --line-strong: rgba(255, 178, 64, 0.3);
-    --accent: #ffb240; --accent-strong: #ffb240; --accent-soft: rgba(255, 178, 64, 0.12); --red: #b22218;
+    --accent: #ffb240; --accent-strong: #ffb240; --accent-soft: rgba(255, 178, 64, 0.12); --on-accent: #1f0c00; --accent-hover: #ffc266;
+    --glow: 0 0 24px -6px rgba(255, 178, 64, 0.55); --em-glow: 0 0 28px rgba(255, 178, 64, 0.35);
+    --body-bg: radial-gradient(ellipse 80% 50% at 50% 0%, rgba(170, 40, 20, 0.22), transparent 70%), linear-gradient(180deg, #120605, #0b0504 40%, #070303);
+    --hero-glow: radial-gradient(55% 55% at 76% 35%, rgba(178, 34, 24, 0.28), transparent 70%);
+    --cta-glow: radial-gradient(50% 70% at 50% 100%, rgba(178, 34, 24, 0.3), transparent 70%);
+    --top-bg: rgba(11, 5, 4, 0.78); --soft-bg: rgba(40, 12, 6, 0.35); --card-bg: rgba(255, 178, 64, 0.05); --ghost-bg: rgba(255, 178, 64, 0.06);
+    --bar-bg: #1a0c08; --bar-dot: #3a2018; --pre-bg: #070303; --pre-fg: #ffe8cf; --pre-c: #a67b5e;
+    --free-fg: #b9e39b; --free-bg: rgba(140, 200, 110, .08); --free-line: rgba(140, 200, 110, .35);
     --stage: radial-gradient(110% 90% at 50% 0%, rgba(170, 40, 20, 0.35) 0%, rgba(40, 12, 6, 0.6) 55%, #0e0605 100%);
     --window-shadow: 0 30px 70px -28px rgba(0, 0, 0, 0.9), 0 0 0 1px rgba(255, 178, 64, 0.14);
     --serif: ui-serif, "New York", "Source Serif 4", Georgia, serif;
     --sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", Inter, "Segoe UI", system-ui, sans-serif;
     --mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+    color-scheme: dark;
+  }
+  /* Stark light: warm paper, workshop red. */
+  html[data-theme="light"] {
+    --bg: #fbf5ee; --bg-soft: #ffffff; --raised: #ffffff;
+    --fg: #2b0f0a; --muted: #7d554a; --faint: #8c6a60;
+    --line: rgba(178, 34, 24, 0.16); --line-strong: rgba(178, 34, 24, 0.3);
+    --accent: #b22218; --accent-strong: #b22218; --accent-soft: rgba(178, 34, 24, 0.1); --on-accent: #ffffff; --accent-hover: #951b13;
+    --glow: 0 8px 20px -10px rgba(178, 34, 24, 0.6); --em-glow: none;
+    --body-bg: radial-gradient(ellipse 80% 50% at 50% 0%, rgba(178, 34, 24, 0.07), transparent 70%), linear-gradient(180deg, #fdf9f4, #f6ece1);
+    --hero-glow: radial-gradient(55% 55% at 76% 35%, rgba(178, 34, 24, 0.1), transparent 70%);
+    --cta-glow: radial-gradient(50% 70% at 50% 100%, rgba(178, 34, 24, 0.1), transparent 70%);
+    --top-bg: rgba(251, 245, 238, 0.86); --soft-bg: rgba(178, 34, 24, 0.035); --card-bg: rgba(255, 255, 255, 0.7); --ghost-bg: rgba(255, 255, 255, 0.7);
+    --bar-bg: #f1e7dd; --bar-dot: #dccbbd; --pre-bg: #2b0f0a; --pre-fg: #fbf5ee; --pre-c: #c9a89c;
+    --free-fg: #3f5a2d; --free-bg: rgba(94, 125, 70, .08); --free-line: rgba(94, 125, 70, .35);
+    --stage: radial-gradient(110% 90% at 50% 0%, #f6d9cf 0%, #f3e6da 50%, #efe4d8 100%);
+    --window-shadow: 0 30px 60px -28px rgba(90, 30, 20, 0.4), 0 0 0 1px rgba(0, 0, 0, 0.06);
+    color-scheme: light;
+  }
+  @media (prefers-color-scheme: light) {
+  html:not([data-theme="dark"]) {
+    --bg: #fbf5ee; --bg-soft: #ffffff; --raised: #ffffff;
+    --fg: #2b0f0a; --muted: #7d554a; --faint: #8c6a60;
+    --line: rgba(178, 34, 24, 0.16); --line-strong: rgba(178, 34, 24, 0.3);
+    --accent: #b22218; --accent-strong: #b22218; --accent-soft: rgba(178, 34, 24, 0.1); --on-accent: #ffffff; --accent-hover: #951b13;
+    --glow: 0 8px 20px -10px rgba(178, 34, 24, 0.6); --em-glow: none;
+    --body-bg: radial-gradient(ellipse 80% 50% at 50% 0%, rgba(178, 34, 24, 0.07), transparent 70%), linear-gradient(180deg, #fdf9f4, #f6ece1);
+    --hero-glow: radial-gradient(55% 55% at 76% 35%, rgba(178, 34, 24, 0.1), transparent 70%);
+    --cta-glow: radial-gradient(50% 70% at 50% 100%, rgba(178, 34, 24, 0.1), transparent 70%);
+    --top-bg: rgba(251, 245, 238, 0.86); --soft-bg: rgba(178, 34, 24, 0.035); --card-bg: rgba(255, 255, 255, 0.7); --ghost-bg: rgba(255, 255, 255, 0.7);
+    --bar-bg: #f1e7dd; --bar-dot: #dccbbd; --pre-bg: #2b0f0a; --pre-fg: #fbf5ee; --pre-c: #c9a89c;
+    --free-fg: #3f5a2d; --free-bg: rgba(94, 125, 70, .08); --free-line: rgba(94, 125, 70, .35);
+    --stage: radial-gradient(110% 90% at 50% 0%, #f6d9cf 0%, #f3e6da 50%, #efe4d8 100%);
+    --window-shadow: 0 30px 60px -28px rgba(90, 30, 20, 0.4), 0 0 0 1px rgba(0, 0, 0, 0.06);
+    color-scheme: light;
+  }
   }
   * { box-sizing: border-box; }
-  html { scroll-behavior: smooth; color-scheme: dark; }
-  body { margin: 0; background: radial-gradient(ellipse 80% 50% at 50% 0%, rgba(170, 40, 20, 0.22), transparent 70%), linear-gradient(180deg, #120605, #0b0504 40%, #070303) fixed; background-color: var(--bg); color: var(--fg); font: 15px/1.65 var(--sans); -webkit-font-smoothing: antialiased; }
+  html { scroll-behavior: smooth; }
+  body { margin: 0; background: var(--body-bg) fixed; background-color: var(--bg); color: var(--fg); font: 15px/1.65 var(--sans); -webkit-font-smoothing: antialiased; }
   ::selection { background: var(--accent-soft); }
   a { color: inherit; }
   img { max-width: 100%; display: block; }
@@ -51,7 +95,7 @@
   .narrow { max-width: 760px; }
 
   /* Top bar */
-  .top { position: sticky; top: 0; z-index: 10; background: rgba(11, 5, 4, 0.78); backdrop-filter: saturate(1.4) blur(14px); border-bottom: 1px solid var(--line); }
+  .top { position: sticky; top: 0; z-index: 10; background: var(--top-bg); backdrop-filter: saturate(1.4) blur(14px); border-bottom: 1px solid var(--line); }
   .top .wrap { display: flex; align-items: center; gap: 28px; height: 60px; }
   .brand { display: flex; align-items: center; gap: 10px; font-weight: 650; text-decoration: none; letter-spacing: -0.01em; }
   .brand img { width: 28px; height: 28px; border-radius: 7px; }
@@ -63,23 +107,23 @@
   /* Buttons */
   .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 44px; padding: 0 22px; border-radius: 999px; font: 600 15px var(--sans); text-decoration: none; white-space: nowrap; transition: transform .15s, background .15s; }
   .btn:hover { transform: translateY(-1px); }
-  .btn.primary { background: var(--accent); color: #1f0c00; box-shadow: 0 0 24px -6px rgba(255, 178, 64, 0.55); }
-  .btn.primary:hover { background: #ffc266; }
-  .btn.ghost { background: rgba(255, 178, 64, 0.06); border: 1px solid var(--line-strong); color: var(--fg); }
+  .btn.primary { background: var(--accent); color: var(--on-accent); box-shadow: var(--glow); }
+  .btn.primary:hover { background: var(--accent-hover); }
+  .btn.ghost { background: var(--ghost-bg); border: 1px solid var(--line-strong); color: var(--fg); }
   .btn.sm { height: 34px; padding: 0 16px; font-size: 13.5px; }
 
   /* Type */
   .eyebrow { font-size: 11.5px; font-weight: 650; letter-spacing: 0.18em; text-transform: uppercase; color: var(--accent-strong); margin: 0 0 14px; }
   h1, h2, h3 { font-family: var(--serif); font-weight: 500; letter-spacing: -0.02em; margin: 0; }
   h1 { font-size: clamp(2.5rem, 5.4vw, 4rem); line-height: 1.04; text-wrap: balance; }
-  h1 em, h2 em { font-style: italic; color: var(--accent); text-shadow: 0 0 28px rgba(255, 178, 64, 0.35); }
+  h1 em, h2 em { font-style: italic; color: var(--accent); text-shadow: var(--em-glow); }
   h2 { font-size: clamp(1.9rem, 3.4vw, 2.6rem); line-height: 1.1; text-wrap: balance; }
   h3 { font-size: 1.45rem; letter-spacing: -0.01em; }
   .lead { font-size: 1.12rem; color: var(--muted); max-width: 36rem; margin: 22px 0 0; }
   .muted { color: var(--muted); } .faint { color: var(--faint); font-size: 13.5px; }
 
   /* Hero */
-  .hero { padding: 72px 0 88px; background: radial-gradient(55% 55% at 76% 35%, rgba(178, 34, 24, 0.28), transparent 70%); }
+  .hero { padding: 72px 0 88px; background: var(--hero-glow); }
   .hero .wrap { display: grid; grid-template-columns: minmax(0, .85fr) minmax(0, 1.15fr); gap: 56px; align-items: center; }
   .hero .acts { display: flex; gap: 12px; margin-top: 30px; flex-wrap: wrap; }
   .hero .meta { margin-top: 20px; font-size: 13.5px; color: var(--faint); }
@@ -88,16 +132,16 @@
   /* Screenshot on a tinted stage, in a window frame */
   .stage { background: var(--stage); border: 1px solid var(--line); border-radius: 22px; padding: clamp(14px, 3vw, 34px); }
   .win { border-radius: 12px; overflow: hidden; box-shadow: var(--window-shadow); background: var(--bg); }
-  .win .bar { height: 26px; background: #1a0c08; border-bottom: 1px solid var(--line); display: flex; align-items: center; gap: 6px; padding: 0 10px; }
-  .win .bar i { width: 10px; height: 10px; border-radius: 50%; background: #3a2018; }
+  .win .bar { height: 26px; background: var(--bar-bg); border-bottom: 1px solid var(--line); display: flex; align-items: center; gap: 6px; padding: 0 10px; }
+  .win .bar i { width: 10px; height: 10px; border-radius: 50%; background: var(--bar-dot); }
   .win img { width: 100%; height: auto; }
-  .win.dark .bar { background: #1b2228; border-color: rgba(255, 255, 255, .06); } .win.dark .bar i { background: #34404a; }
+  
 
   /* Sections */
   section { border-top: 1px solid var(--line); padding: 96px 0; scroll-margin-top: 60px; }
   .title { text-align: center; max-width: 46rem; margin: 0 auto 56px; }
   .title .lead { margin-left: auto; margin-right: auto; }
-  .soft { background: rgba(40, 12, 6, 0.35); }
+  .soft { background: var(--soft-bg); }
 
   /* How it works */
   .steps { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(3, 1fr); }
@@ -119,7 +163,7 @@
 
   /* Engines and cards */
   .cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
-  .card { background: rgba(255, 178, 64, 0.05); border: 1px solid var(--line); border-radius: 16px; padding: 24px; }
+  .card { background: var(--card-bg); border: 1px solid var(--line); border-radius: 16px; padding: 24px; }
   .card h3 { font-size: 1.25rem; } .card p { color: var(--muted); margin: 10px 0 0; font-size: 14.5px; }
   .card .tag { display: inline-block; font-size: 10.5px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--accent-strong); background: var(--accent-soft); border-radius: 999px; padding: 3px 9px; margin-left: 6px; vertical-align: 3px; font-family: var(--sans); }
   .card.dim { opacity: .62; }
@@ -130,8 +174,8 @@
   .prov > div { padding: 18px 0; border-bottom: 1px solid var(--line); }
   .prov .k { font-weight: 650; } .prov .k small { display: block; font-weight: 400; color: var(--faint); font-size: 13px; }
   .chips { display: flex; flex-wrap: wrap; gap: 8px; }
-  .chip { font-size: 13.5px; padding: 4px 12px; border-radius: 999px; border: 1px solid var(--line); background: rgba(255, 178, 64, .05); }
-  .chip.free { border-color: rgba(140, 200, 110, .35); color: #b9e39b; background: rgba(140, 200, 110, .08); }
+  .chip { font-size: 13.5px; padding: 4px 12px; border-radius: 999px; border: 1px solid var(--line); background: var(--card-bg); }
+  .chip.free { border-color: var(--free-line); color: var(--free-fg); background: var(--free-bg); }
   @media (max-width: 700px) { .prov { grid-template-columns: 1fr; } .prov .k { border-bottom: 0; padding-bottom: 4px; } }
 
   /* Two shots side by side */
@@ -140,8 +184,8 @@
   @media (max-width: 860px) { .pair { grid-template-columns: 1fr; } }
 
   /* Install */
-  pre { background: #070303; border: 1px solid var(--line); color: #ffe8cf; border-radius: 14px; padding: 20px 22px; overflow: auto; font: 13.5px/1.7 var(--mono); margin: 0; }
-  pre .c { color: #8a887f; }
+  pre { background: var(--pre-bg); border: 1px solid var(--line); color: var(--pre-fg); border-radius: 14px; padding: 20px 22px; overflow: auto; font: 13.5px/1.7 var(--mono); margin: 0; }
+  pre .c { color: var(--pre-c); }
   .req { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin: 0 0 26px; }
 
   /* FAQ */
@@ -154,12 +198,20 @@
   details p { color: var(--muted); margin: 10px 0 0; }
 
   /* Call to action and footer */
-  .cta { text-align: center; padding: 104px 0; background: radial-gradient(50% 70% at 50% 100%, rgba(178, 34, 24, 0.3), transparent 70%); }
+  .cta { text-align: center; padding: 104px 0; background: var(--cta-glow); }
   .cta .acts { display: flex; gap: 12px; justify-content: center; margin-top: 28px; flex-wrap: wrap; }
   footer { border-top: 1px solid var(--line); padding: 32px 0 44px; font-size: 13.5px; color: var(--faint); }
   footer .wrap { display: flex; flex-wrap: wrap; gap: 14px 28px; justify-content: space-between; }
   footer nav { display: flex; gap: 20px; } footer a { text-decoration: none; } footer a:hover { color: var(--fg); }
 
+  /* One screenshot per theme. */
+  .th-light { display: none !important; }
+  html[data-theme="light"] .th-light { display: block !important; } html[data-theme="light"] .th-dark { display: none !important; }
+  @media (prefers-color-scheme: light) { html:not([data-theme="dark"]) .th-light { display: block !important; } html:not([data-theme="dark"]) .th-dark { display: none !important; } }
+  /* The theme toggle: Auto, Light, Dark. */
+  .theme-btn { height: 34px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--line-strong); background: var(--ghost-bg); color: var(--fg); font: 600 13px var(--sans); cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+  .theme-btn:hover { border-color: var(--accent); }
+  .orb-row video { box-shadow: 0 0 0 1px var(--line); }
   /* Orb showcase */
   .orbs { display: flex; flex-direction: column; gap: 34px; }
   .orb-row { display: grid; grid-template-columns: 150px repeat(3, 1fr); gap: 18px; align-items: center; }
@@ -175,6 +227,7 @@
     }
   }
 </style>
+<script>try { const t = localStorage.getItem('jarvis-site-theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch {}</script>
 </head>
 <body>
 
@@ -189,6 +242,7 @@
       <a href="#faq">FAQ</a>
       <a class="keep" href="https://github.com/ashwinsingh2007/J.A.R.V.I.S">GitHub</a>
     </nav>
+    <button type="button" class="theme-btn" id="theme-btn" aria-label="Theme: follows the system">◐ Auto</button>
     <a class="btn primary sm" href="#install">Install</a>
   </div>
 </header>
@@ -206,7 +260,7 @@
       </div>
       <p class="meta">Free and MIT-licensed  ·  Mac and PC  ·  Runs on your own computer</p>
     </div>
-    <div class="stage reveal"><div class="win dark"><div class="bar"><i></i><i></i><i></i></div><img src="screenshots/stark/talk.png" alt="Talk to Jarvis: the orb, a conversation about your coding sessions, and the right panel with the speech brain and sessions" width="1600" height="1000"></div></div>
+    <div class="stage reveal"><div class="win"><div class="bar"><i></i><i></i><i></i></div><img class="th-dark" src="screenshots/stark/talk.png" alt="Talk to Jarvis: the orb, a conversation about your coding sessions, and the right panel with the speech brain and sessions" width="1600" height="1000"><img class="th-light" src="screenshots/stark-light/talk.png" alt="Talk to Jarvis: the orb, a conversation about your coding sessions, and the right panel with the speech brain and sessions" width="1600" height="1000"></div></div>
   </div>
 </div>
 
@@ -229,7 +283,7 @@
         <h2>Your coding sessions, by voice.</h2>
         <p>"What is the web-app session doing?" "Ask Codex to fix the footer." Jarvis sees the sessions already running on your computer, starts new ones in a project, and reads you the results.</p>
       </div>
-      <div class="stage reveal"><div class="win dark"><div class="bar"><i></i><i></i><i></i></div><img src="screenshots/stark/sessions.png" alt="Sessions: Jarvis's own sessions and the coding sessions already running" loading="lazy" width="1600" height="1000"></div></div>
+      <div class="stage reveal"><div class="win"><div class="bar"><i></i><i></i><i></i></div><img class="th-dark" src="screenshots/stark/sessions.png" alt="Sessions: Jarvis's own sessions and the coding sessions already running" loading="lazy" width="1600" height="1000"><img class="th-light" src="screenshots/stark-light/sessions.png" alt="Sessions: Jarvis's own sessions and the coding sessions already running" loading="lazy" width="1600" height="1000"></div></div>
     </div>
     <div class="show rev">
       <div>
@@ -237,7 +291,7 @@
         <h2>Everything at a glance.</h2>
         <p>What's running, what needs you, what just finished, and one-tap questions: "What's running?" "Brief me." "What got done today?"</p>
       </div>
-      <div class="stage reveal"><div class="win dark"><div class="bar"><i></i><i></i><i></i></div><img src="screenshots/stark/home.png" alt="Home: a greeting, running agents, recent results and quick actions" loading="lazy" width="1600" height="1000"></div></div>
+      <div class="stage reveal"><div class="win"><div class="bar"><i></i><i></i><i></i></div><img class="th-dark" src="screenshots/stark/home.png" alt="Home: a greeting, running agents, recent results and quick actions" loading="lazy" width="1600" height="1000"><img class="th-light" src="screenshots/stark-light/home.png" alt="Home: a greeting, running agents, recent results and quick actions" loading="lazy" width="1600" height="1000"></div></div>
     </div>
     <div class="show">
       <div>
@@ -245,7 +299,7 @@
         <h2>One connection to <em>all</em> your agents.</h2>
         <p>On its own, Jarvis talks to one agent at a time, directly. Add DeskBridge and it reaches every session at once, with approvals and results in one place. Jarvis installs, starts and pairs it for you. Everything stays on your computer.</p>
       </div>
-      <div class="stage reveal"><div class="win dark"><div class="bar"><i></i><i></i><i></i></div><img src="screenshots/stark/deskbridge.png" alt="Settings › DeskBridge: without and with DeskBridge" loading="lazy" width="1600" height="1000"></div></div>
+      <div class="stage reveal"><div class="win"><div class="bar"><i></i><i></i><i></i></div><img class="th-dark" src="screenshots/stark/deskbridge.png" alt="Settings › DeskBridge: without and with DeskBridge" loading="lazy" width="1600" height="1000"><img class="th-light" src="screenshots/stark-light/deskbridge.png" alt="Settings › DeskBridge: without and with DeskBridge" loading="lazy" width="1600" height="1000"></div></div>
     </div>
   </div>
 </section>
@@ -267,7 +321,7 @@
           <li><b>Own setup:</b> pick how Jarvis listens, which model talks, and how it sounds. The built-in options are free.</li>
         </ul>
       </div>
-      <div class="stage reveal"><div class="win dark"><div class="bar"><i></i><i></i><i></i></div><img src="screenshots/stark/voice.png" alt="Settings › Voice: ready-made voice or own setup, and the voice engine" loading="lazy" width="1600" height="1000"></div></div>
+      <div class="stage reveal"><div class="win"><div class="bar"><i></i><i></i><i></i></div><img class="th-dark" src="screenshots/stark/voice.png" alt="Settings › Voice: ready-made voice or own setup, and the voice engine" loading="lazy" width="1600" height="1000"><img class="th-light" src="screenshots/stark-light/voice.png" alt="Settings › Voice: ready-made voice or own setup, and the voice engine" loading="lazy" width="1600" height="1000"></div></div>
     </div>
   </div>
 </section>
@@ -301,7 +355,7 @@
         <h3>See what really ran.</h3>
         <p>Every step of every turn as it happens: who heard you, which model answered, which voice spoke, how long each took, and any fallback or error. Keys are never written.</p>
       </div>
-      <div class="stage reveal"><div class="win dark"><div class="bar"><i></i><i></i><i></i></div><img src="screenshots/stark/live-log.png" alt="Settings › System › Live log: every step of two turns, with a voice fallback" loading="lazy" width="1600" height="1000"></div></div>
+      <div class="stage reveal"><div class="win"><div class="bar"><i></i><i></i><i></i></div><img class="th-dark" src="screenshots/stark/live-log.png" alt="Settings › System › Live log: every step of two turns, with a voice fallback" loading="lazy" width="1600" height="1000"><img class="th-light" src="screenshots/stark-light/live-log.png" alt="Settings › System › Live log: every step of two turns, with a voice fallback" loading="lazy" width="1600" height="1000"></div></div>
     </div>
   </div>
 </section>
@@ -321,8 +375,8 @@
   <div class="wrap">
     <div class="title"><p class="eyebrow">Make it yours</p><h2>More than 20 themes, five HUDs, light and dark.</h2></div>
     <div class="pair">
-      <figure style="margin:0"><div class="stage reveal"><div class="win dark"><div class="bar"><i></i><i></i><i></i></div><img src="screenshots/hud-dark.png" alt="The Jarvis theme in dark mode with the Jarvis core HUD and its readouts" loading="lazy" width="1600" height="1000"></div></div><figcaption>The Jarvis core, with readouts you can click.</figcaption></figure>
-      <figure style="margin:0"><div class="stage reveal"><div class="win dark"><div class="bar"><i></i><i></i><i></i></div><img src="screenshots/talk-dark.png" alt="Talk in the Jarvis theme, dark, with the fluid orb" loading="lazy" width="1600" height="1000"></div></div><figcaption>The fluid orb, in the Jarvis theme.</figcaption></figure>
+      <figure style="margin:0"><div class="stage reveal"><div class="win"><div class="bar"><i></i><i></i><i></i></div><img src="screenshots/hud-dark.png" alt="The Jarvis theme in dark mode with the Jarvis core HUD and its readouts" loading="lazy" width="1600" height="1000"></div></div><figcaption>The Jarvis core, with readouts you can click.</figcaption></figure>
+      <figure style="margin:0"><div class="stage reveal"><div class="win"><div class="bar"><i></i><i></i><i></i></div><img src="screenshots/talk-dark.png" alt="Talk in the Jarvis theme, dark, with the fluid orb" loading="lazy" width="1600" height="1000"></div></div><figcaption>The fluid orb, in the Jarvis theme.</figcaption></figure>
     </div>
   </div>
 </section>
@@ -368,5 +422,15 @@ npm start</pre>
     <nav><a href="https://github.com/ashwinsingh2007/J.A.R.V.I.S">GitHub</a><a href="https://github.com/ashwinsingh2007/J.A.R.V.I.S/blob/main/SECURITY.md">Security</a><a href="https://github.com/ashwinsingh2007/J.A.R.V.I.S/blob/main/CONTRIBUTING.md">Contribute</a></nav>
   </div>
 </footer>
+<script>
+  // Theme: follows the system (Auto) unless Light or Dark is picked; remembered on this device.
+  (function () {
+    const b = document.getElementById('theme-btn'), order = ['auto', 'light', 'dark'], label = { auto: '◐ Auto', light: '☀ Light', dark: '☾ Dark' };
+    const apply = (t) => { if (t === 'auto') delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme = t; b.textContent = label[t]; b.setAttribute('aria-label', 'Theme: ' + (t === 'auto' ? 'follows the system' : t)); };
+    let t = 'auto'; try { t = localStorage.getItem('jarvis-site-theme') || 'auto'; } catch {}
+    apply(t);
+    b.addEventListener('click', () => { t = order[(order.indexOf(t) + 1) % 3]; try { localStorage.setItem('jarvis-site-theme', t); } catch {} apply(t); });
+  })();
+</script>
 </body>
 </html>
