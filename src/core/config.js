@@ -93,6 +93,7 @@ const DEFAULTS = {
   liveRealtime: { provider: 'gemini-live', agent: '' },  // with liveVoiceMode 'ready'              // a custom OpenAI-compatible endpoint, e.g. https://host/v1
   deskbridgeToken: '',            // DeskBridge OAuth access token, for listing its sessions
   deskbridgeJarvisToken: '',      // DeskBridge Jarvis mode (deskbridge.js): from pairing, used only by the server
+  deskbridgeFolder: '',           // where Jarvis's agent tasks run through DeskBridge ('' = ~/Projects or home)
   elevenLabsVoiceId: 'JBFqnCBsd6RMkjVDRZzb',   // "George", British
   elevenLabsModel: 'eleven_flash_v2_5',
   maxSpokenSentences: 99,

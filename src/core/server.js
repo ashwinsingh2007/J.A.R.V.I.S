@@ -424,6 +424,23 @@ const RX_OPS = {
     // An agent handing work to itself would wait behind its own running job for good.
     const target = require('../reactor/core/router').route(reactor.cfg, { agent: q.agent || undefined, work: q.work || undefined, text });
     if (target && q.from && target.agent === q.from) return { ok: false, text: `That would hand the task to ${q.from} itself, which is busy with this job. Do it yourself, or name another agent.` };
+    // DeskBridge connected: the task runs there, with that agent's harness (one place for sessions and approvals).
+    const db = require('./deskbridge');
+    if (db.connected() && target) {
+      const a = reactor.cfg.agents[target.agent] || {}, prof = (reactor.cfg.profiles || {})[a.profile] || {};
+      const dbAgent = db.agentFor(prof.harness || a.harness || target.agent);
+      if (dbAgent) {
+        hub.send('tool', { name: 'delegate', summary: `DeskBridge · ${dbAgent} · ${text.slice(0, 80)}` });
+        const onApproval = ({ asks }) => new Promise((resolve) => {
+          const id = `db-${Date.now()}`;
+          const timer = setTimeout(() => orch.answerHarnessApproval(false, id, null), 5 * 60000);
+          orch.raiseHarnessApproval({ job: null, id, title: asks, agent: dbAgent, answer: (yes) => { clearTimeout(timer); resolve(yes ? 'allow' : 'deny'); return true; } });
+        });
+        const r = await db.runAgent({ agent: dbAgent, message: text, onApproval });
+        if (r.viaDeskBridge) return { ok: !!r.ok, text: r.text, agent: dbAgent, harness: dbAgent, job: r.runId, via: 'deskbridge' };
+        log(`rx-run: DeskBridge didn't take it (${r.text}); running ${target.agent} directly`);
+      }
+    }
     const job = reactor.run({ agent: q.agent || undefined, work: q.work || undefined, text, title: String(q.title || '').slice(0, 80) });
     hub.send('tool', { name: 'delegate', summary: `delegate: ${job.agent || '?'} · ${text.slice(0, 80)}` });
     let timer;

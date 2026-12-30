@@ -160,4 +160,63 @@ async function setup(kind) {
   }
 }
 
-module.exports = { init, status, pair, cancel, forget, tool, connected, setup, last: () => last, PORT, TOKEN_KEY };
+// ---------- agent runs through DeskBridge (run_agent): Jarvis's own tasks for Claude Code, Codex, Gemini ----------
+
+/** A run's reply without Claude Code's own banners ("> **Remote Control connected:** …"). */
+const cleanReply = (t) => String(t || '').split('\n').filter((l) => !/^>\s*(\*\*Remote Control|Run \/remote-control)/.test(l)).join('\n').trim();
+
+/** The DeskBridge agent for a harness or brain name, or '' when DeskBridge has none. */
+function agentFor(name) {
+  const n = String(name || '').toLowerCase();
+  if (/claude/.test(n)) return 'claude-code';
+  if (/codex/.test(n)) return 'codex';
+  if (/gemini/.test(n)) return 'gemini';
+  return '';
+}
+
+/** Where Jarvis's tasks run: the folder set in Settings, else ~/Projects, else the home folder. It has to be
+ *  inside a folder shared in DeskBridge. */
+function workFolder() {
+  const c = C.load();
+  if (c.deskbridgeFolder) return c.deskbridgeFolder;
+  const p = require('path').join(C.HOME, 'Projects');
+  try { if (require('fs').statSync(p).isDirectory()) return p; } catch {}
+  return C.HOME;
+}
+
+/**
+ * Runs a task with one agent through DeskBridge and waits for the end (30 min at most).
+ * onApproval({ asks, options }) -> Promise<'allow' | 'deny'>: the person's answer to the agent's question.
+ * Resolves { ok, text, viaDeskBridge, runId } ; viaDeskBridge false means it never started there (use the direct path).
+ */
+async function runAgent({ agent, message, path, sessionId, onApproval, onStep } = {}) {
+  if (!connected() || !agent) return { ok: false, viaDeskBridge: false, text: 'DeskBridge isn\'t connected.' };
+  const first = await tool('run_agent', { agent, message: String(message).slice(0, 8000), ...(sessionId ? { sessionId } : { path: path || workFolder() }), waitSeconds: 25 }, { timeout: 40000 });
+  let d = first.data && typeof first.data === 'object' ? first.data : null;
+  if (!d || !d.runId) return { ok: false, viaDeskBridge: false, text: first.note || first.text || 'DeskBridge didn\'t start the run.' };
+  log(`deskbridge: run ${d.runId} (${agent}) started`);
+  const asked = new Set();
+  const until = Date.now() + 30 * 60000;
+  let lastSteps = 0;
+  while (Date.now() < until) {
+    if (onStep && Array.isArray(d.steps) && d.steps.length > lastSteps) { onStep(d.steps.slice(lastSteps)); lastSteps = d.steps.length; }
+    if (d.status === 'done') return { ok: true, viaDeskBridge: true, runId: d.runId, text: cleanReply(d.reply) || '(no reply text)', sessionId: d.sessionId };
+    if (d.status === 'failed' || d.status === 'cancelled') return { ok: false, viaDeskBridge: true, runId: d.runId, text: String(d.error || d.status) };
+    if (d.status === 'waiting_approval') {
+      for (const a of d.pendingApprovals || []) {
+        if (asked.has(a.approvalId)) continue;
+        asked.add(a.approvalId);
+        const choice = onApproval ? await onApproval({ asks: String(a.asks || 'continue'), options: a.options || [] }) : 'deny';
+        const r = await tool('answer_approval', { approvalId: a.approvalId, decision: choice === 'allow' ? 'allow' : 'deny', waitSeconds: 15 }, { timeout: 30000 });
+        if (r.data && typeof r.data === 'object' && r.data.runId) d = r.data;
+      }
+    }
+    const r = await tool('get_run', { runId: d.runId, waitSeconds: 45 }, { timeout: 60000 });
+    if (r.data && typeof r.data === 'object' && r.data.runId) d = r.data;
+    else if (!r.ok) return { ok: false, viaDeskBridge: true, runId: d.runId, text: r.note || r.text || 'DeskBridge stopped answering about the run.' };
+  }
+  await tool('cancel_run', { runId: d.runId }).catch(() => {});
+  return { ok: false, viaDeskBridge: true, runId: d.runId, text: 'it took longer than 30 minutes and was stopped' };
+}
+
+module.exports = { init, status, pair, cancel, forget, tool, connected, setup, runAgent, agentFor, workFolder, last: () => last, PORT, TOKEN_KEY };
