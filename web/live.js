@@ -2297,8 +2297,12 @@
   // ---------- The window's title bar takes the app's own background (theme, light or dark) ----------
   function syncTitleColor() {
     const el = document.getElementById('theme-color'); if (!el) return;
-    const c = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim();
-    if (c && el.content !== c) el.content = c;
+    // The page's real background as #rrggbb: themes define --bg with color-mix(), which the title bar can't use.
+    const raw = getComputedStyle(document.body).backgroundColor || getComputedStyle(document.documentElement).getPropertyValue('--bg').trim();
+    const cv = syncTitleColor.cv || (syncTitleColor.cv = Object.assign(document.createElement('canvas'), { width: 1, height: 1 }));
+    const g = cv.getContext('2d', { willReadFrequently: true }); g.clearRect(0, 0, 1, 1); g.fillStyle = '#000'; g.fillStyle = raw; g.fillRect(0, 0, 1, 1);
+    const [r, gg, b] = g.getImageData(0, 0, 1, 1).data, c = '#' + [r, gg, b].map((v) => v.toString(16).padStart(2, '0')).join('');
+    if (el.content !== c) el.content = c;
   }
   new MutationObserver(() => requestAnimationFrame(syncTitleColor)).observe(document.documentElement, { attributes: true, subtree: false });
   new MutationObserver(() => requestAnimationFrame(syncTitleColor)).observe(document.body, { attributes: true, attributeFilter: ['class', 'data-theme', 'data-look', 'style'] });
