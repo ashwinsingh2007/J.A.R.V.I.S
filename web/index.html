@@ -98,8 +98,7 @@
         <div><div class="label" id="greet">Hello</div><h1 id="talk-title">Talk to Jarvis</h1></div>
         <div class="talk-chips">
           <button type="button" class="link" id="sess-back" hidden>← Back to sessions</button>
-          <div class="sess-switch"><button class="btn soft" id="sess-chip" type="button" aria-haspopup="true" aria-expanded="false">Session: <strong id="sess-name">Jarvis</strong> ▾</button><div class="sess-pop card" id="sess-pop" hidden></div></div>
-          <button class="btn soft brain-chip" id="brain-chip" type="button">Speech brain: <strong id="brain-name">Claude Code</strong></button>
+          <div class="sess-switch" hidden><button class="btn soft" id="sess-chip" type="button" aria-haspopup="true" aria-expanded="false">Session: <strong id="sess-name">Jarvis</strong> ▾</button><div class="sess-pop card" id="sess-pop" hidden></div></div>
         </div>
       </div>
       <div class="stage">
@@ -110,7 +109,6 @@
           <div class="hud-read hr-tl" id="hud-time" aria-hidden="true"></div>
           <div class="hud-read hr-tr" id="hud-sys" aria-hidden="true"></div>
           <div class="hud-read hr-bl" id="hud-net" aria-hidden="true"></div>
-          <button type="button" class="hud-read hr-br" id="hud-sess" data-go="sessions" title="Open Sessions"></button>
         </div>
         <div class="status" id="status" aria-live="polite">Starting…</div>
       </div>
@@ -172,6 +170,7 @@
   <aside class="right side" aria-label="Activity">
     <div class="drag" style="margin:0 -18px"></div>
     <button type="button" class="right-toggle" id="right-toggle" aria-label="Hide the activity panel" title="Hide the activity panel"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M15 4v16"/></svg></button>
+    <button class="btn soft brain-chip rp-brain" id="brain-chip" type="button" title="Change the speech brain"><span class="faint">Speech brain</span><strong id="brain-name">Claude Code</strong></button>
     <div><div class="label" id="needs-label" style="margin-bottom:10px">Needs you</div><div id="needs"><div class="empty-note">Nothing waiting for you.</div></div></div>
     <div class="rs"><div class="rs-h"><span class="label" id="run-label">Sessions</span><button type="button" class="btn soft sm" data-snew>+ New session</button></div><div id="running" class="rs-list"></div><button type="button" class="link rs-all" data-go="sessions">See all sessions →</button></div>
     <div class="bgtask" id="bgtask" hidden></div>

@@ -149,8 +149,11 @@
     const ringTex = ringTexture(0.86, 0.06);
     const energy = [sprite(ringTex, 0.45, 2.15), sprite(ringTex, 0.3, 2.6)];
     // The state's colour, blended smoothly: cyan idle, green listening, amber thinking, red error.
-    const STATE_COL = { idle: 0x39c3ff, booting: 0x1b6d9e, listening: 0x5dffa8, thinking: 0xffb347, speaking: 0x66d9ff, error: 0xff4d4d, muted: 0x6b7a8a };
-    const stateTarget = new THREE.Color(0x39c3ff);
+    // The theme's accent, tinted by state (never a fixed cyan): listening leans green, thinking amber,
+    // speaking brighter, error red.
+    const STATE_TINT = { idle: [0xffffff, 0], booting: [0x888888, 0.3], listening: [0x2ed573, 0.35], thinking: [0xffb020, 0.35], speaking: [0xffffff, 0.22], error: [0xff3b3b, 0.8], muted: [0x8a8f98, 0.55] };
+    const accentCol = new THREE.Color(), tintCol = new THREE.Color();
+    const stateTarget = new THREE.Color();
     let stateTint = false;
     const boot = { t: 0, done: false };
     let spinA = 0, colour = new THREE.Color(), ringCol = new THREE.Color(), coreCol = new THREE.Color();
@@ -159,11 +162,13 @@
       tint(on) { stateTint = !!on; },
       event(kind) { const c = EVENT_COL[kind]; if (c) { flash.col.setHex(c); flash.life = 1; if (kind !== 'message') for (let i = 0; i < 3; i++) fireBolt(1); } },
       colour(accent, light) {
+        accentCol.copy(accent);
         colour.copy(accent); ringCol.copy(accent); if (!light) ringCol.lerp(white, 0.25);
         coreCol.copy(light ? accent : white);
         const blending = light ? THREE.NormalBlending : THREE.AdditiveBlending;
         mats.forEach((m) => { m.blending = blending; m.needsUpdate = true; });
         halo.visible = halo2.visible = glow.visible = !light;
+        energy.forEach((e) => { e.visible = !light; });   // a soft glow reads as grey haze on a light page
       },
       update(dt, t, s) {
         if (!boot.done) {
@@ -200,7 +205,8 @@
         hand.scale.setScalar(s.ringScale);
 
         if (stateTint) {
-          stateTarget.setHex(STATE_COL[s.stateName] || STATE_COL.idle);
+          const [tc, amt] = STATE_TINT[s.stateName] || STATE_TINT.idle;
+          stateTarget.copy(accentCol).lerp(tintCol.setHex(tc), amt);
           const kc = 1 - Math.pow(0.02, dt);
           colour.lerp(stateTarget, kc); ringCol.copy(colour).lerp(white, 0.25); coreCol.copy(white);
         }
@@ -368,7 +374,8 @@
         vec3 lit = 1.0 - exp(-light * 1.8);
         lit = mix(lit, vec3(1.0), smoothstep(1.6, 3.2, sum) * 0.8);
         // Deep black glass, with a faint glow of the accent toward the middle.
-        vec3 glass = mix(c1 * 0.1, vec3(0.0), smoothstep(0.1, 1.0, rr));
+        // Never black: a colourful glass, light in the middle, deeper toward the edge, in the theme's hues.
+        vec3 glass = mix(c1 * 0.62 + c2 * 0.22, c3 * 0.42 + c1 * 0.12, smoothstep(0.0, 1.0, rr));
         vec3 inside = glass + lit;
         // A thin bright inner edge glow in the colours (no grey stroke) and a small highlight.
         inside += mix(c1, c2, 0.5 + 0.5 * q.y) * smoothstep(0.82, 1.0, rr) * 0.35;
@@ -394,7 +401,7 @@
     return palette(c);
   }
   // Each state its own colours (hue offsets from the theme's palette) and motion; events flash on top.
-  const FLUID_STATE = { idle: { h: 0, s: 0 }, booting: { h: 0, s: -0.2 }, listening: { h: 150, s: 0.08 }, thinking: { h: 45, s: 0.05 }, speaking: { h: -25, s: 0.1 }, error: { h: 0, s: 0, fixed: 0xff3b3b }, muted: { h: 0, s: -0.5 } };
+  const FLUID_STATE = { idle: { h: 0, s: 0 }, booting: { h: 0, s: -0.2 }, listening: { h: 22, s: 0.1 }, thinking: { h: -18, s: 0.06 }, speaking: { h: 10, s: 0.14 }, error: { h: 0, s: 0, fixed: 0xff3b3b }, muted: { h: 0, s: -0.5 } };
   function buildFluid(scene) {
     const uni = { uTime: { value: 0 }, uAmp: { value: 0 }, uTight: { value: 0 }, uPulse: { value: 0 }, uHand: { value: 0 }, uLight: { value: 0 }, uOpacity: { value: 1 },
       c1: { value: new THREE.Color() }, c2: { value: new THREE.Color() }, c3: { value: new THREE.Color() }, c4: { value: new THREE.Color() } };

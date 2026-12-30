@@ -945,3 +945,32 @@ html[data-mode="light"] .hud-read .hk, html[data-mode="light"] .hr-tl .hs { colo
 #v-talk.no-chat.in-session .thread-wrap { display: flex; }
 #v-talk.no-chat.in-session .stage { display: none; }
 #v-talk .composer, #v-talk form#ask { margin-top: auto; }
+/* Subtle, like the old app: a small soft shade right behind the orb, gone well before the page edges;
+   the rest of the page keeps the theme's own colour. */
+:root, html[data-mode="light"] { --hud-shade: color-mix(in srgb, var(--accent) 22%, var(--bg)); }
+html[data-mode="dark"] { --hud-shade: color-mix(in srgb, var(--accent) 22%, #0b0d10); }
+.talk .stage::before { width: min(92%, 70vh); transform: translate(-50%, -52%);
+  background: radial-gradient(closest-side, var(--hud-shade) 0%, color-mix(in srgb, var(--hud-shade) 45%, transparent) 45%, transparent 75%); filter: blur(12px); }
+/* HUD rules: rings belong to the Original reactor only (its own); every style fills the HUD; readouts,
+   bars and the backdrop take the theme's colours (state tints them a little); nothing goes black. */
+.hud-rings { display: none !important; }
+.hud > canvas#orb, .hud:not([data-style="original"]) > canvas#orb { inset: 0; width: 100%; height: 100%; }
+@property --hud-line { syntax: '<color>'; inherits: true; initial-value: #d97757; }
+.hud { --hud-line: var(--accent); }
+.hud[data-state="listening"] { --hud-line: color-mix(in srgb, var(--accent) 70%, #22c55e); }
+.hud[data-state="thinking"] { --hud-line: color-mix(in srgb, var(--accent) 70%, #f59e0b); }
+.hud[data-state="speaking"] { --hud-line: color-mix(in srgb, var(--accent) 80%, #fff); }
+.hud[data-state="error"] { --hud-line: #e5484d; }
+.hud[data-state="muted"] { --hud-line: color-mix(in srgb, var(--accent) 45%, #8a8f98); }
+.hud-read .hk, .hr-tl .hs { color: var(--hud-line); }
+html[data-mode="light"] .hud-read .hk, html[data-mode="light"] .hr-tl .hs { color: color-mix(in srgb, var(--hud-line) 75%, #000); }
+:root, html[data-mode="light"], html[data-mode="dark"] { --hud-shade: color-mix(in srgb, var(--accent) 30%, var(--bg)); }
+.talk .stage::before { width: min(84%, 64vh); filter: blur(14px);
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--accent) 34%, var(--bg)) 0%, color-mix(in srgb, var(--accent) 16%, var(--bg)) 40%, color-mix(in srgb, var(--accent) 6%, transparent) 62%, transparent 80%); }
+/* Readouts a little further out from the orb */
+.hr-tl { left: -14%; top: 0; } .hr-tr { right: -14%; top: 0; } .hr-bl { left: -14%; bottom: 0; }
+/* The speech brain, at the top of the right panel */
+.rp-brain { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; height: auto; padding: 8px 12px; text-align: left; width: 100%; margin-bottom: 14px; }
+.rp-brain .faint { font-size: 10.5px; letter-spacing: .1em; text-transform: uppercase; }
+.rp-brain strong { font-size: 13px; }
+.hr-bl { bottom: 5%; }

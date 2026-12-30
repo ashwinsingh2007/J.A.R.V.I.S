@@ -49,7 +49,7 @@
   const HUDS = [
     { id: 'original', label: 'Original', hint: 'Today’s Jarvis orb, in your accent', ready: true },
     { id: 'cloud', label: 'Particle cloud', hint: 'Living dust that ripples as you talk', ready: true },
-    { id: 'fluid', label: 'Fluid orb', hint: 'Glossy waves of light in dark glass', ready: true },
+    { id: 'fluid', label: 'Fluid orb', hint: 'Glossy waves of light in coloured glass', ready: true },
     { id: 'glow', label: 'Glowing core', hint: 'A lit ring round a wire globe', ready: true },
     { id: 'core', label: 'Jarvis core', hint: 'Spinning segmented rings, a bright core', ready: true },
   ];
@@ -1406,8 +1406,7 @@
     const n = s.net || {}, bat = s.battery;
     $('hud-net').innerHTML = `<span class="hk">LINK</span><span>${n.online === false ? '<b class="warn">OFFLINE</b>' : '<b>ONLINE</b>'}${n.wifi && n.wifi.name ? ' · ' + esc(n.wifi.name) : ''}</span>${n.ip ? `<span class="hd">${esc(n.ip)}</span>` : ''}${bat ? `<span>PWR <b>${bat.pct}%</b>${bat.ac ? ' · AC' : ''}</span>` : ''}`;
     const working = sessions.filter((x) => x.status === 'working').length;
-    const mineN = jss.list.length;
-    $('hud-sess').innerHTML = `<span class="hk">SESSIONS</span>${mineN ? `<span><b>${mineN}</b> by Jarvis</span>` : ''}<span><b>${sessions.length}</b> session${sessions.length === 1 ? "" : "s"}${working ? ` · <b>${working}</b> working` : ''}</span><span class="hd">${approvals.length ? `<b class="warn">${approvals.length} need you</b>` : 'Open Sessions →'}</span>`;
+    // (No sessions readout on the HUD: they live in the right panel and the Sessions page.)
   }
   function hudOn(on) {
     clearInterval(hudTimer); hudTimer = 0;
