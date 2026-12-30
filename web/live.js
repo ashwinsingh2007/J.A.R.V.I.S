@@ -355,7 +355,7 @@
     },
     stt: () => {
       const t = vals.liveStt || {};
-      return `<section class="msec"><h2>Listening</h2><p class="desc">Who turns your speech into words. Test it with your mic: say something in your language.</p>
+      return `<section class="msec"><h2>Speech recognition</h2><p class="desc">Who turns your speech into words. Test it with your mic: say something in your language.</p>
         <div class="msec-body">${providerGrid(STT, 'stt', t.provider || 'chrome', STT.map((x) => x.id))}</div></section>`;
     },
     listening: () => `${PANES.stt()}${vals.onboarded ? answerHtml() : ''}`,
@@ -980,6 +980,7 @@
   $('ready-go').addEventListener('click', () => { $('ready-go').disabled = true; $('ready-go').textContent = 'Starting…'; act('live:finish'); });
   $('ob-body').addEventListener('click', paneClick);
   $('modal-body').addEventListener('click', paneClick);
+  document.addEventListener('click', (e) => { if (e.target.closest('[data-go-talk]')) showView('talk'); });
   document.addEventListener('click', (e) => { if (!e.target.closest('[data-lp]')) document.querySelectorAll('.lp-pop').forEach((x) => { x.hidden = true; }); });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') document.querySelectorAll('.lp-pop').forEach((x) => { x.hidden = true; }); });
   document.addEventListener('toggle', (e) => { if (e.target.matches && e.target.matches('details.more-prov')) vstate.moreOpen[e.target.dataset.more] = e.target.open; }, true);
@@ -1126,7 +1127,7 @@
   function renderSettings() {
     $('set-nav').innerHTML = SET_SECTIONS.map(([id, l]) => `<button type="button" data-sec="${id}" class="${id === setSection ? 'on' : ''}">${l}</button>`).join('');
     const title = SET_SECTIONS.find((s) => s[0] === setSection)[1];
-    const lead = { voice: 'How Jarvis sounds.', listening: 'When Jarvis answers.', frontline: 'The model Jarvis thinks and talks with.', agents: 'Full agents with their own loop and tools that do the real work.', appearance: 'Theme, accent colour, light or dark.', hud: 'How Jarvis looks while it listens, thinks and talks.', permissions: 'What Jarvis may use on this computer.', system: 'Versions and files.' }[setSection];
+    const lead = { voice: 'How Jarvis sounds.', listening: 'How Jarvis hears you, and when it listens.', frontline: 'The model Jarvis thinks and talks with.', agents: 'Full agents with their own loop and tools that do the real work.', appearance: 'Theme, accent colour, light or dark.', hud: 'How Jarvis looks while it listens, thinks and talks.', permissions: 'What Jarvis may use on this computer.', system: 'Versions and files.' }[setSection];
     orbOff('preview-orb'); orbOff('theme-orb');
     $('set-pane').innerHTML = `<h2>${title}</h2><p class="lead">${lead}</p>` + PANES[setSection]();
     if (setSection === 'appearance') orbOn('theme-orb', 'idle');
@@ -1338,7 +1339,7 @@
   function renderThread() {
     const t = $('thread');
     const atBottom = t.scrollHeight - t.scrollTop - t.clientHeight < 80;
-    t.innerHTML = msgs.map(msgHTML).join('') + (partial ? `<div class="msg you partial"><div class="bubble">${esc(partial)}</div></div>` : '') || '<div class="thread-empty">Say “Jarvis” or type below. What you ask and what Jarvis answers shows here.</div>';
+    t.innerHTML = msgs.map(msgHTML).join('') + (partial ? `<div class="msg you partial"><div class="bubble">${esc(partial)}</div></div>` : '') || '<div class="thread-empty">What you ask, and what Jarvis answers, shows here.</div>';
     // Cards are drawn as DOM (tables sort, charts are SVG, widgets run sandboxed).
     t.querySelectorAll('[data-cv]').forEach((el) => {
       const [id, i] = el.dataset.cv.split(':'), m = msgs.find((x) => x.id === id);
@@ -1391,6 +1392,11 @@
   }
   const unmd = (s) => String(s || '').replace(/\*\*|__|`/g, '').replace(/^#+\s*/gm, '');
 
+  /** An empty list that looks meant: an icon, a line, what to do. */
+  function emptyState(kind, title, text, action = '') {
+    const ic = { history: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>', sessions: '<rect x="3" y="4" width="18" height="14" rx="2"/><path d="M7 9l3 3-3 3M13 15h4"/>', canvas: '<rect x="3" y="3" width="18" height="18" rx="3"/><path d="M3 15l5-5 4 4 3-3 6 6"/>' }[kind] || '';
+    return `<div class="empty-state"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ic}</svg><strong>${esc(title)}</strong><span>${esc(text)}</span>${action}</div>`;
+  }
   function renderSessions() {
     const working = sessions.filter((s) => s.status === 'working');
     const badge = $('n-sessions'); badge.hidden = !working.length; badge.textContent = working.length;
@@ -1398,7 +1404,7 @@
     const row = (s) => `<div class="run card"><span class="dot ${s.status === 'working' ? 'working' : 'idle'}"></span><div><div class="nm">${esc(s.name || 'session')}</div><div class="sub">${esc(s.status === 'working' ? (s.summary || s.task || 'Working') : 'Finished' + (s.ago ? ' · ' + s.ago : ''))}</div></div></div>`;
     const recent = [...working, ...sessions.filter((s) => s.status !== 'working')].slice(0, Math.max(3, working.length));
     $('running').innerHTML = recent.length ? recent.map(row).join('') : '<div class="empty-note">No sessions running.</div>';
-    $('sess-list').innerHTML = sessions.length ? sessions.map((s) => `<div class="card run"><span class="dot ${s.status === 'working' ? 'working' : 'idle'}"></span><div><div class="nm">${esc(s.name || 'session')}</div><div class="sub">${esc([s.status, s.cwd, s.ago].filter(Boolean).join(' · '))}</div></div></div>`).join('') : '<div class="empty-note">No Claude Code sessions found on this computer.</div>';
+    $('sess-list').innerHTML = sessions.length ? sessions.map((s) => `<div class="card run"><span class="dot ${s.status === 'working' ? 'working' : 'idle'}"></span><div><div class="nm">${esc(s.name || 'session')}</div><div class="sub">${esc([s.status, s.cwd && s.cwd.replace(/^\/Users\/[^/]+/, '~'), s.ago].filter(Boolean).join(' · '))}</div></div></div>`).join('') : emptyState('sessions', 'No coding sessions yet', 'Claude Code sessions on this computer show here as soon as one starts.');
     for (const id of ['orb', 'mini-orb', 'panel-orb']) if (orbs[id]) orbs[id].handoff(working.length > 0);
     if (view === 'home') renderHome();
   }
@@ -1422,7 +1428,7 @@
       $('hist-list').innerHTML = canvases.length ? canvases.slice().reverse().map((c) => `<div class="card hist-c"><div><strong>${esc(window.CanvasRender.summary(c))}</strong><div class="faint" style="font-size:11.5px">${esc([c.ask, c.at ? new Date(c.at).toLocaleString() : ''].filter(Boolean).join(' · '))}</div></div><button type="button" class="btn soft sm" data-hc="${esc(c.id)}">Open</button></div>`).join('') : '<div class="empty-note">No canvases yet. Ask for a table, a chart or a file.</div>';
       return;
     }
-    $('hist-list').innerHTML = history.length ? history.slice().reverse().map((h) => `<div class="card"><div class="faint" style="font-size:11.5px">${esc(h.t ? new Date(h.t).toLocaleString() : '')}</div><div style="margin-top:4px"><strong>You:</strong> ${esc(h.you)}</div><div style="margin-top:4px;font-family:var(--font-serif);color:var(--fg-doc)">${esc(unmd(h.jarvis))}</div></div>`).join('') : '<div class="empty-note">Nothing yet.</div>';
+    $('hist-list').innerHTML = history.length ? history.slice().reverse().map((h) => `<div class="card"><div class="faint" style="font-size:11.5px">${esc(h.t ? new Date(h.t).toLocaleString() : '')}</div><div style="margin-top:4px"><strong>You:</strong> ${esc(h.you)}</div><div style="margin-top:4px;font-family:var(--font-serif);color:var(--fg-doc)">${esc(unmd(h.jarvis))}</div></div>`).join('') : emptyState('history', 'No conversations yet', 'What you ask Jarvis, by voice or typing, is kept here.', '<button type="button" class="btn soft sm" data-go-talk>Talk to Jarvis</button>');
   }
   /** Home: what needs you, what runs, recent results (canvases, finished sessions, last answers). */
   /** Home's status line: what Jarvis is doing, or how to start talking. */

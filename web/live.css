@@ -690,3 +690,13 @@ a.btn { text-decoration: none; }
 .composer .c-live.on svg { transform: scaleY(calc(.7 + var(--lvl, 0) * .5)); transition: transform .08s linear; }
 .c-heard { min-height: 18px; margin: 6px 18px 0; font-size: 12px; color: var(--fg-faint); font-style: italic; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .c-heard.bad { color: #d9534f; font-style: normal; }
+/* Polish */
+.empty-state { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 56px 20px; text-align: center; color: var(--fg-muted); }
+.empty-state svg { color: var(--fg-faint); margin-bottom: 4px; }
+.empty-state strong { color: var(--fg); font-size: 15px; font-weight: 600; }
+.empty-state span { font-size: 13px; max-width: 360px; }
+.empty-state .btn { margin-top: 10px; }
+.sel-sum span { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+@keyframes blink { 50% { opacity: 0.5; } }
+.run .dot.working { animation: dot-pulse 1.4s ease-in-out infinite; box-shadow: 0 0 0 3px var(--accent-soft); }
+@keyframes dot-pulse { 0%, 100% { opacity: 1; } 50% { opacity: .55; } }
