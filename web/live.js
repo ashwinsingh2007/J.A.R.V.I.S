@@ -1077,6 +1077,7 @@
   $('ob-body').addEventListener('click', paneClick);
   $('modal-body').addEventListener('click', paneClick);
   document.addEventListener('click', (e) => { if (e.target.closest('[data-go-talk]')) showView('talk'); });
+  document.addEventListener('click', (e) => { const g = e.target.closest('[data-go-db]'); if (g && !g.closest('#set-pane, #ob-body, #modal-body')) { setSection = 'deskbridge'; showView('settings'); } });
   document.addEventListener('click', (e) => { if (!e.target.closest('[data-lp]')) document.querySelectorAll('.lp-pop').forEach((x) => { x.hidden = true; }); });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') document.querySelectorAll('.lp-pop').forEach((x) => { x.hidden = true; }); });
   document.addEventListener('toggle', (e) => { if (e.target.matches && e.target.matches('details.more-prov')) vstate.moreOpen[e.target.dataset.more] = e.target.open; }, true);
@@ -1580,6 +1581,23 @@
     const ic = { history: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>', sessions: '<rect x="3" y="4" width="18" height="14" rx="2"/><path d="M7 9l3 3-3 3M13 15h4"/>', canvas: '<rect x="3" y="3" width="18" height="18" rx="3"/><path d="M3 15l5-5 4 4 3-3 6 6"/>' }[kind] || '';
     return `<div class="empty-state"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ic}</svg><strong>${esc(title)}</strong><span>${esc(text)}</span>${action}</div>`;
   }
+  /** One session as a compact card (Home and Sessions): project, agent, status, when, last message. */
+  const tilde = (p) => String(p || '').replace(/^\/Users\/[^/]+/, '~');
+  const shortDir = (p) => { const t = tilde(p).split('/').filter(Boolean); return t.length > 2 ? '…/' + t.slice(-2).join('/') : tilde(p); };
+  function sessCard(s) {
+    const st = s.status === 'working' ? 'working' : s.status === 'idle' ? 'idle' : 'done';
+    const stText = { working: 'Working', idle: 'Idle', done: 'Finished' }[st];
+    const last = String(s.last || s.summary || s.task || '').replace(/\s+/g, ' ').trim();
+    return `<article class="sc ${st}" title="${esc(tilde(s.cwd))}">
+      <div class="sc-top"><span class="dot ${st}"></span><b>${esc(s.name || 'session')}</b><span class="sc-agent">${s.kind === 'jarvis' ? 'Jarvis' : esc(s.agent || 'Claude Code')}</span></div>
+      <p class="sc-msg">${last ? esc(last.slice(0, 160)) : '<span class="faint">No messages yet</span>'}</p>
+      <div class="sc-foot"><span>${stText}${s.ago ? ' · ' + esc(s.ago) : ''}</span><span class="sc-path">${esc(shortDir(s.cwd))}</span></div></article>`;
+  }
+  function renderSessDb() {
+    const el = $('sess-db'); if (!el) return;
+    el.innerHTML = dbs.paired ? '<span class="brain-st ok"><i></i>DeskBridge connected</span>'
+      : `<span class="brain-st off"><i></i>DeskBridge not connected</span><button type="button" class="btn soft sm" data-go-db>Connect</button>`;
+  }
   function renderSessions() {
     const working = sessions.filter((s) => s.status === 'working');
     const badge = $('n-sessions'); badge.hidden = !working.length; badge.textContent = working.length;
@@ -1587,7 +1605,11 @@
     const row = (s) => `<div class="run card"><span class="dot ${s.status === 'working' ? 'working' : 'idle'}"></span><div><div class="nm">${esc(s.name || 'session')}</div><div class="sub">${esc(s.status === 'working' ? (s.summary || s.task || 'Working') : 'Finished' + (s.ago ? ' · ' + s.ago : ''))}</div></div></div>`;
     const recent = [...working, ...sessions.filter((s) => s.status !== 'working')].slice(0, Math.max(3, working.length));
     $('running').innerHTML = recent.length ? recent.map(row).join('') : '<div class="empty-note">No sessions running.</div>';
-    $('sess-list').innerHTML = sessions.length ? sessions.map((s) => `<div class="card run"><span class="dot ${s.status === 'working' ? 'working' : 'idle'}"></span><div><div class="nm">${esc(s.name || 'session')}</div><div class="sub">${esc([s.status, s.cwd && s.cwd.replace(/^\/Users\/[^/]+/, '~'), s.ago].filter(Boolean).join(' · '))}</div></div></div>`).join('') : emptyState('sessions', 'No coding sessions yet', 'Claude Code sessions on this computer show here as soon as one starts.');
+    const mine = sessions.filter((s) => s.kind === 'jarvis'), others = sessions.filter((s) => s.kind !== 'jarvis');
+    const group = (title, hint, list) => `<section class="sess-group"><div class="hc-h"><span class="label">${title}</span><span class="hc-n">${list.length || ''}</span></div>${hint ? `<p class="faint sess-hint">${hint}</p>` : ''}<div class="sc-grid">${list.map(sessCard).join('')}</div></section>`;
+    $('sess-list').innerHTML = sessions.length ? group('Started by Jarvis', mine.length ? '' : 'Jarvis’s own sessions show here.', mine) + group('Already running', 'Claude Code sessions on this computer' + (dbs.paired ? ', seen through DeskBridge too.' : '.'), others)
+      : emptyState('sessions', 'No coding sessions yet', 'Claude Code sessions on this computer show here as soon as one starts.');
+    renderSessDb();
     for (const id of ['orb', 'mini-orb', 'panel-orb']) if (orbs[id]) orbs[id].handoff(working.length > 0);
     if (view === 'home') renderHome();
   }
@@ -1640,15 +1662,16 @@
       lastYou ? `<span class="chip grey hh-last" title="${esc(lastYou.text)}">Last: “${esc(lastYou.text.slice(0, 60))}${lastYou.text.length > 60 ? '…' : ''}”</span>` : '',
     ].join('');
     $('h-needs-n').textContent = approvals.length || '';
+    $('h-needs-card').hidden = !approvals.length;
     $('h-needs').innerHTML = approvals.length ? approvals.map((a, i) => `<div class="h-row"><span class="dot warn"></span><div><strong>${esc(a.title || 'Allow this?')}</strong><span>${esc((a.agent || 'An agent') + (a.detail ? ' · ' + a.detail : ''))}</span></div><button class="btn primary sm" type="button" data-hi="${i}" data-allow="1">Allow</button><button class="btn soft sm" type="button" data-hi="${i}" data-allow="0">Not now</button></div>`).join('') : '<div class="empty-note">Nothing waiting for you.</div>';
     const working = sessions.filter((x) => x.status === 'working');
     $('h-run-n').textContent = working.length || '';
-    $('h-run').innerHTML = working.length ? working.slice(0, 6).map((x) => `<div class="h-row"><span class="dot working"></span><div><strong>${esc(x.name || 'session')}</strong><span>${esc(x.summary || x.task || 'Working')}</span></div></div>`).join('') : '<div class="empty-note">No agents working right now.</div>';
+    $('h-run').innerHTML = working.length ? `<div class="sc-grid">${working.slice(0, 6).map(sessCard).join('')}</div>` : '<div class="empty-note">No agents working right now.</div>';
     const recent = [
-      ...canvases.slice(-6).map((c) => ({ at: c.at || 0, html: `<div class="h-row"><span class="dot done"></span><div><strong>${esc(window.CanvasRender.summary(c))}</strong><span>${esc(c.ask || 'A canvas')}</span></div><button class="btn soft sm" type="button" data-hc="${esc(c.id)}">Open</button></div>` })),
-      ...sessions.filter((x) => x.status !== 'working').slice(0, 4).map((x) => ({ at: 0, html: `<div class="h-row"><span class="dot idle"></span><div><strong>${esc(x.name)}</strong><span>${esc('Finished' + (x.ago ? ' · ' + x.ago : ''))}</span></div></div>` })),
-    ].sort((a, b) => b.at - a.at).slice(0, 4);
-    $('h-recent').innerHTML = recent.length ? recent.map((r) => r.html).join('') : '<div class="empty-note">Results from Jarvis and your agents show here.</div>';
+      ...canvases.slice(-6).map((c) => ({ at: c.at || 0, html: `<button type="button" class="rc" data-hc="${esc(c.id)}"><span class="dot done"></span><b>${esc(window.CanvasRender.summary(c))}</b><span class="faint">${esc((c.ask || 'A canvas').slice(0, 90))}</span><small>${c.at ? esc(new Date(c.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })) : ''}</small></button>` })),
+      ...sessions.filter((x) => x.status !== 'working').slice(0, 6).map((x) => ({ at: (x.modified || 0) * 1000, html: `<div class="rc"><span class="dot idle"></span><b>${esc(x.name)}</b><span class="faint">${esc(String(x.last || 'Finished').replace(/\s+/g, ' ').slice(0, 90))}</span><small>Finished${x.ago ? ' · ' + esc(x.ago) : ''}</small></div>` })),
+    ].sort((a, b) => b.at - a.at).slice(0, 6);
+    $('h-recent').innerHTML = recent.length ? `<div class="rc-grid">${recent.map((r) => r.html).join('')}</div>` : '<div class="empty-note">Results from Jarvis and your agents show here.</div>';
   }
   $('v-home').addEventListener('click', (e) => {
     const b = e.target.closest('button'); if (!b) return;
@@ -1706,7 +1729,7 @@
         }
         case 'reactor': if (Array.isArray(e.harnesses)) { harnesses = e.harnesses; if (loaded) rerenderPanes(); } break;
         case 'autostart': autostart = e; rerenderPanes(); break;
-        case 'deskbridge': { const was = !!dbs.pairing; dbs = { ...e, checked: true, asked: true, hasToken: e.paired || /no longer knows/.test(e.message || '') }; if (!vals.onboarded && STEPS[step] === 'DeskBridge') renderOnboarding(); else if (view === 'settings' && (setSection === 'deskbridge' || setSection === 'agents')) renderSettings(); else if (was !== !!dbs.pairing) dbTick(); break; }
+        case 'deskbridge': { const was = !!dbs.pairing; dbs = { ...e, checked: true, asked: true, hasToken: e.paired || /no longer knows/.test(e.message || '') }; renderSessDb(); if (!vals.onboarded && STEPS[step] === 'DeskBridge') renderOnboarding(); else if (view === 'settings' && (setSection === 'deskbridge' || setSection === 'agents')) renderSettings(); else if (was !== !!dbs.pairing) dbTick(); break; }
         case 'disk': diskEvent(e); break;
         case 'sysinfo': sys = e; if (view === 'system') { renderSys(); renderFixTop(); } break;
         case 'apps': disk.apps = e.items || []; renderApps(); break;

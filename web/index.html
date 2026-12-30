@@ -78,10 +78,10 @@
         <button class="btn primary hh-go" type="button" data-go="talk">Talk to Jarvis</button>
       </div>
       <div class="home-grid">
-        <section class="card hcard-d" aria-label="Needs you"><div class="hc-h"><span class="label">Needs you</span><span class="hc-n" id="h-needs-n"></span></div><div id="h-needs"></div></section>
-        <section class="card hcard-d" aria-label="Running now"><div class="hc-h"><span class="label">Running now</span><span class="hc-n" id="h-run-n"></span></div><div id="h-run"></div></section>
-        <section class="card hcard-d wide" aria-label="Recent results"><div class="hc-h"><span class="label">Recent results</span><button type="button" class="link" data-go="history">All history</button></div><div id="h-recent"></div></section>
-        <section class="card hcard-d wide" aria-label="Quick actions"><div class="hc-h"><span class="label">Quick actions</span></div>
+        <section class="card hcard-d wide" id="h-needs-card" aria-label="Needs you"><div class="hc-h"><span class="label">Needs you</span><span class="hc-n" id="h-needs-n"></span></div><div id="h-needs"></div></section>
+        <section class="hsec wide" aria-label="Running now"><div class="hc-h"><span class="label">Running now</span><span class="hc-n" id="h-run-n"></span><button type="button" class="link" data-go="sessions">All sessions</button></div><div id="h-run"></div></section>
+        <section class="hsec wide" aria-label="Recent results"><div class="hc-h"><span class="label">Recent results</span><button type="button" class="link" data-go="history">All history</button></div><div id="h-recent"></div></section>
+        <section class="hsec wide" aria-label="Quick actions"><div class="hc-h"><span class="label">Quick actions</span></div>
           <div class="quick">
             <button type="button" class="btn soft" data-ask="What is running right now?">What’s running?</button>
             <button type="button" class="btn soft" data-ask="Give me a short briefing for today.">Brief me</button>
@@ -126,8 +126,8 @@
       <div class="c-heard" id="c-heard" aria-live="polite"></div>
     </section>
     <section class="view" id="v-sessions" hidden>
-      <div class="v-head"><div><div class="label">Your coding sessions</div><h1>Sessions</h1></div></div>
-      <div class="list" id="sess-list"></div>
+      <div class="v-head"><div><div class="label">Your coding sessions</div><h1>Sessions</h1></div><div class="sess-db" id="sess-db"></div></div>
+      <div class="sess-body" id="sess-list"></div>
     </section>
     <section class="view" id="v-history" hidden>
       <div class="v-head"><div><div class="label">What you asked</div><h1>History</h1></div><span class="seg" id="hist-tabs"><button type="button" data-ht="talk" class="on">Conversation</button><button type="button" data-ht="canvas">Canvases</button></span></div>
