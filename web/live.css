@@ -707,3 +707,32 @@ a.btn { text-decoration: none; }
 .db-acts { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
 .connect-models { margin-top: 16px; border-top: 1px solid var(--border, rgba(0,0,0,.08)); padding-top: 14px; }
 .connect-models .m-list { max-height: 240px; overflow: auto; }
+
+/* Music */
+.mu-now { display: grid; grid-template-columns: auto 1fr auto; gap: 18px; align-items: center; padding: 18px 20px; margin-bottom: 16px; }
+.mu-art { width: 54px; height: 54px; border-radius: 14px; background: var(--accent-soft, rgba(217,119,87,.12)); display: flex; align-items: flex-end; justify-content: center; gap: 4px; padding: 12px 10px; }
+.mu-art i { width: 5px; height: 6px; border-radius: 3px; background: var(--accent); }
+.mu-art.on i { animation: mu-bar 1s ease-in-out infinite; }
+.mu-art.on i:nth-child(2) { animation-delay: -.3s; } .mu-art.on i:nth-child(3) { animation-delay: -.6s; } .mu-art.on i:nth-child(4) { animation-delay: -.15s; }
+@keyframes mu-bar { 0%, 100% { height: 6px; } 50% { height: 28px; } }
+@media (prefers-reduced-motion: reduce) { .mu-art.on i { animation: none; height: 18px; } }
+.mu-meta { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.mu-meta b { font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mu-meta .faint { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mu-ctl { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; justify-content: flex-end; }
+.mu-vol { display: flex; gap: 8px; align-items: center; margin-left: 8px; }
+.mu-vol input { width: 120px; }
+.mu-find { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 18px; }
+.mu-find input { flex: 1; min-width: 240px; max-width: 420px; }
+.mu-group { margin-bottom: 18px; }
+.mu-group > .label { margin-bottom: 8px; }
+.mu-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; }
+.mu-st { position: relative; border: 1px solid var(--border, rgba(0,0,0,.08)); border-radius: 12px; background: var(--card, transparent); }
+.mu-st.on { border-color: var(--accent); }
+.mu-st.playing { box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent); }
+.mu-pick { all: unset; cursor: pointer; display: flex; flex-direction: column; gap: 3px; padding: 12px 14px; width: 100%; box-sizing: border-box; }
+.mu-pick b { font-size: 13.5px; } .mu-pick .faint { font-size: 12px; }
+.mu-pick:focus-visible { outline: 2px solid var(--accent); border-radius: 12px; }
+.mu-x { position: absolute; top: 6px; right: 8px; }
+.mu-credit { margin-top: 6px; font-size: 11.5px; }
+.badge.dot { min-width: 8px; width: 8px; height: 8px; padding: 0; }

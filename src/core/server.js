@@ -59,7 +59,14 @@ function startJarvis(brains) {
   hub.send('info', { claude: found.claude.version || 'not installed', model: brain.label, voice: cfg.ttsEngine });
   if (brain.fallback) hub.send('notice', { text: `Jarvis needs ${brain.fallback}, so it is thinking with ${brain.label} for now.` });
 
-  hub.on('action', (name, msg) => { if (name.startsWith('live:') || name.startsWith('disk:')) liveAction(name, msg); else if (name.startsWith('rx:')) reactorAction(name, msg); });
+  // Music: the window plays it (an <audio> element); this keeps the stations, favourites and titles.
+  const Music = require('./music');
+  music = new Music(cfg, { send: (cmd) => hub.send('music-cmd', cmd) });
+  music.on('change', () => hub.send('music', music.state()));
+  hub.routes['/music/s'] = hub.routes['/music/f'] = (req, res) => music.proxy.handle(req, res);
+  orch.music = music;
+
+  hub.on('action', (name, msg) => { if (name.startsWith('live:') || name.startsWith('disk:')) liveAction(name, msg); else if (name.startsWith('rx:')) reactorAction(name, msg); else if (name.startsWith('music:')) musicAction(name, msg); });
   hub.on('show', () => require('./chrome-app').open(hub.url));
   orch.on('notify', (title, body) => hub.send('notice', { text: `${title}: ${body}` }));
   orch.on('open-setup', (section) => hub.send('open-settings', { section }));
@@ -445,6 +452,35 @@ const RX_OPS = {
     orch.raiseHarnessApproval({ job: null, id, title: question, question: true, agent: String(q.from || 'an agent').slice(0, 30), answer: (yes) => { clearTimeout(timer); resolve({ ok: true, answer: yes ? 'yes' : 'no', text: yes ? 'The user said yes.' : 'The user said no (or did not answer).' }); return true; } });
   }),
 };
+
+/** The Music view and the window's player. */
+let music = null, musicDirectory = false;
+async function musicAction(name, msg = {}) {
+  if (!music) return;
+  switch (name) {
+    case 'music:get':
+      hub.send('music', music.state());
+      // The country's popular stations, once, when Music is first opened.
+      if (!musicDirectory) { musicDirectory = true; music.loadDirectory().catch(() => {}); }
+      return;
+    case 'music:toggle': return music.toggle();
+    case 'music:play': return msg.id ? music.select(String(msg.id)) : music.play();
+    case 'music:stop': return music.stop();
+    case 'music:next': return music.nextTrack();
+    case 'music:prev': return music.prev();
+    case 'music:volume': { const v = Number(msg.volume); if (Number.isFinite(v)) music.setVolume(v / 100); return; }
+    case 'music:forget': return music.forget(String(msg.id || ''));
+    case 'music:search': {
+      const q = String(msg.query || '').trim().slice(0, 80);
+      if (!q) return;
+      hub.send('music-search', { busy: true, query: q });
+      const found = await music.playSearch(q);
+      hub.send('music-search', { busy: false, query: q, found: found || '', message: found ? `Playing ${found}.` : `No station called “${q}” would play.` });
+      return;
+    }
+    case 'music:page': return music.fromPage(String(msg.ev || ''), msg.message);
+  }
+}
 
 /** Settings → DeskBridge: status, pair (shows a code), cancel, forget. The token never reaches the window. */
 async function deskbridgeAction(msg) {

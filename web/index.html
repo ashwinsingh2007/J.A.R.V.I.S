@@ -58,6 +58,7 @@
     <a href="#sessions" data-view="sessions" aria-label="Sessions" data-tip="Sessions: agents and tasks"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="14" rx="2"/><path d="M7 9l3 3-3 3M13 15h4"/></svg><span class="badge" id="n-sessions" hidden></span></a>
     <a href="#history" data-view="history" aria-label="History" data-tip="History"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></a>
     <a href="#system" data-view="system" aria-label="System" data-tip="System: this Mac, live"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="2"/><rect x="9" y="9" width="6" height="6" rx="1"/><path d="M9 2v3M15 2v3M9 19v3M15 19v3M2 9h3M2 15h3M19 9h3M19 15h3"/></svg></a>
+    <a href="#music" data-view="music" aria-label="Music" data-tip="Music: radio and calm tracks"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg><span class="badge dot" id="n-music" hidden></span></a>
     <div class="grow"></div>
     <a href="#settings" data-view="settings" aria-label="Settings" data-tip="Settings"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1 1.55V21a2 2 0 1 1-4 0v-.09a1.7 1.7 0 0 0-1.1-1.55 1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.7 1.7 0 0 0 .34-1.87 1.7 1.7 0 0 0-1.55-1H3a2 2 0 1 1 0-4h.09A1.7 1.7 0 0 0 4.6 9a1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.7 1.7 0 0 0 1.87.34H9a1.7 1.7 0 0 0 1-1.55V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1 1.55 1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.7 1.7 0 0 0-.34 1.87V9a1.7 1.7 0 0 0 1.55 1H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.55 1z"/></svg></a>
   </nav>
@@ -131,6 +132,13 @@
     <section class="view" id="v-history" hidden>
       <div class="v-head"><div><div class="label">What you asked</div><h1>History</h1></div><span class="seg" id="hist-tabs"><button type="button" data-ht="talk" class="on">Conversation</button><button type="button" data-ht="canvas">Canvases</button></span></div>
       <div class="list" id="hist-list"></div>
+    </section>
+    <section class="view" id="v-music" hidden>
+      <div class="v-head"><div><div class="label">Radio and calm tracks</div><h1>Music</h1></div></div>
+      <div class="mu-now card" id="mu-now"></div>
+      <form class="mu-find" id="mu-find" autocomplete="off"><input id="mu-q" type="search" placeholder="Find a radio station: Radio Mirchi, 98.3, BBC…" aria-label="Find a radio station"><button class="btn soft" type="submit">Find and play</button><span class="faint" id="mu-find-msg"></span></form>
+      <div id="mu-list"></div>
+      <p class="faint mu-credit" id="mu-credit"></p>
     </section>
     <section class="view" id="v-system" hidden>
       <div class="v-head"><div><div class="label">This computer, live</div><h1>System</h1></div><span class="sys-live" id="sys-live"><i></i>Live</span></div>

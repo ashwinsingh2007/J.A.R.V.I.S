@@ -67,6 +67,26 @@ const nowText = () => new Date().toLocaleString('en-GB', { weekday: 'long', day:
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 const startsWord = (t, w) => t === w || t.startsWith(w + ' ') || t.startsWith(w + ',');
 
+/** "play radio mirchi", "play 98.3 fm", "tune in to vividh bharati" → station search text. */
+function radioQuery(input) {
+  const t = input.toLowerCase().replace(/,/g, ' ');
+  const trig = ['tune in to ', 'tune into ', 'tune to ', 'play the radio station ', 'play radio station ', 'play station ', 'put on ', 'play '].find((x) => t.startsWith(x));
+  if (!trig) return null;
+  let q = t.slice(trig.length);
+  const isRadio = q.includes('radio') || q.includes(' fm') || q.endsWith('fm') || /\b\d{2,3}(\.\d)?\b/.test(q)
+    || ['vividh bharati', 'mirchi', 'akashvani', 'all india radio', 'big fm', 'red fm', 'radio city'].some((x) => q.includes(x));
+  if (!isRadio || ['music', 'some music', 'background music'].includes(q)) return null;
+  for (const junk of [' on the radio', ' radio station', ' station', ' please', ' for me', ' on radio']) q = q.replaceAll(junk, '');
+  q = q.trim();
+  // Common Indian metro FM frequencies → names (the directory has no frequencies).
+  const freq = { '98.3': 'radio mirchi', '93.5': 'red fm', '91.1': 'radio city', '92.7': 'big fm', '94.3': 'radio one', '104.8': 'ishq', '104': 'fever', '102.6': 'aaj tak radio', '100.1': 'fm gold', '106.4': 'fm rainbow', '102.8': 'vividh bharati' };
+  const m = /\d{2,3}(\.\d)?/.exec(q);
+  if (m && freq[m[0]]) q = freq[m[0]];
+  q = q.replace(/\s*\bfm\b\s*$/, '').trim();
+  if (q === 'red' || q === 'big') q += ' fm';
+  return q || null;
+}
+
 class Orchestrator extends EventEmitter {
   constructor({ cfg, brain, ears, audio, hud, found, speaker }) {
     super();
@@ -1033,6 +1053,18 @@ class Orchestrator extends EventEmitter {
       if (['no', 'nope', 'deny', "don't", 'do not', 'cancel', 'stop', 'reject'].some((w) => startsWord(t, w))) return () => this.answerApproval(false);
     }
     const asked = t.replace(/[^a-z' ]/g, ' ').replace(/\b(jarvis|sir|please|hey|so|okay|ok)\b/g, ' ').replace(/\s+/g, ' ').trim();
+    // Music: played by the window (music.js).
+    if (this.music) {
+      const m = this.music, rq = radioQuery(t.replace(/^(?:jarvis[, ]+)/, '').replace(/[.!?]+$/, ''));
+      if (rq) return async () => { const name = await m.playSearch(rq); this.speaker.speak(name ? `Playing ${name}, ${this.cfg.honorific}.` : `I couldn't find a station called ${rq}.`); done(); };
+      const has = (list) => list.some((x) => t.includes(x));
+      if (has(['play music', 'play some music', 'music on', 'start music', 'turn on music', 'put on some music', 'play background music', 'gaana chalao', 'music chalao'])) return () => { m.play(); done(); };
+      if (has(['stop music', 'stop the music', 'music off', 'turn off music', 'turn off the music', 'pause music', 'pause the music', 'music band karo', 'gaana band karo'])) return () => { m.stop(); done(); };
+      const vol = (d) => () => { m.setVolume(Math.max(0.05, Math.min(1, m.baseVolume + d))); done(); };
+      if (has(['music louder', 'louder music', 'turn up the music', 'increase music volume', 'music volume up'])) return vol(0.15);
+      if (has(['music quieter', 'quieter music', 'turn down the music', 'lower the music', 'decrease music volume', 'music volume down', 'music softer'])) return vol(-0.15);
+      if (m.playing && has(['next song', 'next track', 'skip song', 'skip this song', 'next station'])) return () => { m.nextTrack(); done(); };
+    }
     // "Close it", "bigger": the canvas in the Live window, without the brain.
     const cv = this.cfg.ui === 'live' && canvas.command(asked);
     if (cv) return () => { this.hud.send('canvas-cmd', { cmd: cv }); done(); };

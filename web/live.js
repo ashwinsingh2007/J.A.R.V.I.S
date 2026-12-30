@@ -1174,11 +1174,56 @@
   // ---------- main window ----------
   let view = 'home', setSection = 'voice';
   const SET_SECTIONS = [['voice', 'Voice'], ['listening', 'Listening'], ['frontline', 'Speech brain'], ['agents', 'Harness agents'], ['deskbridge', 'DeskBridge'], ['appearance', 'Appearance'], ['hud', 'HUD'], ['permissions', 'Permissions'], ['system', 'System']];
+  // ---------- Music: the server keeps the stations; this window plays them ----------
+  const mu = { state: null, search: null, audio: null, base: 0.3 };
+  function musicAudio() {
+    if (mu.audio) return mu.audio;
+    const a = mu.audio = new Audio();
+    a.preload = 'none';
+    a.addEventListener('playing', () => act('music:page', { ev: 'playing' }));
+    a.addEventListener('ended', () => act('music:page', { ev: 'ended' }));
+    a.addEventListener('error', () => { if (a.getAttribute('src')) act('music:page', { ev: 'error', message: (a.error && a.error.message) || 'could not play' }); });
+    return a;
+  }
+  /** Quieter while Jarvis listens or talks, so it can hear you and you can hear it. */
+  function musicDuck() { if (mu.audio) mu.audio.volume = Math.max(0, Math.min(1, mu.base * (jState === 'listening' || jState === 'speaking' || jState === 'thinking' ? 0.2 : 1))); }
+  function musicCmd(c) {
+    const a = musicAudio();
+    if (c.op === 'play' && /^\/music\/[sf]\?|^https:\/\//.test(String(c.url || ''))) {
+      mu.base = +c.volume || mu.base; a.src = c.url; musicDuck();
+      a.play().catch((e) => act('music:page', { ev: 'error', message: e.name === 'NotAllowedError' ? 'the window needs a click before it can play sound' : e.message }));
+    } else if (c.op === 'stop') { a.pause(); a.removeAttribute('src'); a.load(); }
+    else if (c.op === 'volume') { mu.base = +c.volume; musicDuck(); }
+  }
+  const MU_GROUPS = [['favourite', 'Your stations'], ['instrumental', 'Calm, mostly instrumental'], ['popular', 'Popular near you']];
+  function renderMusic() {
+    const st = mu.state;
+    $('n-music').hidden = !(st && st.playing);
+    if (view !== 'music') return;
+    if (!st) { $('mu-now').innerHTML = '<p class="faint">Loading…</p>'; return; }
+    $('mu-now').innerHTML = `<div class="mu-art${st.playing ? ' on' : ''}" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+      <div class="mu-meta"><div class="label">${st.playing ? 'Now playing' : 'Ready'}</div><b>${esc(st.name || '')}</b><span class="faint">${esc(st.title || st.note || '')}</span></div>
+      <div class="mu-ctl"><button type="button" class="btn soft sm" data-mu="prev" aria-label="Previous station">⏮</button>
+        <button type="button" class="btn primary" data-mu="toggle">${st.playing ? 'Pause' : 'Play'}</button>
+        <button type="button" class="btn soft sm" data-mu="next" aria-label="Next">⏭</button>
+        <label class="mu-vol"><span class="faint">Volume</span><input type="range" min="0" max="100" step="5" value="${st.volume}" data-mu-vol aria-label="Music volume"></label></div>`;
+    const by = (g) => (st.stations || []).filter((x) => x.group === g);
+    $('mu-list').innerHTML = MU_GROUPS.map(([g, title]) => { const list = by(g); if (!list.length) return g === 'popular' ? `<section class="mu-group"><div class="label">${title}</div><p class="faint">Loading the stations…</p></section>` : '';
+      return `<section class="mu-group"><div class="label">${title}${g === 'popular' && st.country ? ` · ${esc(st.country)}` : ''}</div><div class="mu-grid">${list.map((x) => `<div class="mu-st${x.id === st.id ? ' on' : ''}${x.id === st.id && st.playing ? ' playing' : ''}"><button type="button" class="mu-pick" data-mu-play="${esc(x.id)}"><b>${esc(x.name)}</b><span class="faint">${esc(x.note || '')}</span></button>${g === 'favourite' ? `<button type="button" class="link mu-x" data-mu-forget="${esc(x.id)}" aria-label="Remove ${esc(x.name)}">✕</button>` : ''}</div>`).join('')}</div></section>`; }).join('');
+    $('mu-credit').textContent = st.credit || '';
+    renderMusicFind();
+  }
+  function renderMusicFind() { const s2 = mu.search; $('mu-find-msg').textContent = !s2 ? 'Or say: “Jarvis, play Radio Mirchi”.' : s2.busy ? `Looking for “${s2.query}”…` : s2.message || ''; }
+  $('mu-now').addEventListener('click', (e) => { const b = e.target.closest('[data-mu]'); if (b) { musicAudio(); act('music:' + b.dataset.mu); } });
+  $('mu-now').addEventListener('input', (e) => { if (e.target.matches('[data-mu-vol]')) { mu.base = +e.target.value / 100; musicDuck(); clearTimeout(mu.volT); mu.volT = setTimeout(() => act('music:volume', { volume: +e.target.value }), 250); } });
+  $('mu-list').addEventListener('click', (e) => { const p = e.target.closest('[data-mu-play]'), f = e.target.closest('[data-mu-forget]'); musicAudio(); if (f) act('music:forget', { id: f.dataset.muForget }); else if (p) act('music:play', { id: p.dataset.muPlay }); });
+  $('mu-find').addEventListener('submit', (e) => { e.preventDefault(); const q = $('mu-q').value.trim(); if (q) { musicAudio(); act('music:search', { query: q }); } });
   function showView(v) {
     stopPreview();
     view = v;
     document.querySelectorAll('.rail a[data-view]:not(.rail-logo)').forEach((a) => a.classList.toggle('on', a.dataset.view === v));
-    for (const id of ['home', 'talk', 'sessions', 'history', 'system', 'settings']) $('v-' + id).hidden = id !== v;
+    for (const id of ['home', 'talk', 'sessions', 'history', 'system', 'music', 'settings']) $('v-' + id).hidden = id !== v;
+    if (v === 'music') { act('music:get'); renderMusic(); }
     clearInterval(sysTimer); sysTimer = null;
     if (v === 'system') { renderSys(); act('live:sysinfo'); act('live:apps'); sysTimer = setInterval(() => act('live:sysinfo'), 3000); if (!disk.started) diskScan(); }
     // The activity panel belongs to Home and Talk; the other pages use the full width.
@@ -1360,6 +1405,7 @@
   const STATUS = { booting: 'Starting…', idle: 'Say “Jarvis” to talk', listening: 'Listening…', thinking: 'Thinking…', speaking: 'Speaking…', muted: 'Microphone off', error: 'Something went wrong' };
   function setState(s) {
     jState = s || 'idle';
+    musicDuck();
     for (const id of ['orb', 'mini-orb', 'panel-orb']) if (orbs[id]) orbs[id].setState(jState);
     $('status').innerHTML = esc(jState === 'idle' ? idleText() : STATUS[jState] || '');
     $('m-st').textContent = (STATUS[jState] || '').replace(/ —.*/, '');
@@ -1677,6 +1723,9 @@
         case 'mic': for (const id of ['orb', 'mini-orb', 'panel-orb']) if (orbs[id]) orbs[id].mic(e.level); break;
         case 'voice': for (const id of ['orb', 'mini-orb', 'panel-orb']) if (orbs[id]) orbs[id].voice(e.level); break;
         case 'sessions': sessions = Array.isArray(e.data) ? e.data : []; renderSessions(); break;
+        case 'music': mu.state = e; renderMusic(); break;
+        case 'music-cmd': musicCmd(e); break;
+        case 'music-search': mu.search = e; renderMusicFind(); break;
         case 'approval':
           approvals = approvals.filter((a) => !(a.id === e.id && a.job === e.job));
           if (e.open) {
