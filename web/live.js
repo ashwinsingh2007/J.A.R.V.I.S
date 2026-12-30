@@ -1025,7 +1025,25 @@
     $('sys-live').classList.toggle('off', !n);
   }
   // ---------- What's using my disk: the server scans; removing needs a click and a confirm ----------
-  const disk = { list: null, cands: null, busy: '' };
+  const disk = { list: null, cands: null, apps: null, started: false };
+  /** Opening the page looks at the disk by itself (once per window; Look again does it anew). */
+  function diskScan() { disk.started = true; act('disk:list', {}); disk.pending = 'candidates'; act('live:apps'); $('disk-msg').hidden = true; }
+  /** The top of What to fix: low disk, and how much the list below could free. */
+  function renderFixTop() {
+    const el = $('disk-fix-top'); if (!el) return;
+    const d = sys && sys.disk, free = d ? d.free / d.total : 1;
+    const could = (disk.cands || []).filter((c) => c.action !== 'reveal' || c.id === 'trash').reduce((a, c) => a + (c.bytes || 0), 0);
+    const items = [];
+    if (d && (free < 0.1 || d.free < 20e9)) items.push(`<div class="fix-alert ${free < 0.05 ? 'bad' : 'warn'}"><b>Disk nearly full:</b> ${fmt(d.free)} free of ${fmt(d.total)} (${Math.round(free * 100)}%). macOS slows down and updates fail under about 10%.${could ? ` The items below could free about <b>${fmt(could)}</b>.` : ''}</div>`);
+    if (sys && sys.mem && sys.mem.used / sys.mem.total > 0.85) items.push(`<div class="fix-alert warn"><b>Memory is tight:</b> ${fmt(sys.mem.used)} of ${fmt(sys.mem.total)} in use. Quitting a big app below helps.</div>`);
+    el.innerHTML = items.join('');
+  }
+  function renderApps() {
+    const el = $('disk-apps'); if (!el || !disk.apps) return;
+    el.innerHTML = `<div class="dk-cand"><div class="dk-ch"><strong>Apps using the most memory</strong><button type="button" class="link" id="open-am">Open Activity Monitor</button></div>
+      <p class="faint">Quit one you aren’t using to free memory (save your work first). Jarvis doesn’t quit apps for you.</p>
+      <div class="dk-group">${disk.apps.map((a) => `<div class="dk-row sm"><span class="dk-path">${esc(a.name)}${a.procs > 1 ? ` <span class="faint">· ${a.procs} processes</span>` : ''}</span><span class="dk-size">${fmt(a.bytes)}</span><span class="dk-size">${a.cpu}% CPU</span></div>`).join('')}</div></div>`;
+  }
   const fmt = (b) => b >= 1e9 ? (b / 1e9).toFixed(1) + ' GB' : b >= 1e6 ? Math.round(b / 1e6) + ' MB' : Math.round(b / 1e3) + ' KB';
   const short = (p) => String(p).replace(/^\/Users\/[^/]+/, '~');
   function confirmBox(title, html, yes) {
@@ -1054,7 +1072,8 @@
   $('disk').addEventListener('click', async (e) => {
     const b = e.target.closest('button'); if (!b) return;
     const d = b.dataset;
-    if (b.id === 'disk-scan') { act('disk:list', {}); disk.pending = 'candidates'; $('disk-msg').hidden = true; return; }
+    if (b.id === 'disk-scan') { diskScan(); return; }
+    if (b.id === 'open-am') { act('disk:activity'); return; }
     if (d.dkDir) { act('disk:list', { dir: d.dkDir }); return; }
     if (d.dkReveal) { act('disk:reveal', { path: d.dkReveal }); return; }
     if (d.dkTrash) {
@@ -1072,7 +1091,7 @@
     const prog = $('disk-prog');
     if (e.op === 'progress') { prog.hidden = false; prog.querySelector('i').style.width = `${Math.round(e.done / Math.max(1, e.total) * 100)}%`; prog.querySelector('.dk-pt').textContent = e.what === 'list' ? `Measuring folders… ${e.done}/${e.total}` : `Looking for things to clear… ${e.done}/${e.total}`; return; }
     if (e.op === 'list') { disk.list = e; prog.hidden = true; renderDisk(); if (disk.pending === 'candidates') { disk.pending = ''; act('disk:candidates'); } return; }
-    if (e.op === 'candidates') { disk.cands = e.items; prog.hidden = true; renderDisk(); return; }
+    if (e.op === 'candidates') { disk.cands = e.items; prog.hidden = true; renderDisk(); renderFixTop(); return; }
     if (e.op === 'error') { prog.hidden = true; $('disk-msg').hidden = false; $('disk-msg').textContent = e.message; return; }
     if (e.op === 'done') { $('disk-msg').hidden = false; $('disk-msg').className = 'dk-msg ' + (e.ok ? 'ok' : 'bad'); $('disk-msg').textContent = e.message; if (disk.list) act('disk:list', { dir: disk.list.dir }); act('live:sysinfo'); }
   }
@@ -1094,7 +1113,7 @@
     document.querySelectorAll('.rail a[data-view]:not(.rail-logo)').forEach((a) => a.classList.toggle('on', a.dataset.view === v));
     for (const id of ['home', 'talk', 'sessions', 'history', 'system', 'settings']) $('v-' + id).hidden = id !== v;
     clearInterval(sysTimer); sysTimer = null;
-    if (v === 'system') { renderSys(); act('live:sysinfo'); sysTimer = setInterval(() => act('live:sysinfo'), 3000); }
+    if (v === 'system') { renderSys(); act('live:sysinfo'); act('live:apps'); sysTimer = setInterval(() => act('live:sysinfo'), 3000); if (!disk.started) diskScan(); }
     // The activity panel belongs to Home and Talk; the other pages use the full width.
     $('app').dataset.view = v;
     if (v === 'home') renderHome();
@@ -1197,15 +1216,23 @@
   }
   function renderWakePill(w) {
     const el = $('wake-pill'); if (!el) return;
-    el.hidden = w.state === 'off';
+    // Off is shown too (when voice is set up), so 'not listening' is never invisible.
+    el.hidden = w.state === 'off' && !voiceReady();
     el.dataset.state = w.state;
-    const txt = { live: 'Live · just talk', dictating: 'Listening… stop talking to send', starting: 'Starting the mic…', listening: 'Listening for “Jarvis”', awake: jState === 'thinking' ? 'Thinking… (you can talk over me)' : jState === 'speaking' ? 'Talk any time to interrupt' : 'Listening… no need to say “Jarvis”', error: w.error || 'Listening stopped' }[w.state] || '';
+    const txt = { off: 'Not listening', live: 'Live · just talk', dictating: 'Listening… stop talking to send', starting: 'Starting the mic…', listening: 'Listening for “Jarvis”', awake: jState === 'thinking' ? 'Thinking… (you can talk over me)' : jState === 'speaking' ? 'Talk any time to interrupt' : 'Listening… no need to say “Jarvis”', error: w.error || 'Listening stopped' }[w.state] || '';
     const label = el.querySelector('.wp-txt'); if (label && label.textContent !== txt) label.textContent = txt;
     const heard = el.querySelector('.wp-heard'); if (heard) { const h = w.heard && w.state !== 'error' ? `“${w.heard.slice(-60)}”` : ''; if (heard.textContent !== h) heard.textContent = h; heard.hidden = !h; }
+    const tg = $('wake-toggle'), off = w.state === 'off';
+    tg.textContent = off ? 'Listen for “Jarvis”' : '✕'; tg.classList.toggle('wp-on', off);
+    tg.title = tg.ariaLabel = off ? 'Turn the wake word on' : vals.liveTalk ? 'Turn Live off' : 'Stop listening for “Jarvis”';
+    $('wake-gain').hidden = off;
     if (w.level !== undefined) el.querySelectorAll('.wp-meter i').forEach((b, i) => { b.style.transform = `scaleY(${Math.max(0.15, Math.min(1, w.level * 1.6 - i * 0.12))})`; });
   }
   $('wake-gain').addEventListener('change', (e) => { save({ liveStt: { ...(vals.liveStt || {}), gain: +e.target.value } }); act('live:voice-save', { values: { stt: vals.liveStt } }); });
-  $('wake-toggle').addEventListener('click', () => { save({ wakeOff: !vals.wakeOff }); });
+  $('wake-toggle').addEventListener('click', () => {
+    if (vals.liveTalk) save({ liveTalk: false });
+    else save({ wakeOff: !vals.wakeOff });
+  });
 
   const STATUS = { booting: 'Starting…', idle: 'Say “Jarvis” to talk', listening: 'Listening…', thinking: 'Thinking…', speaking: 'Speaking…', muted: 'Microphone off', error: 'Something went wrong' };
   function setState(s) {
@@ -1473,7 +1500,8 @@
         case 'reactor': if (Array.isArray(e.harnesses)) { harnesses = e.harnesses; if (loaded) rerenderPanes(); } break;
         case 'autostart': autostart = e; rerenderPanes(); break;
         case 'disk': diskEvent(e); break;
-        case 'sysinfo': sys = e; if (view === 'system') renderSys(); break;
+        case 'sysinfo': sys = e; if (view === 'system') { renderSys(); renderFixTop(); } break;
+        case 'apps': disk.apps = e.items || []; renderApps(); break;
         case 'live-brain': brainTest[e.id] = e; brainNews(e.id); if (modal && modal.kind === 'model') renderModal(); { const fb = FRONT.find((x) => 'front:' + x.id === e.id); if (fb && e.models) document.querySelectorAll(`[data-b="${e.id}"] .sel-sum`).forEach((el) => { el.outerHTML = modelSum(fb); }); } break;
         case 'live-restart': health('Restart Jarvis to use the new speech brain (Settings → System)', true); break;
         case 'live-voices': vstate.voices[e.provider] = e.voices || vstate.voices[e.provider] || []; vstate.msg['tts:' + e.provider] = { ok: e.ok, message: e.message }; rerenderPanes(); break;

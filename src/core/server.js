@@ -249,6 +249,8 @@ async function liveAction(name, msg = {}) {
     case 'disk:trash': try { const r = require('./diskscan').trash(msg.path); log(`disk: moved to the Trash: ${r.moved}`); hub.send('disk', { op: 'done', ok: true, message: `Moved to the Trash: ${require('path').basename(r.moved)}` }); } catch (e) { hub.send('disk', { op: 'done', ok: false, message: e.message }); } return;
     case 'disk:clean': { const r = await require('./diskscan').clean(String(msg.id)).catch((e) => ({ ok: false, text: e.message })); log(`disk: clean ${msg.id}: ${r.ok ? 'ok' : 'failed'}`); hub.send('disk', { op: 'done', ok: r.ok, message: r.text }); return; }
     case 'disk:reveal': { const p = String(msg.path || ''); if (p.startsWith(require('os').homedir())) execFile('/usr/bin/open', ['-R', p], () => {}); return; }
+    case 'live:apps': hub.send('apps', { items: await require('./sysinfo').apps() }); return;
+    case 'disk:activity': execFile('/usr/bin/open', ['-a', 'Activity Monitor'], () => {}); return;
     case 'live:sysinfo': hub.send('sysinfo', await require('./sysinfo').read()); return;
     case 'live:model': {
       // The speech brain's model: kept per brain; used now when that brain is the one Jarvis talks with.

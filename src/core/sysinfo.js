@@ -78,4 +78,20 @@ async function read() {
   return { at: Date.now(), cpu, cores: os.cpus().length, load: os.loadavg()[0], mem, disk, battery: bat, net, uptime: os.uptime(), ...m };
 }
 
-module.exports = { read };
+/** The apps using the most memory (helpers counted with their app), with CPU. */
+async function apps() {
+  if (process.platform === 'win32') return [];
+  const out = await sh('ps', ['-axo', 'rss=,pcpu=,comm=']);
+  const by = new Map();
+  for (const line of out.split('\n')) {
+    const m = line.trim().match(/^(\d+)\s+([\d.]+)\s+(.+)$/); if (!m) continue;
+    const cmd = m[3];
+    const app = (cmd.match(/\/([^/]+)\.app\//) || [])[1] || cmd.split('/').pop();
+    const a = by.get(app) || { name: app, bytes: 0, cpu: 0, procs: 0 };
+    a.bytes += Number(m[1]) * 1024; a.cpu += Number(m[2]); a.procs++;
+    by.set(app, a);
+  }
+  return [...by.values()].sort((a, b) => b.bytes - a.bytes).slice(0, 6).map((a) => ({ ...a, cpu: Math.round(a.cpu) }));
+}
+
+module.exports = { read, apps };

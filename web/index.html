@@ -134,10 +134,10 @@
       <div class="v-head"><div><div class="label">This computer, live</div><h1>System</h1></div><span class="sys-live" id="sys-live"><i></i>Live</span></div>
       <div class="sys-grid" id="sys-grid"></div>
       <section class="disk card" id="disk">
-        <div class="hc-h"><div><span class="label">What’s using my disk</span><p class="faint dk-lead">Biggest folders, and things that are usually safe to clear. Nothing is removed unless you pick it and confirm.</p></div><button type="button" class="btn primary sm" id="disk-scan">Scan</button></div>
+        <div class="hc-h"><div><span class="label">Disk and what to fix</span><p class="faint dk-lead">Looked at when you open this page. Nothing is removed unless you pick it and confirm.</p></div><button type="button" class="btn soft sm" id="disk-scan">Look again</button></div>
         <div class="dk-prog" id="disk-prog" hidden><span class="nano-bar"><i></i></span><span class="dk-pt"></span></div>
-        <div class="dk-cols"><div><div class="label">Folders</div><div class="dk-crumbs" id="disk-crumbs"></div><div id="disk-list" class="dk-list"><p class="faint">Press Scan to see what takes the room.</p></div></div>
-        <div><div class="label">Worth clearing</div><div id="disk-cands" class="dk-list"><p class="faint">Press Scan to look for caches, build files and old downloads.</p></div></div></div>
+        <div class="dk-cols"><div><div class="label">Folders</div><div class="dk-crumbs" id="disk-crumbs"></div><div id="disk-list" class="dk-list"><p class="faint">Measuring folders…</p></div></div>
+        <div><div class="label">What to fix</div><div id="disk-fix-top"></div><div id="disk-cands" class="dk-list"><p class="faint">Looking for caches, build files and old downloads…</p></div><div id="disk-apps"></div></div></div>
         <p class="dk-msg" id="disk-msg" hidden></p>
       </section>
       <dialog class="confirm card" id="confirm"><h3 id="cf-title"></h3><div id="cf-body"></div><div class="cf-acts"><button type="button" class="btn" value="no" id="cf-no">Cancel</button><button type="button" class="btn primary" id="cf-yes">Confirm</button></div></dialog>
