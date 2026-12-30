@@ -206,7 +206,8 @@ function claudeDisallowed(cfg, { brain = false } = {}) {
   const off = a ? denyRules(a).filter((r) => !/^(Read|Edit)\(\//.test(r)) : [];
   if (a && !a.maintainer) off.push('Bash(*maintain.sh*)');
   return [`Bash(${paths.scripts}/open-session.sh*)`, 'Bash(*open-session.sh*)', 'Bash(jarvis *)', 'Bash(jarvis)', 'Bash(*/jarvis *)', 'Bash(*jarvis.mjs*)', 'Bash(*jarvis.sock*)', ...(cfg.screenControl ? [] : ['Bash(*hands.sh*)', 'Bash(*jarvis-hands*)']),
-    ...(brain ? ['WebSearch', 'WebFetch'] : []), ...off].filter((x, i, all) => all.indexOf(x) === i).join(',');
+    // The talking brain stays instant: no web fetching or in-process agents (the core does those).
+    ...(brain ? ['WebSearch', 'WebFetch', 'Agent', 'Task', 'Bash(curl *)', 'Bash(*curl *)', 'Bash(wget *)', 'Bash(*wget *)'] : []), ...off].filter((x, i, all) => all.indexOf(x) === i).join(',');
 }
 
 function summarise(name, input = {}) {

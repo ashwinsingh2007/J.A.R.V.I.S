@@ -30,6 +30,9 @@ class Worker extends EventEmitter {
   get busy() { return this.jobs.size; }
 
   /** Start a job. Returns a line for the brain: the job id, or why it couldn't start. */
+  /** Stops one job (core.sh stop). */
+  stop(id) { const j = this.jobs.get(id); if (!j) return false; try { j.proc.kill('SIGTERM'); } catch {} return true; }
+
   start(description, task) {
     description = String(description || 'a job').slice(0, 80);
     task = String(task || '').trim();
