@@ -128,6 +128,15 @@ function startJarvis(brains) {
 
   hub.on('action', (name, msg) => { if (name.startsWith('live:') || name.startsWith('disk:')) liveAction(name, msg); else if (name.startsWith('rx:')) reactorAction(name, msg); else if (name.startsWith('music:')) musicAction(name, msg); else if (name.startsWith('jsess:')) jsessAction(name, msg); });
   hub.on('show', () => require('./chrome-app').open(hub.url));
+  // A window opens (a load, a refresh, a reconnect): Live starts off, so Jarvis never listens until it is
+  // turned on. The LiveKit room stays connected, so turning Live on is instant.
+  hub.on('ready', () => {
+    if (!cfg.liveTalk) return;
+    setupSave({ liveTalk: false }); Object.assign(cfg, C.load());
+    if (orch && orch.wake && orch.wake.setConversation) orch.wake.setConversation(false);
+    applyLkMic(); liveSend();
+    log('voice: a window opened: Live is off until it is turned on');
+  });
   orch.on('notify', (title, body) => hub.send('notice', { text: `${title}: ${body}` }));
   orch.on('open-setup', (section) => hub.send('open-settings', { section }));
   orch.on('settings', (patch) => { setupSave(patch); Object.assign(cfg, C.load()); liveSend(); });
