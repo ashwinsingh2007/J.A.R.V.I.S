@@ -1569,12 +1569,13 @@
     ytPlayer().then(() => { if (yt.cur === id && yt.st !== 0) ytSend({ op: 'play' }); else { yt.cur = id; ytSend({ op: 'load', id }); } }).catch(() => {});
   }
   function ytPause() { yt.want = false; if (yt.ready) ytSend({ op: 'pause' }); }
-  /** On Music the player sits in its page (over #yt-slot); on every other page, a mini-player in a corner.
+  /** On Music the player sits in its page (over #yt-slot); on every other page it stays mounted but unseen.
    *  It is never moved in the DOM (that would reload it), only placed, so the music never stops. */
   function ytPlace() {
     const h = document.getElementById('yt-host'), slot = document.getElementById('yt-slot'); if (!h) return;
     const inline = view === 'music' && slot && slot.offsetParent && h.classList.contains('on');
     h.classList.toggle('inline', !!inline);
+    h.classList.toggle('away', !inline);   // other pages: no player shown, the music keeps playing (the person's choice)
     if (inline) { const r = slot.getBoundingClientRect(); Object.assign(h.style, { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px', right: 'auto', bottom: 'auto' }); }
     else for (const k of ['left', 'top', 'width', 'height', 'right', 'bottom']) h.style[k] = '';
   }

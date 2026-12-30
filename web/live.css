@@ -1061,3 +1061,5 @@ table.tl .bad { color: #c0392b; } table.tl .faint { font-size: 11px; }
 .yt-close:hover, .yt-open:hover { background: rgba(0,0,0,.85); }
 .yt-host.inline .yt-open { display: none; }
 .yt-host:not(.on) .yt-close, .yt-host:not(.on) .yt-open { display: none; }
+/* Other pages: the player stays mounted and playing, but isn't shown (chosen by the person; see README). */
+.yt-host.on.away { opacity: 0; pointer-events: none; z-index: -1; }
