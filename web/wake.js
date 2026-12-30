@@ -15,7 +15,7 @@
   const NAME = '(?:jarvis|jarvi[sz]h?|jarwis|jervis|jarves|jarvice|jarbis|jaarvis|javis|charvis|travis|garvis|jarvees|जार्विस|जारविस|जार्वीस)';
   const WAKE = new RegExp(`(?:^|\\b|\\s)(?:(?:hey|hi|hello|ok|okay|oye|arre)\\s+)?${NAME}(?:\\s*,)?(?:\\s+(?:wake\\s*up|uth\\s*jao|are\\s+you\\s+there|you\\s+there))?[\\s,.!?]*`, 'i');
 
-  const W = { onWake() {}, onCommand() {}, onState() {}, onBargeIn() {}, onEnd() {}, onInterim() {}, onDictated() {}, onFinalLag() {}, onVoiceStart() {}, onVoiceSustained() {}, onVoiceEnd() {}, speaking: () => false, saying: '' };
+  const W = { log() {}, onWake() {}, onCommand() {}, onState() {}, onBargeIn() {}, onEnd() {}, onInterim() {}, onDictated() {}, onFinalLag() {}, onVoiceStart() {}, onVoiceSustained() {}, onVoiceEnd() {}, speaking: () => false, saying: '' };
   // Barge-in at the audio level, while Jarvis talks: a voice louder than Jarvis's own echo in the mic
   // (its floor is learnt while it talks) starts it; 350 ms of it is "sustained"; 250 ms of quiet ends it.
   const VAD = { on: false, since: 0, last: 0, floor: 0.03, sustained: false, talkStart: 0, MIN: 0.11, HANG: 250, SUSTAIN: 350, LEARN: 450 };
@@ -102,7 +102,7 @@
     const gen = ++recGen; committed.clear(); pending = null; clearTimeout(endTimer);
     rec.lang = cfg.lang || navigator.language || 'en-GB';
     rec.continuous = true; rec.interimResults = true; rec.maxAlternatives = 3;
-    rec.onstart = () => { console.info('[wake] listening in', rec.lang); restarts = 0; if (state !== 'awake') set(cfg.live ? 'live' : dictating ? 'dictating' : 'listening'); };
+    rec.onstart = () => { console.info('[wake] listening in', rec.lang); W.log(`recognition started (${rec.lang})`); restarts = 0; if (state !== 'awake') set(cfg.live ? 'live' : dictating ? 'dictating' : 'listening'); };
     rec.onresult = (e) => {
       for (let i = e.resultIndex; i < e.results.length; i++) {
         const r = e.results[i];
@@ -120,7 +120,9 @@
           if (!committed.has(key) && (talking || alts.some((t) => WAKE.test(t)))) {
             if (!pending || pending.key !== key || pending.text !== alts[0]) pending = { key, alts, text: alts[0], at: Date.now() };
             clearTimeout(endTimer);
-            endTimer = setTimeout(() => { const p = pending; pending = null; if (p && !committed.has(p.key) && running) { committed.set(p.key, { words: p.text.split(/\s+/).length, at: p.at, acted: finish(p.alts, true, p.at) }); } }, ENDPOINT_MS);
+            // The name alone ("Jarvis…"): people pause after it, so wait longer before taking it.
+            const nameOnly = WAKE.test(alts[0]) && !alts[0].replace(WAKE, '').trim();
+            endTimer = setTimeout(() => { const p = pending; pending = null; if (p && !committed.has(p.key) && running) { committed.set(p.key, { words: p.text.split(/\s+/).length, at: p.at, acted: finish(p.alts, true, p.at) }); } }, nameOnly ? 1600 : ENDPOINT_MS);
           }
           emit(); continue;
         }
@@ -148,13 +150,16 @@
       if (hit) {
         const rest = hit.slice(hit.search(WAKE)).replace(WAKE, '').trim();
         if (rest && !/^(please|sir|yaar|ji)$/i.test(rest)) { command(rest); return true; }
-        if (!talking) W.onWake(); awaitUntil = Date.now() + 8000; set('awake'); return false;
+        W.log(`name only ("${said}"): waiting for the request`);
+        W.onWake(); awaitUntil = Date.now() + 8000; set('awake'); return false;
       }
       if (talking) { command(said); return true; }
+      W.log(`not taken (not in a conversation): "${said.slice(0, 60)}"`);
       return false;
     }
     rec.onerror = (e) => {
       console.warn('[wake] recognition error:', e.error, e.message || '');
+      if (e.error !== 'no-speech' && e.error !== 'aborted') W.log(`recognition error: ${e.error}`);
       if (e.error === 'no-speech' || e.error === 'aborted') return;
       hadError = true;
       if (e.error === 'not-allowed' || e.error === 'service-not-allowed') { running = false; set('error', 'The mic is blocked for Jarvis. Allow it in Settings › Permissions.'); return; }

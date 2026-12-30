@@ -937,3 +937,5 @@ html[data-mode="light"] .hud-read .hk, html[data-mode="light"] .hr-tl .hs { colo
 .gr-list li { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 7px 12px; border-radius: 9px; background: var(--hover); font-size: 13px; }
 .gr-add { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; max-width: 640px; }
 .gr-add input { flex: 1; min-width: 220px; }
+.c-heard.sending, #c-heard.sending { color: var(--accent); font-weight: 600; }
+.c-heard.sending::before, #c-heard.sending::before { content: ''; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); margin-right: 6px; animation: blink 1s infinite; vertical-align: middle; }

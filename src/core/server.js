@@ -314,6 +314,7 @@ async function liveAction(name, msg = {}) {
     case 'live:openrouter-connect': return openrouterConnect();
     case 'live:deskbridge': return deskbridgeAction(msg);
     case 'live:interrupt': if (orch) orch.interrupt(); return;
+    case 'live:wake-log': log(`window voice: ${String(msg.line || '').slice(0, 200)}`); return;
     case 'live:timing': {
       // From the window, after each spoken turn: where the time went (ms).
       const n = (v) => (Number.isFinite(+v) && v !== null ? `${Math.round(+v)}` : '-');

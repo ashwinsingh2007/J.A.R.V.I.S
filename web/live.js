@@ -1567,6 +1567,15 @@
     u.onend = () => { if (window.Wake && Wake.saying === text) Wake.saying = ''; if (!speechSynthesis.speaking && !speechSynthesis.pending) { setState('idle'); if (window.Wake && !voiceTurn) Wake.converse(); } };
     speechSynthesis.speak(u);
   }
+  // "Sending…" under the input bar while a spoken request goes out, until the answer starts.
+  let sendingT = 0;
+  function sendingShow(text) {
+    const h = $('c-heard'); if (!h) return;
+    h.textContent = `Sending: “${String(text).slice(0, 80)}”…`; h.classList.add('sending');
+    clearTimeout(sendingT); sendingT = setTimeout(sendingDone, 15000);
+    act('live:wake-log', { line: `sent: "${String(text).slice(0, 80)}"` });
+  }
+  function sendingDone() { clearTimeout(sendingT); const h = $('c-heard'); if (h && h.classList.contains('sending')) { h.classList.remove('sending'); h.textContent = ''; } }
   // ---------- Barge-in: duck on the first sound of the person's voice, stop if they go on ----------
   const bi = { paused: false, stopped: false, t0: 0, voiceAt: -1e9 };
   function bargeDuck(lvl, thr) {
@@ -1615,6 +1624,8 @@
     Wake.onWake = () => { try { speechSynthesis.cancel(); } catch {} setState('listening'); sayLocal('Yes?'); };
     // The person talks over Jarvis: it stops speaking now, and the rest of that answer stays on screen.
     Wake.onBargeIn = (why) => bargeStop(why || 'words');
+    // Speech events go to the server log too (rate-limited), so a missed request can be traced.
+    let wl = 0; Wake.log = (line) => { if (wl++ < 200) act('live:wake-log', { line: String(line).slice(0, 200) }); };
     Wake.onVoiceStart = (lvl, thr) => bargeDuck(lvl, thr);
     Wake.onVoiceSustained = () => bargeStop('voice');
     Wake.onVoiceEnd = (ms, sustained) => { if (!sustained && !bi.stopped) bargeResume(ms); };
@@ -1630,6 +1641,8 @@
       tt = { ...(Wake.lastTurn || {}), posted: Date.now(), local: !!quick };
       if (quick) { addMsg({ role: 'you', text }); openId = null; addMsg({ role: 'jarvis', text: quick }); openId = null; renderThread(); sayLocal(quick); return; }
       // In a session's view: what is said goes to that session ("back to Jarvis" leaves it).
+      sendingShow(text);
+      if (jss.active && activeSess() && activeSess().ext && !activeSess().canSend) jsessOpen('');   // can't be messaged: Jarvis takes it
       if (jss.active && !/^(?:back to jarvis|go back|back to sessions|exit (?:the |this )?session|start (?:a )?new .*session .*|(?:keep|leave|close) (?:this|the) session.*)$/i.test(text.trim())) { jss.voice = true; jsessSend(text); setState('thinking'); return; }
       if (jss.active && /^(?:back to jarvis|go back|back to sessions|exit (?:the |this )?session)$/i.test(text.trim())) { jsessOpen(''); sayLocal('Back to Jarvis.'); return; }
       voiceTurn = true; spokenUpTo = 0; lastReply = '';
@@ -1658,7 +1671,7 @@
     const i = $('ask-input');
     if (document.activeElement !== i || !i.value) i.placeholder = voiceHint(w);
     const h = $('c-heard');
-    if (h) { const t = st === 'error' ? w.error : w.heard && st !== 'off' ? `Heard: “${w.heard.slice(-80)}”` : ''; if (h.textContent !== t) h.textContent = t; h.classList.toggle('bad', st === 'error'); }
+    if (h && !h.classList.contains('sending')) { const t = st === 'error' ? w.error : w.heard && st !== 'off' ? `Heard: “${w.heard.slice(-80)}”` : ''; if (h.textContent !== t) h.textContent = t; h.classList.toggle('bad', st === 'error'); }
     if (jState === 'idle') { const el = $('status'); if (el) el.textContent = idleText(); }
   }
   /** What to do now, in words that match what is really listening. */
@@ -2016,6 +2029,7 @@
           if (!e.text) { openId = null; break; }       // a new turn: the next words start a new message
           const m = jarvisMsg(); m.text = e.text; m.error = !!e.error;
           if (voiceTurn) timed('reply');
+          sendingDone();
           speakReply(e.text, false);
           setMode('chat'); renderThread();
           if (e.error) health(String(e.text).slice(0, 80), true);
