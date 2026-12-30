@@ -228,7 +228,7 @@ const STT = {
   },
   whisper: {
     async hear(_k, buf, l, cfg) {
-      const r = await fetch(`${speechUrl(cfg)}/audio/transcriptions`, { method: 'POST', body: form(buf, 'clip.webm', { model: 'Systran/faster-whisper-small', language: l === 'hinglish' ? '' : base(l) }), signal: T(60000) }).catch(() => null);
+      const r = await fetch(`${speechUrl(cfg)}/audio/transcriptions`, { method: 'POST', body: form(buf, isWav(buf) ? 'clip.wav' : 'clip.webm', { model: 'Systran/faster-whisper-tiny.en' }), signal: T(60000) }).catch(() => null);
       if (!r || !r.ok) throw new Error('Local Whisper isn’t running yet. It starts with Jarvis (./setup.sh installs it).');
       return (await r.json()).text || '';
     },
@@ -281,8 +281,10 @@ function forLiveKit(cfg = C.load()) {
   const tts = PCM[t.provider] && keyFor(TTS[t.provider], {}, cfg) ? t.provider : '';
   const stt = STT[s.provider] && STT[s.provider].key && keyFor(STT[s.provider], {}, cfg) ? s.provider : '';
   const name = (id, list) => ({ chrome: 'Chrome', kokoro: 'Kokoro', whisper: 'local Whisper' }[id] || (list[id] && list[id].label) || id || 'Chrome');
-  return { tts, stt,
-    ttsNote: tts || t.provider === 'kokoro' ? '' : `${name(t.provider, TTS)} runs only in the window, so LiveKit speaks with Kokoro`,
+  // Chrome's voice: the window speaks LiveKit's replies with it (windowVoice).
+  const windowVoice = !tts && (t.provider || 'chrome') === 'chrome';
+  return { tts, stt, windowVoice,
+    ttsNote: tts || windowVoice || t.provider === 'kokoro' ? '' : `${name(t.provider, TTS)} can't run inside LiveKit, so it speaks with Kokoro`,
     sttNote: stt || s.provider === 'whisper' ? '' : `${name(s.provider, STT)} runs only in the window, so LiveKit listens with local Whisper` };
 }
 async function pcmSay(text, speed) {

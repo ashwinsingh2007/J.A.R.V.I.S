@@ -2223,6 +2223,7 @@
         case 'live-openrouter': if (e.url) window.open(e.url, '_blank', 'noopener'); break;
         case 'live-realtime': vstate.msg['rt:' + e.provider] = { ok: e.ok, message: e.message }; rerenderPanes(); break;
         case 'live-say': cloudGot(e); break;
+        case 'lk-say': if (vals.liveEngine === 'livekit' && e.text) { userActed = true; chromeSay(e.text); } break;
         case 'turn-steps': tlog.lines = (e.list || []).slice(-400); if (view === 'settings' && setSection === 'system') { renderSettings(); const t = document.getElementById('tl-term'); if (t) t.scrollTop = t.scrollHeight; } break;
         case 'turn-step': tlAppend([e]); break;
         case 'lk-user': { const h = $('c-heard'); if (h && vals.liveEngine === 'livekit' && e.on && !/^You:/.test(h.textContent)) { h.textContent = 'Listening…'; h.classList.add('sending'); } break; }
