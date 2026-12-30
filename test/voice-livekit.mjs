@@ -1,6 +1,7 @@
 // End to end, the LiveKit voice: a Jarvis copy (its own state folder) with the LiveKit engine, a Chrome
 // window whose microphone plays a recorded question, then: load → refresh → Live is off and the mic muted
-// → Live on → the agent hears it → a transcript → the brain is asked. Fails if any step is missing.
+// → Live on → the agent hears it → a transcript → the brain is asked → the spoken reply plays to the end
+// (nothing in the window cuts it off). Fails if any step is missing.
 //
 //   npm run test:voice      (needs Google Chrome, ./setup.sh's voice stack and Claude Code; no other Jarvis
 //                            may be running, as LiveKit's agent uses a fixed port)
@@ -15,7 +16,7 @@ const WAV = path.join(ROOT, 'test', 'fixtures', 'what-is-two-plus-three.wav');
 const PORT = 8699;
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'jarvis-voice-'));
 fs.writeFileSync(path.join(dir, 'config.json'), JSON.stringify({ onboarded: true, webPort: PORT, liveEngine: 'livekit', liveTalk: true, wakeOff: true,
-  liveStt: { provider: 'whisper' }, liveTts: { provider: 'chrome' }, brainProvider: 'claude-code', liveFrontline: 'claude-code', userName: 'Test' }));
+  liveStt: { provider: 'whisper' }, liveTts: { provider: 'kokoro', voice: 'bm_lewis' }, brainProvider: 'claude-code', liveFrontline: 'claude-code', userName: 'Test' }));
 
 let logText = '';
 const srv = spawn(process.execPath, ['src/core/server.js', '--no-window'], { cwd: ROOT, env: { ...process.env, JARVIS_STATE_DIR: dir, JARVIS_TEST_MASTER_KEY: 'k'.repeat(32) } });
@@ -46,6 +47,9 @@ try {
   const turn = await until(/listener: turn '([^']*)'/, 20000, mark);
   step(`a transcript (${turn ? turn[1] : 'none'})`, turn && /two|2/.test(turn[1]) && /three|3/.test(turn[1]));
   step('the brain is asked', await until(/brain: asked '[^']*(two|2)[^']*'/i, 20000, mark));
+  step('the agent starts speaking', await until(/agent: state agent \w+ -> speaking/, 30000, mark));
+  const done = await until(/agent: state agent speaking -> listening/, 30000, mark);
+  step('the reply plays to the end, not cut off by the window', done && !/barge-in stopped/.test(logText.slice(mark)));
 } catch (e) { step(`no error (${e.message})`, false); }
 finally {
   if (browser) await browser.close().catch(() => {});

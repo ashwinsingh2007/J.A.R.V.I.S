@@ -1887,9 +1887,12 @@
   // Chrome's own voice plays outside the browser's echo cancellation, so the mic hears it: sound alone
   // never pauses or stops it (that made it stutter); words do (wake.js, with an echo check).
   const chromeTalking = () => { try { return !!(speechSynthesis.speaking || speechSynthesis.pending); } catch { return false; } };
+  // LiveKit: its agent handles interruptions itself (with echo cancellation on the voice it plays); the
+  // window's own detector heard that voice through the speakers and cut Jarvis off after a word or two.
+  const lkVoice = () => vals.liveEngine === 'livekit';
   function bargeDuck(lvl, thr) {
     bi.t0 = performance.now(); bi.stopped = false;
-    if (chromeTalking()) return;
+    if (chromeTalking() || lkVoice()) return;
     dispatchEvent(new CustomEvent('jarvis-duck', { detail: 0.15 }));
     console.info(`[barge] voice at level ${lvl.toFixed(2)} (threshold ${thr.toFixed(2)}): Jarvis ducked in ${Math.round(performance.now() - bi.t0)} ms`);
   }
@@ -1933,7 +1936,7 @@
     Wake.speaking = () => !!((window.__ttsCloud && window.__ttsCloud.playing()) || (window.speechSynthesis && (speechSynthesis.speaking || speechSynthesis.pending) && !bi.paused) || bi.paused || (window.__ttsSound && window.__ttsSound.playing()) || performance.now() - bi.voiceAt < 400);
     Wake.onWake = () => { userActed = true; try { speechSynthesis.cancel(); } catch {} setState('listening'); sayLocal('Yes?'); };
     // The person talks over Jarvis: it stops speaking now, and the rest of that answer stays on screen.
-    Wake.onBargeIn = (why) => bargeStop(why || 'words');
+    Wake.onBargeIn = (why) => { if (lkVoice() && !chromeTalking()) return; bargeStop(why || 'words'); };
     // LiveKit engine: what he says, shown live as he speaks (Chrome's recognition, display only); LiveKit's
     // own transcript is the one Jarvis acts on and shows in the chat.
     let pvT = 0;
@@ -1953,8 +1956,8 @@
     // Speech events go to the server log too (rate-limited), so a missed request can be traced.
     let wl = 0; Wake.log = (line) => { if (wl++ < 200) act('live:wake-log', { line: String(line).slice(0, 200) }); };
     Wake.onVoiceStart = (lvl, thr) => bargeDuck(lvl, thr);
-    Wake.onVoiceSustained = () => { if (!chromeTalking()) bargeStop('voice'); };
-    Wake.onVoiceEnd = (ms, sustained) => { if (!sustained && !bi.stopped && !chromeTalking()) bargeResume(ms); };
+    Wake.onVoiceSustained = () => { if (!chromeTalking() && !lkVoice()) bargeStop('voice'); };
+    Wake.onVoiceEnd = (ms, sustained) => { if (!sustained && !bi.stopped && !chromeTalking() && !lkVoice()) bargeResume(ms); };
     Wake.onEnd = () => { if (jState === 'listening') setState('idle'); };
     // Chrome's own end of speech, after we already took the words: how much the early end saved.
     Wake.onFinalLag = (ms) => act('live:timing', { chromeFinal: ms });
