@@ -1569,10 +1569,10 @@
     ytPlayer().then(() => { if (yt.cur === id && yt.st !== 0) ytSend({ op: 'play' }); else { yt.cur = id; ytSend({ op: 'load', id }); } }).catch(() => {});
   }
   function ytPause() { yt.want = false; if (yt.ready) ytSend({ op: 'pause' }); }
-  /** On Music the player sits in its page (over #yt-slot); on every other page it stays mounted but unseen.
+  /** On Music the player sits over the current song's card; on every other page it stays mounted but unseen.
    *  It is never moved in the DOM (that would reload it), only placed, so the music never stops. */
   function ytPlace() {
-    const h = document.getElementById('yt-host'), slot = document.getElementById('yt-slot'); if (!h) return;
+    const h = document.getElementById('yt-host'), slot = document.querySelector('#yt-list .yt-card.on .yt-thumb'); if (!h) return;
     const inline = view === 'music' && slot && slot.offsetParent && h.classList.contains('on');
     h.classList.toggle('inline', !!inline);
     h.classList.toggle('away', !inline);   // other pages: no player shown, the music keeps playing (the person's choice)
@@ -1600,8 +1600,10 @@
     $('yt-toggle').textContent = yt.playing ? 'Pause' : 'Play';
     $('yt-now').textContent = cur ? cur.title : 'Your playlist';
     $('yt-sub').textContent = cur ? `${cur.artist} · ${yt.index + 1} of ${list.length}${yt.playing ? ' · playing' : ''}` : 'Empty: paste a YouTube link below.';
-    const html = list.map((v, i) => `<li class="yt-row${i === yt.index ? ' on' : ''}${i === yt.index && yt.playing ? ' playing' : ''}"><img src="https://i.ytimg.com/vi/${esc(v.id)}/mqdefault.jpg" alt="" loading="lazy" width="80" height="45"><button type="button" class="mu-pick" data-yt-play="${i}"><b>${esc(v.title)}</b><span class="faint">${esc(v.artist)}</span></button><button type="button" class="link mu-x" data-yt-remove="${esc(v.id)}" aria-label="Remove ${esc(v.title)}">✕</button></li>`).join('');
+    // A grid of cards; the current song's thumbnail is where the player shows (ytPlace puts it over .yt-thumb).
+    const html = list.map((v, i) => `<li class="yt-card${i === yt.index ? ' on' : ''}${i === yt.index && yt.playing ? ' playing' : ''}"><button type="button" class="yt-thumb" data-yt-play="${i}" aria-label="Play ${esc(v.title)}"><img src="https://i.ytimg.com/vi/${esc(v.id)}/mqdefault.jpg" alt="" loading="lazy" width="320" height="180"><span class="yt-badge" aria-hidden="true">${i === yt.index && yt.playing ? '<i class="eq"><b></b><b></b><b></b></i> Playing' : i === yt.index && yt.cur ? '❚❚ Paused' : '▶'}</span></button><div class="yt-meta"><button type="button" class="mu-pick" data-yt-play="${i}"><b>${esc(v.title)}</b><span class="faint">${esc(v.artist)}</span></button><button type="button" class="link mu-x" data-yt-remove="${esc(v.id)}" aria-label="Remove ${esc(v.title)}">✕</button></div></li>`).join('');
     if (html !== yt.html) { yt.html = html; $('yt-list').innerHTML = html; }
+    requestAnimationFrame(() => ytPlace());
   }
   $('yt').addEventListener('click', (e) => {
     const b = e.target.closest('[data-yt]'), p = e.target.closest('[data-yt-play]'), r = e.target.closest('[data-yt-remove]');
@@ -1634,7 +1636,7 @@
     $('mu-credit').textContent = st.credit || '';
     renderMusicFind();
   }
-  function renderMusicFind() { const s2 = mu.search; $('mu-find-msg').textContent = !s2 ? 'Or say: “Jarvis, play Radio Mirchi”.' : s2.busy ? `Looking for “${s2.query}”…` : s2.message || ''; }
+  function renderMusicFind() { const s2 = mu.search; $('mu-find-msg').textContent = !s2 ? 'Or say: “Jarvis, play BBC Radio 1”.' : s2.busy ? `Looking for “${s2.query}”…` : s2.message || ''; }
   $('mu-now').addEventListener('click', (e) => { const b = e.target.closest('[data-mu]'); if (b) { musicAudio(); act('music:' + b.dataset.mu); } });
   $('mu-now').addEventListener('input', (e) => { if (e.target.matches('[data-mu-vol]')) { mu.base = +e.target.value / 100; musicDuck(); clearTimeout(mu.volT); mu.volT = setTimeout(() => act('music:volume', { volume: +e.target.value }), 250); } });
   $('mu-list').addEventListener('click', (e) => { const p = e.target.closest('[data-mu-play]'), f = e.target.closest('[data-mu-forget]'); musicAudio(); if (f) act('music:forget', { id: f.dataset.muForget }); else if (p) act('music:play', { id: p.dataset.muPlay }); });
@@ -1935,6 +1937,7 @@
     Wake.onPreview = (text, final) => {
       const h = $('c-heard'); if (!h || !text) return;
       h.textContent = `You: ${String(text).slice(-160)}${final ? '' : '…'}`; h.classList.add('sending');
+      if (final && String(text).trim().split(/\s+/).length >= 2) act('live:lk-preview');   // the server checks LiveKit heard it too
       clearTimeout(pvT); pvT = setTimeout(() => { h.classList.remove('sending'); h.textContent = ''; }, final ? 4000 : 6000);
     };
     // An utterance for the cloud speech-to-text: transcribed on the server, then taken as what was said.

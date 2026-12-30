@@ -178,6 +178,9 @@ class VoiceStack extends EventEmitter {
     return p;
   }
 
+  /** Restarts the agent (stuck: see agent-watch.js). Its exit restarts it and it rejoins the room. */
+  restartAgent() { const p = this.procs.agent; if (p && p.exitCode == null) { try { process.kill(-p.pid, 'SIGTERM'); } catch { try { p.kill('SIGTERM'); } catch {} } } else this.startAgent(); }
+
   restart(name) {
     if (name === 'server') { this.stopAll(); this.stopping = true; this.start(); return; }
     if (name === 'speaches') this.startSpeaches();

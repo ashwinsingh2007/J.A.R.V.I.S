@@ -1075,3 +1075,26 @@ table.tl .bad { color: #c0392b; } table.tl .faint { font-size: 11px; }
 .yt-field input { flex: 1; min-width: 0; border: 0 !important; outline: 0; background: transparent !important; box-shadow: none !important; color: var(--fg); font: inherit; padding: 6px 0; }
 .yt-field input::placeholder { color: var(--fg-faint, var(--fg-muted)); }
 .yt-field .btn { border-radius: 999px; }
+/* YouTube: a grid of cards; the current one's thumbnail becomes the video (the player is placed over it). */
+.yt-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 14px; }
+.yt-card { border: 1px solid var(--border); border-radius: 12px; overflow: hidden; background: var(--card); display: flex; flex-direction: column; transition: border-color .15s, box-shadow .15s; }
+.yt-card:hover { border-color: color-mix(in srgb, var(--accent) 40%, var(--border)); }
+.yt-card.on { border-color: var(--accent); }
+.yt-card.playing { box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent); }
+.yt-thumb { position: relative; display: block; width: 100%; aspect-ratio: 16 / 9; padding: 0; border: 0; background: #000; cursor: pointer; }
+.yt-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.yt-badge { position: absolute; left: 8px; bottom: 8px; z-index: 1; display: inline-flex; align-items: center; gap: 6px; padding: 3px 9px; border-radius: 999px; background: rgba(0,0,0,.66); color: #fff; font: 600 11.5px/1.4 system-ui, sans-serif; }
+.yt-card:not(.on) .yt-badge { opacity: 0; transition: opacity .15s; } .yt-card:not(.on):hover .yt-badge { opacity: 1; }
+.eq { display: inline-flex; gap: 2px; align-items: flex-end; height: 10px; } .eq b { width: 3px; background: var(--accent); animation: eq 0.9s ease-in-out infinite; }
+.eq b:nth-child(2) { animation-delay: .2s; } .eq b:nth-child(3) { animation-delay: .4s; }
+@keyframes eq { 0%, 100% { height: 3px; } 50% { height: 10px; } }
+.yt-meta { display: flex; align-items: flex-start; gap: 6px; padding: 8px 8px 10px 10px; }
+.yt-meta .mu-pick { flex: 1; min-width: 0; padding: 0; text-align: left; display: flex; flex-direction: column; gap: 2px; }
+.yt-meta .mu-pick b, .yt-meta .mu-pick span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* While a song plays, its card's player sits on top; the badge stays readable below it. */
+.yt-host.inline { border-radius: 12px 12px 0 0; }
+/* The radio search: the same pill field as the YouTube link. */
+.pill-form { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.pill-form .yt-field input { min-width: 0; max-width: none; }
+.yt .mu-ctl .btn.primary { min-width: 86px; }
+.yt-meta .mu-x { position: static; flex: none; padding: 2px 4px; opacity: .55; } .yt-meta .mu-x:hover { opacity: 1; }
