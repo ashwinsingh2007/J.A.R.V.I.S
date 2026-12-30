@@ -87,7 +87,7 @@
     if (U.quiet >= (dictating ? 1100 : 800) || len > 30000) {
       const parts = U.cur; U.cur = null; U.pre = []; U.loud = 0;
       if (U.voiced < 300) return;   // too short to be words (a knock, a cough): not sent
-      W.lastTurn = { speechEnd: performance.now() - U.quiet, committed: performance.now(), early: false };
+      W.lastTurn = { speechEnd: Date.now() - U.quiet, committed: Date.now(), early: false };
       W.onUtterance(wav16k(parts, rate));
     }
   }
@@ -123,7 +123,7 @@
     return false;
   }
   /** A transcript from the cloud speech-to-text: taken like Chrome's final words. */
-  W.external = (text) => { const t = String(text || '').trim(); if (!t || t === '(heard nothing)') { if (state === 'awake' && !inConversation()) set(cfg.live ? 'live' : 'listening'); return; } lastHeard = t; finish([t], false, performance.now()); emit(); };
+  W.external = (text) => { const t = String(text || '').trim(); if (!t || t === '(heard nothing)') { if (state === 'awake' && !inConversation()) set(cfg.live ? 'live' : 'listening'); return; } lastHeard = t; finish([t], false, Date.now() - 1); emit(); };
 
   /** The mic, once: kept open while listening is on. */
   async function openMic() {
