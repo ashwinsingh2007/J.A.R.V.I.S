@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="en" data-mode="dark">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; frame-src 'self' http://localhost:*; connect-src 'self' ws://127.0.0.1:* ws://localhost:* wss: https:; style-src 'self' 'unsafe-inline'; img-src 'self' data: https: file:; media-src 'self' data: blob:">
+<title>Jarvis</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="jarvis-token" content="">
+<meta name="theme-color" content="#faf9f5" id="theme-color">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="icon" href="icons/icon-192.png" sizes="192x192" type="image/png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="live.css">
+<link rel="stylesheet" href="looks.css">
+</head>
+<body>
+<div class="wco-bar" aria-hidden="true"></div>
+
+<!-- Onboarding: 260 px rail with the steps, the step on the right, a footer. -->
+<div id="onboarding" hidden>
+  <aside class="sidebar">
+    <div class="drag"></div>
+    <div class="brand"><div class="logo" aria-hidden="true">J</div><strong style="font-size:15px">Jarvis</strong></div>
+    <div class="label" style="padding:0 8px 10px">Setup</div>
+    <nav class="steps" id="ob-steps" aria-label="Setup steps"></nav>
+    <div style="flex:1"></div>
+    <div class="privacy"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" style="flex-shrink:0;margin-top:1px"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>Jarvis only listens and talks. The real work runs in the tools you already use on this computer.</div>
+  </aside>
+  <main class="content">
+    <div class="drag"></div>
+    <div class="ob-scroll"><div class="ob-step" id="ob-body"></div></div>
+    <footer class="ob-foot">
+      <span class="hint" id="ob-hint"></span>
+      <button class="btn" id="ob-back" type="button">Back</button>
+      <button class="btn primary" id="ob-next" type="button">Continue →</button>
+    </footer>
+  </main>
+</div>
+
+<div id="ready" hidden>
+  <div class="drag" style="align-self:stretch"></div>
+  <div class="inner">
+    <canvas id="ready-orb" class="hero-orb" aria-hidden="true"></canvas>
+    <h1 id="ready-title">Ready.</h1>
+    <p class="muted" style="margin:0;font-size:15px">Say “Jarvis, wake up” to start talking. You can change all of this in Settings.</p>
+    <div class="sum" id="ready-sum"></div>
+  </div>
+  <div class="acts"><button class="btn soft" id="ready-back" type="button">Back</button><button class="btn primary" id="ready-go" type="button" style="min-width:140px;height:40px">Start Jarvis</button></div>
+</div>
+
+<!-- Main window: slim left rail, talk in the middle, approvals and sessions on the right. -->
+<div id="app" hidden>
+  <nav class="rail sidebar" aria-label="Main">
+    <div class="drag" style="align-self:stretch"></div>
+    <a href="#home" class="rail-logo" data-view="home" aria-label="Jarvis: main screen" data-tip="Jarvis"><img src="icon.svg" alt="" width="34" height="34"></a>
+    <a href="#talk" data-view="talk" aria-label="Talk to Jarvis" data-tip="Talk to Jarvis"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></a>
+    <a href="#sessions" data-view="sessions" aria-label="Sessions" data-tip="Sessions: agents and tasks"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="14" rx="2"/><path d="M7 9l3 3-3 3M13 15h4"/></svg><span class="badge" id="n-sessions" hidden></span></a>
+    <a href="#history" data-view="history" aria-label="History" data-tip="History"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></a>
+    <a href="#system" data-view="system" aria-label="System" data-tip="System: this Mac, live"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="2"/><rect x="9" y="9" width="6" height="6" rx="1"/><path d="M9 2v3M15 2v3M9 19v3M15 19v3M2 9h3M2 15h3M19 9h3M19 15h3"/></svg></a>
+    <a href="#music" data-view="music" aria-label="Music" data-tip="Music: radio and calm tracks"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg><span class="badge dot" id="n-music" hidden></span></a>
+    <div class="grow"></div>
+    <a href="#settings" data-view="settings" aria-label="Settings" data-tip="Settings"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1 1.55V21a2 2 0 1 1-4 0v-.09a1.7 1.7 0 0 0-1.1-1.55 1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.7 1.7 0 0 0 .34-1.87 1.7 1.7 0 0 0-1.55-1H3a2 2 0 1 1 0-4h.09A1.7 1.7 0 0 0 4.6 9a1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.7 1.7 0 0 0 1.87.34H9a1.7 1.7 0 0 0 1-1.55V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1 1.55 1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.7 1.7 0 0 0-.34 1.87V9a1.7 1.7 0 0 0 1.55 1H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.55 1z"/></svg></a>
+  </nav>
+
+  <div class="center content">
+    <div class="drag"></div>
+    <!-- Home: a dashboard. What is running, what needs you, recent results, quick actions. -->
+    <section class="view" id="v-home">
+      <div class="home-hero card">
+        <button type="button" class="hh-orb" data-go="talk" aria-label="Talk to Jarvis"><canvas id="home-orb" aria-hidden="true"></canvas></button>
+        <div class="hh-txt">
+          <div class="label" id="home-date"></div>
+          <h1 id="home-greet">Hello</h1>
+          <div class="hh-status"><i id="hh-dot"></i><span id="hh-status">Starting…</span></div>
+          <div class="hh-glance" id="hh-glance"></div>
+        </div>
+        <button class="btn primary hh-go" type="button" data-go="talk">Talk to Jarvis</button>
+      </div>
+      <div class="home-grid">
+        <section class="card hcard-d wide" id="h-needs-card" aria-label="Needs you"><div class="hc-h"><span class="label">Needs you</span><span class="hc-n" id="h-needs-n"></span></div><div id="h-needs"></div></section>
+        <section class="hsec wide" aria-label="Running now"><div class="hc-h"><span class="label">Running now</span><span class="hc-n" id="h-run-n"></span><button type="button" class="link" data-go="sessions">All sessions</button></div><div id="h-run"></div></section>
+        <section class="hsec wide" aria-label="Recent results"><div class="hc-h"><span class="label">Recent results</span><button type="button" class="link" data-go="history">All history</button></div><div id="h-recent"></div></section>
+        <section class="hsec wide" aria-label="Quick actions"><div class="hc-h"><span class="label">Quick actions</span></div>
+          <div class="quick">
+            <button type="button" class="btn soft" data-ask="What is running right now?">What’s running?</button>
+            <button type="button" class="btn soft" data-ask="Give me a short briefing for today.">Brief me</button>
+            <button type="button" class="btn soft" data-ask="Summarise what my agents finished today.">What got done today?</button>
+            <button type="button" class="btn soft" data-newconv>New conversation</button>
+            <button type="button" class="btn soft" data-go="settings" data-sec="agents">Harness agents</button>
+          </div></section>
+      </div>
+    </section>
+    <!-- Talk: the big HUD with the last turns, or (chat mode, once you talk) a Muse-style thread with the
+         HUD as a small avatar at the top. Visuals show inline as cards; any card opens full size in the canvas. -->
+    <section class="view talk" id="v-talk" data-mode="hud" hidden>
+      <div class="v-head">
+        <div><div class="label" id="greet">Hello</div><h1 id="talk-title">Talk to Jarvis</h1></div>
+        <div class="talk-chips">
+          <button type="button" class="link" id="sess-back" hidden>← Back to sessions</button>
+          <div class="sess-switch" hidden><button class="btn soft" id="sess-chip" type="button" aria-haspopup="true" aria-expanded="false">Session: <strong id="sess-name">Jarvis</strong> ▾</button><div class="sess-pop card" id="sess-pop" hidden></div></div>
+        </div>
+      </div>
+      <div class="stage">
+        <div class="hud" id="hud" data-state="idle">
+          <div class="hud-rings" id="hud-rings" aria-hidden="true"></div>
+          <canvas id="orb" aria-label="Jarvis" role="img"></canvas>
+          <div class="hud-scan" aria-hidden="true"></div>
+          <div class="hud-read hr-tl hud-click" id="hud-time" role="button" tabindex="0" title="Listening settings" data-go="settings" data-sec="listening"></div>
+          <div class="hud-read hr-tr hud-click" id="hud-sys" role="button" tabindex="0" title="Open System" data-go="system"></div>
+          <div class="hud-read hr-bl hud-click" id="hud-net" role="button" tabindex="0" title="Network and DeskBridge" data-go="settings" data-sec="deskbridge"></div>
+          <button type="button" class="hud-read hr-br" id="hud-cur" data-go="sessions" title="Open Sessions"></button>
+        </div>
+        <div class="status" id="status" aria-live="polite">Starting…</div>
+      </div>
+      <div class="thread-wrap">
+        <button class="mascot" id="mascot" type="button" title="Back to the big HUD"><canvas id="mini-orb" aria-hidden="true"></canvas><span class="m-name">Jarvis</span><span class="m-st" id="m-st"></span></button>
+        <div class="thread" id="thread" aria-live="polite" aria-label="Conversation"></div>
+      </div>
+      <section class="canvas-panel card" id="canvas-panel" hidden aria-label="Canvas">
+        <header><canvas id="panel-orb" aria-hidden="true"></canvas><strong id="cp-title">Canvas</strong><span class="grow"></span>
+          <button type="button" class="btn sm" id="cp-pin" aria-pressed="false" title="Keep this open">Pin</button>
+          <button type="button" class="btn sm" id="cp-expand" title="Bigger">Expand</button>
+          <button type="button" class="btn sm" id="cp-close" title="Close">Close</button></header>
+        <div class="cp-body" id="cp-body"></div>
+      </section>
+      <form class="composer" id="ask">
+        <button class="c-plus" id="c-plus" type="button" aria-label="Attach a file" title="Mention a file">+</button>
+        <label for="ask-input" style="position:absolute;left:-9999px">Message Jarvis</label>
+        <input id="ask-input" type="text" placeholder="Message Jarvis, or just talk…" autocomplete="off" spellcheck="false">
+        <button class="c-wake" id="wake-btn" type="button" aria-pressed="false" data-tip="Listen for “Jarvis”"><span class="wk-dot"></span><span class="wk-txt">“Jarvis”</span></button>
+        <button class="c-chat on" id="chat-toggle" type="button" aria-pressed="true" aria-label="Hide chat" data-tip="Hide chat"><svg class="ic-on" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12h5"/></svg><svg class="ic-off" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/><path d="M3 3l18 18"/></svg></button>
+        <button class="c-mic" id="mic-btn" type="button" aria-pressed="false" aria-label="Dictate one message" title="Dictate one message"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
+        <button class="c-live" id="live-btn" type="button" aria-pressed="false" aria-label="Talk live" title="Talk live"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 10v4M8 7v10M12 4v16M16 7v10M20 10v4"/></svg><span>Live</span></button>
+        <button class="c-send" type="submit" aria-label="Send"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button>
+      </form>
+      <div class="c-heard" id="c-heard" aria-live="polite"></div>
+    </section>
+    <section class="view" id="v-sessions" hidden>
+      <div class="v-head"><div><div class="label">Your coding sessions</div><h1>Sessions</h1></div><div class="sess-db" id="sess-db"></div></div>
+      <div class="sess-body" id="sess-list"></div>
+    </section>
+    <section class="view" id="v-history" hidden>
+      <div class="v-head"><div><div class="label">What you asked</div><h1>History</h1></div><span class="seg" id="hist-tabs"><button type="button" data-ht="talk" class="on">Conversation</button><button type="button" data-ht="canvas">Canvases</button></span></div>
+      <div class="list" id="hist-list"></div>
+    </section>
+    <section class="view" id="v-music" hidden>
+      <div class="v-head"><div><div class="label">Radio and calm tracks</div><h1>Music</h1></div></div>
+      <div class="mu-now card" id="mu-now"></div>
+      <form class="mu-find" id="mu-find" autocomplete="off"><input id="mu-q" type="search" placeholder="Find a radio station: Radio Mirchi, 98.3, BBC…" aria-label="Find a radio station"><button class="btn soft" type="submit">Find and play</button><span class="faint" id="mu-find-msg"></span></form>
+      <section class="yt card" id="yt" aria-label="YouTube playlist">
+        <div class="yt-head"><div><div class="label">YouTube</div><b id="yt-now">Your playlist</b><span class="faint" id="yt-sub"></span></div>
+          <div class="mu-ctl"><button type="button" class="btn soft sm" data-yt="prev" aria-label="Previous song">⏮</button><button type="button" class="btn primary" data-yt="toggle" id="yt-toggle">Play</button><button type="button" class="btn soft sm" data-yt="next" aria-label="Next song">⏭</button></div></div>
+        <form class="mu-find yt-add" id="yt-add" autocomplete="off"><input id="yt-url" type="url" placeholder="Paste a YouTube link to add a song" aria-label="YouTube link"><button class="btn soft" type="submit">Add</button><span class="faint" id="yt-msg">Or say: “Jarvis, play my song”.</span></form>
+        <ol class="yt-list" id="yt-list"></ol>
+      </section>
+      <div id="mu-list"></div>
+      <p class="faint mu-credit" id="mu-credit"></p>
+    </section>
+    <section class="view" id="v-system" hidden>
+      <div class="v-head"><div><div class="label">This computer, live</div><h1>System</h1></div><span class="sys-live" id="sys-live"><i></i>Live</span></div>
+      <div class="sys-grid" id="sys-grid"></div>
+      <section class="disk card" id="disk">
+        <div class="hc-h"><div><span class="label">Disk and what to fix</span><p class="faint dk-lead">Looked at when you open this page. Nothing is removed unless you pick it and confirm.</p></div><button type="button" class="btn soft sm" id="disk-scan">Look again</button></div>
+        <div class="dk-prog" id="disk-prog" hidden><span class="nano-bar"><i></i></span><span class="dk-pt"></span></div>
+        <div class="dk-cols"><div><div class="label">Folders</div><div class="dk-crumbs" id="disk-crumbs"></div><div id="disk-list" class="dk-list"><p class="faint">Measuring folders…</p></div></div>
+        <div><div class="label">What to fix</div><div id="disk-fix-top"></div><div id="disk-cands" class="dk-list"><p class="faint">Looking for caches, build files and old downloads…</p></div><div id="disk-apps"></div></div></div>
+        <p class="dk-msg" id="disk-msg" hidden></p>
+      </section>
+    </section>
+    <section class="view" id="v-settings" hidden>
+      <div class="v-head"><div><div class="label">Jarvis</div><h1>Settings</h1></div></div>
+      <div class="settings"><nav id="set-nav" aria-label="Settings sections"></nav><div class="pane" id="set-pane"></div></div>
+    </section>
+  </div>
+
+  <aside class="right side" aria-label="Activity">
+    <div class="drag" style="margin:0 -18px"></div>
+    <button type="button" class="right-toggle" id="right-toggle" aria-label="Hide the activity panel" title="Hide the activity panel"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M15 4v16"/></svg></button>
+    <button class="btn soft brain-chip rp-brain" id="brain-chip" type="button" title="Change the speech brain"><span class="faint">Speech brain</span><strong id="brain-name">Claude Code</strong></button>
+    <button class="link rp-engine" id="engine-chip" type="button" data-go="settings" data-sec="voice">Voice engine: <b id="engine-name">Custom</b></button>
+    <div><div class="label" id="needs-label" style="margin-bottom:10px">Needs you</div><div id="needs"><div class="empty-note">Nothing waiting for you.</div></div></div>
+    <div class="rs"><div class="rs-h"><span class="label" id="run-label">Sessions</span><button type="button" class="btn soft sm" data-snew>+ New session</button></div><div id="running" class="rs-list"></div><button type="button" class="link rs-all" data-go="sessions">See all sessions →</button></div>
+    <div class="bgtask" id="bgtask" hidden></div>
+    <div class="health" id="health"><i></i><span>Starting…</span></div>
+  </aside>
+</div>
+
+<!-- Settings for one provider (Listening, Voice, Brain, Harness agents): a modal over the untouched grid. -->
+<div class="modal-back" id="modal" hidden>
+  <div class="modal card" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <header><span id="modal-mark"></span><strong id="modal-title"></strong><button type="button" class="btn sm" id="modal-x" aria-label="Close">✕</button></header>
+    <div class="modal-body" id="modal-body"></div>
+    <footer><button type="button" class="btn primary" id="modal-done">Done</button></footer>
+  </div>
+</div>
+<div class="install-bar" id="install-bar" hidden><img src="icon.svg" alt="" width="22" height="22"><span>Install Jarvis as an app: its own icon in the Dock, and it opens like any app.</span><button type="button" class="btn primary sm" id="install-yes">Install</button><button type="button" class="btn sm" id="install-no">Not now</button></div>
+<script src="bridge.js"></script>
+<script src="vendor/three.min.js"></script>
+<script src="vendor/livekit-client.umd.js"></script>
+<script src="orbs.js"></script>
+<script src="canvas-render.js"></script>
+<script src="wake.js"></script>
+<script src="live.js"></script>
+<script src="sound.js"></script>
+<script src="room.js"></script>
+<script src="nano.js"></script>
+<!-- The YouTube player (IFrame Player API), mounted once outside the views so music keeps playing on every screen. -->
+<div class="yt-host" id="yt-host" aria-hidden="true"><div id="yt-player"></div></div>
+<dialog class="confirm card" id="confirm"><h3 id="cf-title"></h3><div id="cf-body"></div><div class="cf-acts"><button type="button" class="btn" value="no" id="cf-no">Cancel</button><button type="button" class="btn primary" id="cf-yes">Confirm</button></div></dialog>
+</body>
+</html>

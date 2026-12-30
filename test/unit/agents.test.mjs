@@ -13,12 +13,12 @@ process.env.HOME = HOME;
 process.env.JARVIS_STATE_DIR = path.join(HOME, '.jarvis');
 const ROOT = path.resolve(import.meta.dirname, '..', '..');
 const require = createRequire(import.meta.url);
-const C = require('../../src/main/config');
-require('../../src/main/util').initPaths(ROOT);
-const A = require('../../src/main/assistants');
-const { systemPrompt, workerPrompt, claudeSettings, claudeDisallowed } = require('../../src/main/brain/common');
-const { Memory, ownFile, memoryEnv } = require('../../src/main/memory');
-const tools = require('../../src/main/brain/tools');
+const C = require('../../src/core/config');
+require('../../src/core/util').initPaths(ROOT);
+const A = require('../../src/core/assistants');
+const { systemPrompt, workerPrompt, claudeSettings, claudeDisallowed } = require('../../src/core/brain/common');
+const { Memory, ownFile, memoryEnv } = require('../../src/core/memory');
+const tools = require('../../src/core/brain/tools');
 
 const cfgFor = (id) => { C.save({ assistant: id }); return C.load(); };
 

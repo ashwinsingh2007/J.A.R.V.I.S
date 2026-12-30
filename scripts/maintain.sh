@@ -41,8 +41,7 @@ case "$cmd" in
   status)
     # -a: whoever asks is usually one of JARVIS's own agents, and pgrep leaves out its own ancestors
     # without it. The copy built from this checkout first, so a test build running beside it isn't taken.
-    pid=$(pgrep -a -f "^$ROOT/JARVIS.app/Contents/MacOS/JARVIS" | head -1 || true)
-    [ -n "$pid" ] || pid=$(pgrep -a -x JARVIS | head -1 || true)
+    pid=$(pgrep -a -f "$ROOT/src/core/server.js" | head -1 || true)
     if [ -z "$pid" ]; then echo "JARVIS is not running"; else
       ps -A -o pid=,ppid=,%cpu=,rss=,etime=,command= | awk -v root="$pid" '
         { pid[NR]=$1; pp[NR]=$2; line[NR]=$0 }

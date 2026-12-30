@@ -12,11 +12,11 @@ process.env.HOME = HOME;
 process.env.JARVIS_STATE_DIR = path.join(HOME, '.jarvis');
 const ROOT = path.resolve(import.meta.dirname, '..', '..');
 const require = createRequire(import.meta.url);
-const C = require('../../src/main/config');
-require('../../src/main/util').initPaths(ROOT);
-const skills = require('../../src/main/skills');
-const mcp = require('../../src/main/mcp');
-const { claudeSettings, claudeExtras } = require('../../src/main/brain/common');
+const C = require('../../src/core/config');
+require('../../src/core/util').initPaths(ROOT);
+const skills = require('../../src/core/skills');
+const mcp = require('../../src/core/mcp');
+const { claudeSettings, claudeExtras } = require('../../src/core/brain/common');
 
 const skill = (dir, name, desc) => {
   fs.mkdirSync(dir, { recursive: true });

@@ -13,13 +13,13 @@ const STATE = fs.mkdtempSync(path.join(os.tmpdir(), 'jarvis-unit-'));
 process.env.JARVIS_STATE_DIR = STATE;
 const ROOT = path.resolve(import.meta.dirname, '..', '..');
 const require = createRequire(import.meta.url);
-const C = require('../../src/main/config');
-const util = require('../../src/main/util');
+const C = require('../../src/core/config');
+const util = require('../../src/core/util');
 util.initPaths(ROOT);
-const { SentenceSplitter, systemPrompt, workerPrompt } = require('../../src/main/brain/common');
-const { matches, isCommand, WAKE_PHRASES, SLEEP_PHRASES, STANDBY_PHRASES } = require('../../src/main/wake');
-const { Memory } = require('../../src/main/memory');
-const { Scheduler, nextDue } = require('../../src/main/scheduler');
+const { SentenceSplitter, systemPrompt, workerPrompt } = require('../../src/core/brain/common');
+const { matches, isCommand, WAKE_PHRASES, SLEEP_PHRASES, STANDBY_PHRASES } = require('../../src/core/wake');
+const { Memory } = require('../../src/core/memory');
+const { Scheduler, nextDue } = require('../../src/core/scheduler');
 
 const local = (d) => { const p = (n) => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`; };
 
@@ -185,7 +185,7 @@ test('assistants: a preset under the user\'s own changes, and the old settings b
 
 test('while awake, the name only counts when the user addresses the assistant with it', () => {
   const EventEmitter = require('events');
-  const { Wake } = require('../../src/main/wake');
+  const { Wake } = require('../../src/core/wake');
   const ears = Object.assign(new EventEmitter(), { setAwake() {}, armed() {}, reset() {}, mute() {} });
   const w = new Wake({ ...C.DEFAULTS, wakeWords: ['friday'] }, ears);
   assert.ok(w.addressed('friday what is next'));
@@ -197,7 +197,7 @@ test('while awake, the name only counts when the user addresses the assistant wi
 
 test('the pause before sending counts from the last new word, not from a repeated final result', async () => {
   const EventEmitter = require('events');
-  const { Wake } = require('../../src/main/wake');
+  const { Wake } = require('../../src/core/wake');
   const ears = Object.assign(new EventEmitter(), { setAwake() {}, armed() {}, reset() {}, mute() {} });
   const w = new Wake({ ...C.DEFAULTS, commandSilenceSeconds: 0.3 }, ears);
   w.setConversation(true);
@@ -226,7 +226,7 @@ test('the default pause before sending is short but leaves room to breathe', () 
 });
 
 test('the user can make their own assistant and rewrite any persona', () => {
-  const { allAssistants, findByName, newId, assistantOf } = require('../../src/main/assistants');
+  const { allAssistants, findByName, newId, assistantOf } = require('../../src/core/assistants');
   fs.writeFileSync(C.CONFIG_FILE, JSON.stringify({ onboarded: true }));
   C.saveCustom('coach', { name: 'COACH', tier: 'YOUR OWN', about: 'Started from FRIDAY.', needs: 'Claude Code', hello: '', persona: 'A patient running coach.', settings: { ...assistantOf('friday').settings, wakeWords: ['coach'] } });
   C.saveProfile('jarvis', { persona: 'A cheerful pirate.' });
@@ -262,7 +262,7 @@ test('the Agents tab can set any assistant\'s brain and voice, not only the one 
 });
 
 test('an assistant whose brain is not set up says what it needs, and falls back to one that is', () => {
-  const { choose, unavailable } = require('../../src/main/brain');
+  const { choose, unavailable } = require('../../src/core/brain');
   const found = { claude: { path: '/bin/claude', loggedIn: true }, ollama: { running: false, models: [] } };
   const edith = { ...C.DEFAULTS, brainProvider: 'ollama' };
   assert.match(unavailable(edith, found), /Ollama/);
@@ -273,7 +273,7 @@ test('an assistant whose brain is not set up says what it needs, and falls back 
 });
 
 test('a running job shows its progress on the HUD but is never announced until it ends', (t) => {
-  const { Orchestrator } = require('../../src/main/orchestrator');
+  const { Orchestrator } = require('../../src/core/orchestrator');
   const EventEmitter = require('node:events');
   t.mock.timers.enable({ apis: ['setInterval', 'setTimeout', 'setImmediate', 'Date'] });
   const said = [], notices = [];
@@ -283,7 +283,7 @@ test('a running job shows its progress on the HUD but is never announced until i
     // Awake, idle and quiet: everything a spoken update would have waited for.
     cfg: { ...C.DEFAULTS, checkIns: 'off' }, brain, progress: new Map(), wake: { conversationMode: true }, _state: 'idle', lastHeard: 0, lastSpokeAt: 0,
     source: { kind: 'voice' }, conv: { job() {}, progress() {} },
-    speaker: { speak: (s) => said.push(s), isSpeaking: false }, radar: stub, monitor: stub, inbox: stub, memory: stub, scheduler: stub, music: stub, ears: stub,
+    speaker: { speak: (s) => said.push(s), isSpeaking: false }, radar: stub, monitor: stub, inbox: stub, memory: stub, scheduler: stub, ears: stub,
     hud: { send: (k, v) => { if (k === 'notice') notices.push(v.text); }, sendRaw() {} },
     sendStats() {}, sendConversation() {}, sendMusicStations() {},
   });
@@ -321,13 +321,13 @@ test('findClaude() finds claude in its install locations when PATH lacks it', (t
   assert.equal(util.findClaude({ home, usePath: false, shell: null }), native, 'native installer wins');
 });
 
-test('echo cancellation runs only while JARVIS talks or music plays, and switches off once nobody speaks', (t) => {
-  const { Orchestrator } = require('../../src/main/orchestrator');
+test('echo cancellation runs only while JARVIS talks, and switches off once nobody speaks', (t) => {
+  const { Orchestrator } = require('../../src/core/orchestrator');
   t.mock.timers.enable({ apis: ['setTimeout', 'Date'] });
   const sent = [];
   const o = Object.assign(Object.create(Orchestrator.prototype), {
     cfg: { ...C.DEFAULTS }, _state: 'idle', lastHeard: 0,
-    ears: { echo: (on) => sent.push(on) }, speaker: { isSpeaking: false }, music: { playing: false }, youtube: { playing: false },
+    ears: { echo: (on) => sent.push(on) }, speaker: { isSpeaking: false },
   });
   o._state = 'speaking'; o.updateEcho();
   assert.deepEqual(sent, [true]);
@@ -340,17 +340,15 @@ test('echo cancellation runs only while JARVIS talks or music plays, and switche
   o._state = 'idle';
   t.mock.timers.tick(4000);
   assert.deepEqual(sent, [true, false]);
-  o.music.playing = true; o.updateEcho();
-  assert.deepEqual(sent, [true, false, true], 'music needs it');
-  o.music.playing = false; o.cfg.echoCancel = 'always'; o.updateEcho();
+  o.cfg.echoCancel = 'always'; o.updateEcho();
   t.mock.timers.tick(60000);
-  assert.deepEqual(sent, [true, false, true, true], '"always" never switches it off');
+  assert.deepEqual(sent, [true, false, true], '"always" never switches it off');
 });
 
 test('ElevenLabs picked without a key falls back, and a key saved later applies without a restart', () => {
-  const { Orchestrator } = require('../../src/main/orchestrator');
-  const Speaker = require('../../src/main/speaker');
-  const { Ears } = require('../../src/main/ears');
+  const { Orchestrator } = require('../../src/core/orchestrator');
+  const Speaker = require('../../src/core/speaker');
+  const { Ears } = require('../../src/core/ears');
   const cfg = { ...C.DEFAULTS, ttsEngine: 'elevenlabs', sttEngine: 'elevenlabs', elevenLabsApiKey: '' };
   const speaker = Object.assign(Object.create(Speaker.prototype), { cfg, kokoro: null, stop() {} });
   speaker.reconfigure();

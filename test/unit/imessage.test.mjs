@@ -12,11 +12,11 @@ import path from 'node:path';
 process.env.JARVIS_STATE_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'jarvis-unit-'));
 const ROOT = path.resolve(import.meta.dirname, '..', '..');
 const require = createRequire(import.meta.url);
-const util = require(path.join(ROOT, 'src/main/util.js'));
+const util = require(path.join(ROOT, 'src/core/util.js'));
 util.initPaths(ROOT);
-const IMessage = require(path.join(ROOT, 'src/main/imessage.js'));
+const IMessage = require(path.join(ROOT, 'src/core/imessage.js'));
 const { sameHandle, textFromBody, fromUser, sendArgs, MARKER, SEND_SCRIPT } = IMessage;
-const C = require(path.join(ROOT, 'src/main/config.js'));
+const C = require(path.join(ROOT, 'src/core/config.js'));
 
 const ME = ['+15551234567', 'me@example.com'];
 const row = (o) => ({ id: 1, fromMe: 0, text: 'hello', body: null, sender: '+15551234567', chat: '+15551234567', style: 45, ...o });
@@ -173,7 +173,7 @@ test('an unreadable chat.db is reported once, as a missing permission, without c
 });
 
 test('Full Disk Access shows in the permission list', () => {
-  const perms = require(path.join(ROOT, 'src/main/permissions.js'));
+  const perms = require(path.join(ROOT, 'src/core/permissions.js'));
   assert.equal(perms.PANES.disk, 'Privacy_AllFiles');
   const f = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'jarvis-im-')), 'chat.db');
   fs.writeFileSync(f, '');

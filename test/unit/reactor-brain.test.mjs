@@ -11,8 +11,8 @@ import path from 'node:path';
 process.env.JARVIS_STATE_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'jarvis-unit-'));
 const ROOT = path.resolve(import.meta.dirname, '..', '..');
 const require = createRequire(import.meta.url);
-const C = require('../../src/main/config');
-require('../../src/main/util').initPaths(ROOT);
+const C = require('../../src/core/config');
+require('../../src/core/util').initPaths(ROOT);
 const FAKE = path.join(ROOT, 'src/reactor/testing/fakes/acp-agent.js');
 
 fs.writeFileSync(path.join(process.env.JARVIS_STATE_DIR, 'reactor.json'), JSON.stringify({
@@ -21,9 +21,9 @@ fs.writeFileSync(path.join(process.env.JARVIS_STATE_DIR, 'reactor.json'), JSON.s
   agents: { friday: { profile: 'quick' } },
 }));
 
-const { ReactorBrain } = require('../../src/main/brain/reactor-brain');
-const brains = require('../../src/main/brain');
-const host = require('../../src/main/reactor-host');
+const { ReactorBrain } = require('../../src/core/brain/reactor-brain');
+const brains = require('../../src/core/brain');
+const host = require('../../src/core/reactor-host');
 
 const cfg = () => ({ ...C.DEFAULTS, brainProvider: 'reactor', reactorAgent: 'friday' });
 const turn = (brain, text, onApproval) => new Promise((resolve) => {

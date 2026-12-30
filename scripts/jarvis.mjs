@@ -12,14 +12,14 @@
 //   jarvis devices | device <n>  the paired computers | what one is doing
 //   jarvis pair [code] | unpair  pair a new computer (show a code, or join with one) | forget one
 //
-// If JARVIS isn't running, it starts in the background with no HUD and the mic off. It talks to
+// If Jarvis isn't running, it starts in the background with no window and the mic off. It talks to
 // JARVIS over the private socket in ~/.jarvis (owner only); nothing goes over the network.
 import net from 'net';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import readline from 'readline';
-import { execFileSync } from 'child_process';
+import { execFileSync, spawn } from 'child_process';
 import { fileURLToPath } from 'url';
 import { createRequire } from 'module';
 
@@ -58,7 +58,7 @@ const HELP = `Talk to JARVIS from the terminal.
   jarvis harness help          profiles, routes, connectors and harness plugins
   jarvis --agent vision "…"    run one request on one agent, here in the terminal
 
-If JARVIS isn't running, it starts in the background with no HUD and the mic off.
+If Jarvis isn't running, it starts in the background with no window and the mic off.
 Replies are printed, not spoken.`;
 
 /** Opens the socket, or null when JARVIS isn't running. */
@@ -70,21 +70,19 @@ function connect() {
   });
 }
 
-/** The app to start: JARVIS_APP, the build next to this checkout, or the one in Applications. */
-function appPath() {
+/** The Jarvis server in this checkout (src/core/server.js). */
+function serverPath() {
   const here = path.dirname(fs.realpathSync(fileURLToPath(import.meta.url)));
-  return [process.env.JARVIS_APP, path.join(here, '..', 'JARVIS.app'), '/Applications/JARVIS.app'].find((p) => p && fs.existsSync(p));
+  return path.join(here, '..', 'src', 'core', 'server.js');
 }
 
-/** Starts JARVIS when it isn't running: in the background, or with the HUD for "jarvis hud". */
+/** Starts Jarvis when it isn't running: in the background, with its window for "jarvis hud". */
 async function ensureRunning(withHud = false) {
   const c = await connect();
   if (c) { c.destroy(); return true; }
-  const app = appPath();
-  if (!app) { console.error(red('JARVIS.app not found. Build it with ./build.sh, or set JARVIS_APP.')); return false; }
-  console.error(dim(withHud ? 'Starting JARVIS…' : 'Starting JARVIS in the background (no HUD, mic off)…'));
-  const env = process.env.JARVIS_STATE_DIR ? ['--env', `JARVIS_STATE_DIR=${process.env.JARVIS_STATE_DIR}`] : [];
-  execFileSync('/usr/bin/open', withHud ? [...env, '-a', app] : [...env, '-g', '-a', app, '--args', '--headless']);
+  console.error(dim(withHud ? 'Starting Jarvis…' : 'Starting Jarvis in the background (no window, mic off)…'));
+  const args = [serverPath(), ...(withHud ? [] : ['--no-window', '--no-voice'])];
+  spawn(process.execPath, args, { detached: true, stdio: 'ignore', env: process.env }).unref();
   for (let i = 0; i < 120; i++) {
     await sleep(250);
     const s = await connect();

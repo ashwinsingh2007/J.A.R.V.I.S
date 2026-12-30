@@ -10,10 +10,10 @@ import EventEmitter from 'node:events';
 process.env.JARVIS_STATE_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'jarvis-unit-'));
 const ROOT = path.resolve(import.meta.dirname, '..', '..');
 const require = createRequire(import.meta.url);
-const C = require('../../src/main/config');
-require('../../src/main/util').initPaths(ROOT);
-const { workerPrompt, systemPrompt, claudeDisallowed } = require('../../src/main/brain/common');
-const ApiBrain = require('../../src/main/brain/api-brain');
+const C = require('../../src/core/config');
+require('../../src/core/util').initPaths(ROOT);
+const { workerPrompt, systemPrompt, claudeDisallowed } = require('../../src/core/brain/common');
+const ApiBrain = require('../../src/core/brain/api-brain');
 
 test('the worker gets the shared rules and what used to be the crew\'s know-how', () => {
   const p = workerPrompt(C.DEFAULTS);
@@ -25,9 +25,12 @@ test('the worker gets the shared rules and what used to be the crew\'s know-how'
   assert.doesNotMatch(p, /HANDOFF|FRIDAY|KAREN|EDITH|VISION|\{\{/);
 });
 
-test('the brain prompt has one worker, and the Claude Code brain has no web search of its own', () => {
+test('the brain prompt hands work to the core, and the Claude Code brain has no web search or agents of its own', () => {
   const p = systemPrompt(C.DEFAULTS);
-  assert.match(p, /subagent_type "worker"/);
+  assert.match(p, /core\.sh "<short -ing description>"/);
+  assert.doesNotMatch(p, /subagent_type "worker"/);
+  assert.match(claudeDisallowed(C.DEFAULTS, { brain: true }), /Agent,Task/);
+  assert.doesNotMatch(claudeDisallowed(C.DEFAULTS), /Bash\(curl/);
   assert.doesNotMatch(p, /FRIDAY|KAREN|EDITH|VISION|HANDOFF/);
   assert.match(claudeDisallowed(C.DEFAULTS, { brain: true }), /WebSearch,WebFetch/);
   assert.doesNotMatch(claudeDisallowed(C.DEFAULTS), /WebSearch/);
@@ -59,14 +62,14 @@ test('delegate hands the job to the worker, and retelling a report gets no tools
 });
 
 test('one worker with every tool, as a subagent and as a separate process', async () => {
-  const ClaudeCodeBrain = require('../../src/main/brain/claude-code');
+  const ClaudeCodeBrain = require('../../src/core/brain/claude-code');
   const agents = JSON.parse(new ClaudeCodeBrain(C.DEFAULTS, '/bin/false').agents());
   assert.deepEqual(Object.keys(agents), ['worker']);
   assert.equal(agents.worker.tools, undefined);
   assert.equal(agents.worker.background, true);
   assert.match(agents.worker.prompt, /^You are JARVIS's background worker/);
   // A stand-in for claude that writes its arguments to a file.
-  const { Worker } = require('../../src/main/brain/worker');
+  const { Worker } = require('../../src/core/brain/worker');
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'jarvis-claude-'));
   const fake = path.join(dir, 'claude');
   fs.writeFileSync(fake, `#!/bin/sh\nprintf '%s\\n' "$@" > "${dir}/args.$$"\n`, { mode: 0o755 });

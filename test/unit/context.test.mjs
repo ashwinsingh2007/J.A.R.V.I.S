@@ -10,11 +10,11 @@ import path from 'node:path';
 process.env.JARVIS_STATE_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'jarvis-unit-'));
 const ROOT = path.resolve(import.meta.dirname, '..', '..');
 const require = createRequire(import.meta.url);
-const C = require('../../src/main/config');
-require('../../src/main/util').initPaths(ROOT);
-const { Context } = require('../../src/main/brain/context');
-const ApiBrain = require('../../src/main/brain/api-brain');
-const ClaudeCodeBrain = require('../../src/main/brain/claude-code');
+const C = require('../../src/core/config');
+require('../../src/core/util').initPaths(ROOT);
+const { Context } = require('../../src/core/brain/context');
+const ApiBrain = require('../../src/core/brain/api-brain');
+const ClaudeCodeBrain = require('../../src/core/brain/claude-code');
 
 const fresh = (kind) => { const c = new Context(kind); c.clear(); return c; };
 
@@ -138,7 +138,7 @@ test('the API brain starts its history again from the summary', async (t) => {
 });
 
 test('memory learns new facts, updates changed ones and never keeps secrets', () => {
-  const { Memory } = require('../../src/main/memory');
+  const { Memory } = require('../../src/core/memory');
   fs.rmSync(path.join(C.STATE_DIR, 'memory.json'), { force: true });
   const mem = new Memory();
   mem.add('The user lives in Pune.', 'place');
@@ -162,7 +162,7 @@ test('memory learns new facts, updates changed ones and never keeps secrets', ()
 });
 
 test('before a summary, the user\'s own lines are read for facts', async () => {
-  const { Memory } = require('../../src/main/memory');
+  const { Memory } = require('../../src/core/memory');
   fs.rmSync(path.join(C.STATE_DIR, 'memory.json'), { force: true });
   new Memory().add('The user has a cat called Mochi.', 'other');
   const c = new Context('t6', () => {}, { learn: true });
@@ -191,8 +191,8 @@ test('before a summary, the user\'s own lines are read for facts', async () => {
 });
 
 test('the brain and the worker both see every fact', () => {
-  const { Memory } = require('../../src/main/memory');
-  const { workerPrompt, systemPrompt } = require('../../src/main/brain/common');
+  const { Memory } = require('../../src/core/memory');
+  const { workerPrompt, systemPrompt } = require('../../src/core/brain/common');
   fs.rmSync(path.join(C.STATE_DIR, 'memory.json'), { force: true });
   const mem = new Memory();
   mem.add('The user lives in Bengaluru.', 'place');

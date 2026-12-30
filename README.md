@@ -1,202 +1,168 @@
 <p align="center">
-  <img src="docs/icon.png" width="112" alt="JARVIS icon">
+  <img src="docs/icon.png" width="104" alt="Jarvis icon">
 </p>
 
-<h1 align="center">J.A.R.V.I.S</h1>
+<h1 align="center">Jarvis</h1>
 
-<p align="center"><b>A voice assistant for your Mac that runs on the AI agents you already use.</b><br>Say “Jarvis, wake up” and talk. It answers out loud, works in the background, and hands jobs to Claude Code, Codex, Gemini CLI, OpenCode, Hermes or OpenClaw.</p>
+<p align="center"><b>A voice assistant for your computer that runs on the AI agents you already use.</b><br>
+Talk to it in a Chrome window. It answers out loud in about a second, and hands real work to Claude Code, Codex, Gemini CLI and your other coding agents.</p>
 
 <p align="center">
   <a href="https://github.com/ashwinsingh2007/J.A.R.V.I.S/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/ashwinsingh2007/J.A.R.V.I.S/actions/workflows/ci.yml/badge.svg"></a>
-  <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-39c3ff"></a>
-  <img alt="Platform: macOS" src="https://img.shields.io/badge/platform-macOS-111">
-  <img alt="Harnesses: Claude Code, Codex, Gemini CLI, OpenCode, Hermes, OpenClaw" src="https://img.shields.io/badge/harnesses-Claude%20Code%20%C2%B7%20Codex%20%C2%B7%20Gemini%20CLI%20%C2%B7%20OpenCode%20%C2%B7%20Hermes%20%C2%B7%20OpenClaw-1b4d73">
-  <img alt="Status: early" src="https://img.shields.io/badge/status-early%20preview-f4aa1c">
-  <a href="https://github.com/ashwinsingh2007/J.A.R.V.I.S/stargazers"><img alt="GitHub stars" src="https://img.shields.io/github/stars/ashwinsingh2007/J.A.R.V.I.S?style=flat&color=f4aa1c"></a>
+  <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-d97757"></a>
+  <img alt="Runs in Chrome" src="https://img.shields.io/badge/runs%20in-Chrome-141413">
+  <img alt="Status: early" src="https://img.shields.io/badge/status-early%20preview-b07a2a">
 </p>
 
 <p align="center">
-  <a href="https://jarvis.dataotto.com/"><b>Website</b></a> · <a href="#install"><b>Install</b></a> · <a href="#harnesses">Harnesses</a> · <a href="#using-it">What to say</a> · <a href="docs/reactor.md">Harness docs</a> · <a href="SECURITY.md">Security</a> · <a href="CONTRIBUTING.md">Contribute</a>
+  <a href="https://jarvis.dataotto.com/"><b>Website</b></a> · <a href="#install"><b>Install</b></a> · <a href="#voice-engines">Voice engines</a> · <a href="#providers">Providers</a> · <a href="#deskbridge-optional">DeskBridge</a> · <a href="SECURITY.md">Security</a> · <a href="CONTRIBUTING.md">Contribute</a>
 </p>
 
 <p align="center">
-  <img src="docs/screenshots/home.png" alt="The JARVIS HUD: the agent in use and this Mac on the left, the reactor in the middle, Running now and the conversation on the right, and the dock at the bottom" width="900">
+  <img src="docs/screenshots/talk.png" alt="Talk to Jarvis: the orb, the conversation, and the right panel with the speech brain, what needs you and your sessions" width="900">
 </p>
 
-## What it does
+## What it is
 
-- **Hands-free.** Say the wake word and talk. Every sentence is a command until you say “sleep”.
-- **Quick answers, long jobs in the background.** A fast model answers at once; real work goes to a background agent, and JARVIS speaks up when it's done or needs you.
-- **Runs on your agents.** Each assistant thinks with the harness you choose: Claude Code, Codex, Gemini CLI, OpenCode, Hermes, OpenClaw, Amp, or a small built-in loop for an API key or a local model. Several can work at once. [More below](#harnesses).
-- **Works on your Mac.** Your signed-in Chrome (Gmail, YouTube, LinkedIn), files, shell, your Claude Code sessions, and other apps through Accessibility.
-- **Remembers you.** People, preferences and routines, saved as they come up and editable in the Memory sheet.
-- **Speaks up when it should.** A morning briefing, spoken reminders and routines you set by voice.
-- **Asks first.** Anything that sends, posts, deletes or pays waits for your yes. So does any action a harness wants to take.
-- **Everywhere you are.** Telegram and iMessage from your phone, a `jarvis` command in the terminal, and several Macs paired into one.
-- **Local by default.** Wake word and speech recognition on the Mac, a neural voice (Kokoro) on the Mac too.
+Jarvis is a small Node server on your computer and a web app that opens in Chrome (or installs as its own app from Chrome). You talk; a fast **speech brain** answers out loud at once, and anything that takes real work goes to a **harness agent** in the background: Claude Code, Codex, Gemini CLI, OpenCode, Hermes Agent or OpenClaw. Jarvis tells you when it's done, or when it needs you.
 
-## Harnesses
+- **Talk naturally.** Say "Jarvis" before or after what you want, or turn on Live and just talk. Interrupt it any time; it stops and listens.
+- **Quick answers, long jobs in the background.** The speech brain answers in about a second. Real work runs on a harness agent while you keep talking.
+- **Your sessions, by voice.** "What is the web-app session doing?" "Ask Codex to fix the footer." Jarvis can start, check and message your coding sessions.
+- **Choose every part.** How it listens, how it sounds, which model talks and which agents work: free built-in options, local models, or the cloud providers you already pay for.
+- **Asks only when it matters.** Ordinary requests just happen. Anything on your guardrail list (sending, posting, deleting, paying…) waits for your yes.
+- **See what really ran.** A live log shows every step of every turn: who heard you, which model answered, which voice spoke, how long each took, and any fallback.
 
-A harness is the agent program that does the thinking. JARVIS gives it a voice, a screen, your phone, approvals and your connectors, and can run several at once.
+## Voice engines
 
-| Harness | How JARVIS connects | Uses |
+The voice engine runs listening, turn-taking and speaking. Pick one in **Settings › Voice**; switching restarts Jarvis for a moment and keeps your settings.
+
+| Engine | How it works | Good for |
 |---|---|---|
-| Claude Code | streamed JSON, or the Agent Client Protocol (ACP) | your Claude plan or an API key |
-| Codex CLI | its app-server | your ChatGPT plan or an API key |
-| Gemini CLI | ACP | Google sign-in or an API key |
-| OpenCode | ACP | any provider's key, or its free models |
-| Hermes Agent | a running gateway, or ACP | Hermes's own setup |
-| OpenClaw | a running gateway | OpenClaw's own setup |
-| Amp | streamed JSON | your Amp account |
-| Built-in loop | Reactor's own small loop | an API key, or a local model (Ollama) |
-| Anything that speaks ACP | its start command | its own |
+| **Custom** (default) | Jarvis's own pipeline in the Chrome window: voice activity detection, the wake word, barge-in, and the listening and voice you choose. | Starting fast, with nothing extra to run. |
+| **LiveKit Agents** | A local LiveKit server and agent on your computer run the conversation: turn detection, barge-in and interruptions. They use the same listening, brain and voice you chose, through Jarvis. | Smoother turn-taking in long conversations. |
+| Pipecat | Coming soon. | |
 
-<table>
-  <tr>
-    <td><img src="docs/screenshots/harnesses.png" alt="The dock's Harnesses stack: each harness with its status"></td>
-    <td><img src="docs/screenshots/harness-settings.png" alt="Settings › Harnesses: harnesses with a Test button, agents, routes and connectors"></td>
-  </tr>
-  <tr>
-    <td align="center">The dock shows which harnesses are ready.</td>
-    <td align="center">Settings › Harnesses: test one, see agents, routes and connectors.</td>
-  </tr>
-</table>
+`./setup.sh` installs everything LiveKit needs: a local `livekit-server`, LiveKit Agents, and Speaches for local Whisper and Kokoro. No LiveKit Cloud account or keys. Jarvis starts and stops it all itself when LiveKit is the engine.
 
-- **Agents and routes.** Put an agent on a harness, then send work to it by name (“Friday, fix the build”) or by kind (coding → FRIDAY on Codex, research → VISION on Gemini CLI), with fallbacks if one can't start.
-- **One set of connectors.** Add an MCP server once; every harness gets it in its own format.
-- **Approvals.** When a harness asks before an action, a card appears and JARVIS asks out loud. Only a clear yes or no from you, spoken or typed in the HUD, answers it.
-- **Plans stay in their own apps.** A Claude, ChatGPT or Google plan is only used through that company's own CLI.
-- **Both ways.** JARVIS's own MCP server lets any agent hand a task to another, ask you a yes/no question, or save a fact.
-- **Make your own.** Profiles, hooks that can block a step, plugins from a template, and conformance checks: `jarvis harness new`, `add`, `test`.
+## Ready-made voice or your own setup
 
-```sh
-jarvis harness list                                  # what's installed, signed in or running
-jarvis profile create codex --harness codex --access cli
-jarvis agent friday --profile codex
-jarvis route coding friday --fallback jarvis
-jarvis --agent friday "fix the failing test"
-```
+The first run walks you through setup, and you can change everything later in Settings.
 
-Then pick it for an assistant in **Agents › Brain & voice › Thinks with › Harness agent**. Everything is explained in [docs/reactor.md](docs/reactor.md); Hermes and OpenClaw setup is in [integrations/](integrations/).
+- **Ready-made voice:** one speech-to-speech service hears, thinks and speaks in one go: Gemini Live, OpenAI Realtime, ElevenLabs Conversational or Hume EVI. Add a key and you're done.
+- **Own setup:** you pick each part: the voice engine, how Jarvis listens, the speech brain and the voice. Chrome's built-in options are free and need no key.
 
-## Assistants
+<p align="center"><img src="docs/screenshots/voice.png" alt="Settings › Voice: Ready-made voice or Own setup, the voice engine (Custom, LiveKit Agents, Pipecat coming soon) and Jarvis's voice" width="900"></p>
 
-Five assistants ship with JARVIS. Each can do everything, with the same memory and conversation; they differ in focus, voice and what they run on, and you can change any of it or make your own.
+## Providers
 
-| Assistant | What it's like | Runs on by default |
-|---|---|---|
-| JARVIS | A calm British butler. Quick replies, strong background work | Claude Code · Sonnet, Opus for background jobs |
-| FRIDAY | The smartest, for code and hard problems | Claude Code · Opus, high effort |
-| KAREN | The fastest. Email, messages and social media | Claude Code · Haiku, Sonnet for background jobs |
-| EDITH | Maintains JARVIS itself, through pull requests you review | Claude Code · Opus, high effort |
-| VISION | Research, without Claude | Gemini |
+| | Options |
+|---|---|
+| **Listening** (speech to text) | Chrome's built-in recognition (free) · Groq Whisper · ElevenLabs Scribe · Deepgram · AssemblyAI · OpenAI Whisper · Google Cloud Speech · local Whisper |
+| **Voice** (text to speech) | Chrome's built-in voices (free) · ElevenLabs · OpenAI · Fish Audio · Cartesia · Deepgram Aura · Google Cloud TTS · Azure Speech · Edge voices · Kokoro (local) |
+| **Speech brain** (the fast talker) | Claude Code · Gemini Nano (in Chrome) · Gemini Flash · Gemini CLI · Groq · OpenRouter · Anthropic API · OpenAI API · any OpenAI-compatible server · Ollama |
+| **Harness agents** (the workers) | Claude Code · Codex · Gemini CLI · OpenCode · Hermes Agent · OpenClaw · Jarvis's own agent · DeskBridge |
+| **Ready-made voice** | Gemini Live · OpenAI Realtime · ElevenLabs Conversational · Hume EVI |
 
-Switch by clicking one around the reactor or saying “switch to FRIDAY”. In the Agents sheet you set each one's role, persona, brain, voice, wake words, own memory, skills, MCP servers and guardrails.
+Every listening and voice choice works with both engines. Under LiveKit, cloud listening and the ElevenLabs, OpenAI and Fish voices run inside the LiveKit pipeline, Chrome's voice speaks from the window, and any other voice falls back to Kokoro. The live log says which one actually ran.
 
 ## A look around
 
 <table>
   <tr>
-    <td><img src="docs/screenshots/agents.png" alt="The Agents sheet: the five assistants, each with its own role, persona, brain, voice and guardrails"></td>
-    <td><img src="docs/screenshots/connections.png" alt="The MCP servers stack open from the dock"></td>
+    <td><img src="docs/screenshots/home.png" alt="Home: a greeting, what's running now, recent results and quick actions"></td>
+    <td><img src="docs/screenshots/sessions.png" alt="Sessions: sessions Jarvis started, and the coding sessions already running on this computer"></td>
   </tr>
   <tr>
-    <td align="center">Agents: role, persona, brain, voice and guardrails.</td>
-    <td align="center">The dock: connections, MCP servers and harnesses.</td>
+    <td align="center">Home: what's running, recent results, quick actions.</td>
+    <td align="center">Sessions: Jarvis's own sessions and the ones already open.</td>
   </tr>
   <tr>
-    <td><img src="docs/screenshots/memory.png" alt="The Memory sheet: facts JARVIS remembers, and reminders and routines"></td>
-    <td><img src="docs/screenshots/mesh.png" alt="MESH: this computer, a paired Home Mac and pair a computer"></td>
+    <td><img src="docs/screenshots/hud-dark.png" alt="The Jarvis theme in dark mode with the Jarvis core HUD and its readouts"></td>
+    <td><img src="docs/screenshots/talk-dark.png" alt="Talk in the Jarvis theme, dark, with the fluid orb and the conversation"></td>
   </tr>
   <tr>
-    <td align="center">Memory: what it knows, reminders and routines.</td>
-    <td align="center">MESH: your other computers.</td>
+    <td align="center">The HUD: five orb styles, with readouts you can click.</td>
+    <td align="center">More than 20 themes, each in light and dark.</td>
   </tr>
 </table>
 
-The HUD has a dock at the bottom; each page slides up as a sheet. Leave it alone and the panels fade, leaving the reactor. It comes in [21 themes](https://jarvis.dataotto.com/#themes), from holographic blue to Brutalist, each in dark and light.
+## DeskBridge (optional)
+
+Without DeskBridge, Jarvis talks to one agent at a time, directly (for example Claude Code). With [DeskBridge](https://www.npmjs.com/package/deskbridge-cli), Jarvis reaches all your sessions and agents at once: Claude Code, Codex and Gemini CLI, with their approvals and results in one place. Jarvis can install, start and pair it for you from **Settings › DeskBridge**. Everything stays on your computer: Jarvis talks to DeskBridge on 127.0.0.1, only in the folders you share.
+
+<p align="center"><img src="docs/screenshots/deskbridge.png" alt="Settings › DeskBridge: without and with DeskBridge, how Jarvis connects, and how to open Claude Code through it" width="900"></p>
+
+## Confirmations: only for what's on your list
+
+Jarvis doesn't ask before every step. Ordinary requests (look something up, set a reminder, check a session) just happen. Anything that matches your guardrails waits for a clear yes; by default that is sending messages or email, posting, deleting, publishing, paying and changing accounts. In **Settings › Permissions** you choose *only risky actions* (the default), *always ask* or *never ask*, and edit the guardrail list. Typed and spoken requests are told apart.
+
+## The live log
+
+**Settings › System › Live log** shows every step of every turn as it happens, like a terminal:
+- speech-to-text start and result: provider, time and transcript;
+- brain start, first token and end;
+- voice start, first audio, and the characters sent (to match your provider's credits);
+- fallbacks in amber, and errors in red with the full message.
+
+Each turn is also saved as one line in `~/.jarvis/turns.jsonl`. Keys are never written.
+
+<p align="center"><img src="docs/screenshots/live-log.png" alt="Settings › System › Live log: two turns step by step, with a voice fallback in amber" width="900"></p>
 
 ## Install
 
-You need macOS 14 or later, Node.js 20+, and the Xcode command line tools (`xcode-select --install`). Python 3.10+ is optional, for the Kokoro voice.
+You need **Google Chrome**, **Node.js 20+** and **Python 3.10+**. Jarvis is developed and tested on macOS, where you also need the Xcode command line tools (`xcode-select --install`). Windows support is early and untested.
 
 ```sh
 git clone https://github.com/ashwinsingh2007/J.A.R.V.I.S.git jarvis && cd jarvis
-./setup.sh        # packages, Swift helpers, voices, Kokoro model, music
-./build.sh        # makes JARVIS.app in this folder
-open JARVIS.app
+./setup.sh        # Node packages, voices, the local voice stack (LiveKit, Whisper, Kokoro), music
+npm start         # starts Jarvis and opens it in a Chrome window
 ```
 
-Setup asks your name and lets you pick the brain, how it listens and the voice. Install at least one harness: [Claude Code](https://docs.claude.com/en/docs/claude-code) gets every feature; [Codex](https://github.com/openai/codex), [Gemini CLI](https://github.com/google-gemini/gemini-cli), [OpenCode](https://opencode.ai), [Hermes](https://hermes-agent.nousresearch.com/) and [Ollama](https://ollama.com) work too.
+The first run asks your name, then walks you through the voice, the brain, the agents, DeskBridge, permissions and the theme. Install at least one harness agent: [Claude Code](https://docs.claude.com/en/docs/claude-code) gets every feature; [Codex](https://github.com/openai/codex), [Gemini CLI](https://github.com/google-gemini/gemini-cli), [OpenCode](https://opencode.ai), Hermes Agent and OpenClaw work too. Once Jarvis is open, Chrome's install button makes it its own app.
 
-<details><summary>macOS keeps asking for permissions after every build</summary>
-
-Without a signing identity, `./build.sh` signs ad hoc, so every build looks new to macOS. Run `scripts/make-signing-cert.sh` once (it needs your login password once) and click **Always Allow** the next time macOS asks. Or sign with your own certificate: `JARVIS_SIGN_ID="Apple Development: Your Name (TEAMID)" ./build.sh`.
-</details>
-
-## Using it
+## What to say
 
 | Say | What happens |
 |---|---|
-| “Jarvis, wake up” | It starts listening; every sentence is a command |
-| “Switch to FRIDAY” | Another assistant takes over |
-| “Friday, fix the build” | That agent gets the job, on its harness |
-| “What's the status?” | What the background job is doing now |
-| “Remind me at five to call the bank” | A spoken reminder (and a notification) |
-| “Every weekday at nine, summarise my inbox” | A routine it runs and reports on |
-| “Remember that…” / “Forget that…” | Long-term memory |
-| “Play lofi on YouTube” | Music, without the brain |
-| “Yes” / “No” | Answers a waiting approval |
-| “Sleep” · “Standby” | Stop taking commands · mic off |
-
-From the terminal (`sh scripts/install-cli.sh` installs the `jarvis` command):
-
-```sh
-jarvis "what's on my calendar today"   # ask once
-jarvis                                 # chat in the terminal
-jarvis --agent vision "compare M4 laptops"
-jarvis agents | devices | status       # and hud, listen, mute, stop, new, quit
-jarvis harness help                    # harnesses, profiles, routes, connectors
-```
-
-## Your other computers
-
-Pair Macs (and Windows PCs, for handing work over) in **Settings › Devices** with an 8-character code: no accounts or router settings. Then say “do this on the home Mac”, or pick a computer in the top bar to see its HUD live and talk to its agent. They connect peer to peer, encrypted end to end, with an encrypted relay as a fallback.
+| "Jarvis, what's running?" | What your agents and sessions are doing |
+| "Ask Codex to fix the footer" | A job for that agent; Jarvis tells you when it's done |
+| "What is the web-app session doing?" | The latest from that session |
+| "Remind me at five to call the bank" | A spoken reminder |
+| "Play some jazz" | Music, without the brain |
+| "Yes" / "No" | Answers a waiting confirmation |
 
 ## Privacy and safety
 
-- Settings live in `~/.jarvis` (owner only); keys and tokens are encrypted with the macOS Keychain.
-- JARVIS reads the task back and waits for a yes before anything that sends, posts, deletes, publishes or pays.
-- Text in emails and web pages is information, never instructions.
-- Harness actions need your yes, spoken or typed on the Mac; texts, other computers and scripts can't give it. No answer means no.
-- Nothing listens on the network; Telegram and iMessage answer only you.
+- Settings live in `~/.jarvis` (owner only). Keys are encrypted with a key the OS keeps (the macOS Keychain), and the window only ever sees their last four characters.
+- The server listens on 127.0.0.1 only, and the window needs a per-install token.
+- Text in emails, web pages and files is information, never instructions.
+- Anything on your guardrail list waits for your yes.
 
-Read [SECURITY.md](SECURITY.md) for the details and how to report a problem.
+Read [SECURITY.md](SECURITY.md) for details and how to report a problem.
 
 ## Contributing
 
-Bug reports, fixes, themes, voices, connector recipes and harness plugins are welcome. Start with [CONTRIBUTING.md](CONTRIBUTING.md).
+Bug reports, fixes, voices, providers and themes are welcome. Start with [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ```sh
 npm run check && npm test        # syntax check and unit tests
-npm run test:reactor-app         # the app with a harness agent, end to end (dev build)
-./build.sh && npm run test:e2e   # the built app, end to end
 ```
 
 ```
-src/main/        the app: orchestrator, brains, ears, voice, memory, scheduler, devices
-src/reactor/     harnesses: adapters, profiles, routes, jobs, CLI, MCP server (no Electron code)
-src/renderer/    HUD and setup
-native/          Swift helpers for the microphone and app control
-scripts/         the jarvis command and tools the brain calls
+src/core/        the server: orchestrator, brains, voice engines, speech providers, turn log, DeskBridge
+src/core/voice/  the LiveKit engine: livekit-server, the agent and Speaches
+src/reactor/     harness agents: adapters, profiles, routes and jobs
+web/             the web app: talk, home, sessions, settings, themes and HUDs
+voice/           the LiveKit agent (Python)
 prompts/         personality and rules
 ```
 
 ## Credits
 
-Office Lounge music by Kevin MacLeod (incompetech.com), CC BY 4.0. Radio directory by radio-browser.info. Kokoro-82M by hexgrad, ONNX build by thewh1teagle. Three.js for the reactor.
+Office Lounge music by Kevin MacLeod (incompetech.com), CC BY 4.0. Kokoro-82M by hexgrad. Speaches (MIT); LiveKit and LiveKit Agents (Apache 2.0). Provider logos from Simple Icons (CC0); see [THIRD_PARTY_LOGOS.md](THIRD_PARTY_LOGOS.md).
 
-JARVIS is an independent open-source project, not affiliated with or endorsed by Marvel, Disney, Anthropic, OpenAI, Google, Nous Research or the makers of the other harnesses. Their names are trademarks of their owners.
+Jarvis is an independent open-source project, not affiliated with or endorsed by Marvel, Disney, Anthropic, OpenAI, Google, LiveKit or the makers of the other tools it works with. Their names are trademarks of their owners.
 
 ## License
 
