@@ -122,7 +122,7 @@ function startJarvis(brains) {
     hub.routes['/speech/v1/audio/speech'] = speechProxy;
     const lk = require('./live-voice').forLiveKit(cfg);
     voice.stack.skipSpeaches = !!(lk.stt && lk.tts);
-    voice.stack.on('user-speaking', (on) => hub.send('lk-user', { on }));   // cloud listening and voice: no local Whisper/Kokoro to start
+    voice.stack.on('user-speaking', (on) => { hub.send('lk-user', { on }); agentWatch.agentHeard(); });   // cloud listening and voice: no local Whisper/Kokoro to start
     log(`voice: LiveKit speech uses ${lk.stt || 'local Whisper'} to listen and ${lk.tts || (lk.windowVoice ? 'Chrome (in the window)' : 'Kokoro')} to speak${lk.sttNote || lk.ttsNote ? ` (${[lk.sttNote, lk.ttsNote].filter(Boolean).join('; ')})` : ''}`);
   }
 
@@ -365,6 +365,8 @@ async function liveAction(name, msg = {}) {
     case 'live:voices': hub.send('live-voices', { provider: msg.provider, ...(await voices().voices(String(msg.provider), msg.values || {})) }); return;
     case 'live:preview': hub.send('live-preview', { provider: msg.provider, voice: msg.voice, ...(await voices().preview(String(msg.provider), String(msg.voice || ''), msg.speed, msg.values || {})) }); return;
     case 'live:turn-steps': hub.send('turn-steps', { list: require('./turnlog').steps() }); return;
+    // LiveKit: the window's display-only recognition heard words; the watchdog checks the agent heard them too.
+    case 'live:lk-preview': if (cfg.liveEngine === 'livekit' && voice && voice.stack && !(orch && orch.ears && orch.ears.isMuted)) { const t = Date.now(); setTimeout(() => agentWatch.check(t), agentWatch.graceMs); } return;
     case 'live:turns': hub.send('turns', { list: require('./turnlog').last(Math.min(50, +msg.n || 20)) }); return;
     case 'live:note': { const k = String(msg.kind || ''); if (['stt', 'tts', 'barge'].includes(k) && msg.data && typeof msg.data === 'object') require('./turnlog').note(k, JSON.parse(JSON.stringify(msg.data).slice(0, 2000))); return; }
     case 'live:hear': if (msg.utt) { require('./turnlog').step('stt', 'start', `${msg.provider} · sending the utterance`); if (msg.provider === 'whisper') await ensureLocal(); const t0 = Date.now(), r = await voices().hear(String(msg.provider), msg.audio, String(msg.lang || ''), msg.values || {}); require('./turnlog').note('stt', { provider: String(msg.provider), ms: Date.now() - t0, ...(r.ok ? { transcript: String(r.text).slice(0, 300) } : { fallback: `chrome (${String(r.message || '').slice(0, 80)})` }) }); hub.send('live-heard', { provider: msg.provider, utt: String(msg.utt).slice(0, 40), ...r }); return; }
@@ -615,6 +617,9 @@ function swapBrain(tries = 0) {
 
 /** The LiveKit agent's speech, through Jarvis: the saved listening and voice choices when LiveKit can use
  *  them (cloud speech-to-text; ElevenLabs/OpenAI/Fish as raw audio), else the local Speaches. */
+const agentWatch = new (require('./voice/agent-watch').AgentWatch)({
+  restart: () => { require('./turnlog').step('turn', 'note', 'the LiveKit agent stopped hearing: restarting it', 'error'); if (voice && voice.stack) voice.stack.restartAgent(); }, log,
+});
 const speechKey = process.env.JARVIS_TEST_SPEECH_KEY || require('crypto').randomBytes(16).toString('hex');   // the env one: tests only
 async function speechProxy(req, res, u) {
   const bad = (code, m) => { res.writeHead(code, { 'content-type': 'application/json' }); res.end(JSON.stringify({ error: { message: m } })); };
