@@ -380,7 +380,7 @@
       ${tile({ on: !!vals.requireEndWord, art: earArt(true), name: 'When I say “over”', hint: 'Wait for the end word, for long thoughts', data: 'data-endword="1"' })}</div></div></section>
       <section class="msec"><h2>Wake word</h2><p class="desc">Optional. The Mic and Live buttons in the input bar work without it.</p>
         <label class="switch-row"><input type="checkbox" id="wake-word" ${vals.wakeOff ? '' : 'checked'}><span><b>Start a conversation by saying “Jarvis”</b><br><span class="faint">Jarvis listens for its name in the background while the window is open.</span></span></label>
-        <label class="cf" style="max-width:260px;margin-top:14px"><span class="label">Mic boost</span><select id="mic-boost">${[1, 1.5, 2, 3].map((g) => `<option value="${g}" ${(+(vals.liveStt || {}).gain || 1) === g ? 'selected' : ''}>${g === 1 ? 'Normal' : g + '× (across the room)'}</option>`).join('')}</select></label></section>`,
+        ${micSensHtml()}</section>`,
     permissions: () => confirmHtml() + `<section style="margin-top:26px"><div class="label">This computer</div><div class="tiles c3" style="max-width:760px">
       ${tile({ on: micPerm === 'granted', art: micArt(), name: 'Microphone', hint: micPerm === 'granted' ? 'Allowed' : micPerm === 'denied' ? 'Blocked: click the icon left of the window title and allow the mic' : 'Needed to hear you', chip: micPerm === 'granted' ? null : { text: 'ALLOW' }, data: 'data-perm="mic"' })}
       ${tile({ on: !!claude.loggedIn, art: `<span class="mono">CC</span>`, name: 'Claude Code', hint: claude.loggedIn ? 'Signed in on this computer' : claude.installed ? 'Run “claude” once in a terminal to sign in' : 'Not installed', data: 'data-noop' })}</div></section>`,
@@ -1115,6 +1115,7 @@
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') document.querySelectorAll('.lp-pop').forEach((x) => { x.hidden = true; }); });
   document.addEventListener('toggle', (e) => { if (e.target.matches && e.target.matches('details.more-prov')) vstate.moreOpen[e.target.dataset.more] = e.target.open; }, true);
   document.addEventListener('change', (e) => {
+    if (e.target.name === 'mic-sens' || e.target.id === 'mic-ns') { const t = vals.liveStt || {}; const sens = e.target.name === 'mic-sens' ? e.target.value : t.sens || 'high'; save({ liveStt: { ...t, sens, ns: sens === 'max' ? (e.target.id === 'mic-ns' ? e.target.checked : t.ns !== false) : true } }); act('live:voice-save', { values: { stt: vals.liveStt } }); rerenderPanes(); }
     if (e.target.id === 'mic-boost') { save({ liveStt: { ...(vals.liveStt || {}), gain: +e.target.value } }); act('live:voice-save', { values: { stt: vals.liveStt } }); }
     if (e.target.id === 'wake-word') save({ wakeOff: !e.target.checked });
     if (e.target.id === 'autostart') { autostart.message = e.target.checked ? 'Turning it on…' : 'Turning it off…'; act('live:autostart', { on: e.target.checked }); }
@@ -1562,6 +1563,15 @@
     if (/^(sun rahe ho|sun raha hai|suno)$/.test(t)) return 'Haan, sun raha hoon.';
     return '';
   }
+  // Far-field: how hard Jarvis listens (gain boost into a compressor, lower voice thresholds).
+  const SENS = [['normal', 'Normal', 'Close to the Mac'], ['high', 'High', 'Across the room'], ['max', 'Max', 'Far away, quiet voice']];
+  function micSensHtml() {
+    const t = vals.liveStt || {}, sens = t.sens || 'high';
+    return `<div class="cf" style="margin-top:16px"><span class="label">Mic sensitivity</span>
+      <div class="cf-levels sens">${SENS.map(([id, name, hint]) => `<label class="cf-level${sens === id ? ' on' : ''}"><input type="radio" name="mic-sens" value="${id}" ${sens === id ? 'checked' : ''}><span><b>${name}${id === 'high' ? ' <span class="chip">DEFAULT</span>' : ''}</b><span class="faint">${hint}</span></span></label>`).join('')}</div>
+      <label class="switch-row" style="margin-top:10px${sens === 'max' ? '' : ';opacity:.5'}"><input type="checkbox" id="mic-ns" ${t.ns === false && sens === 'max' ? '' : 'checked'} ${sens === 'max' ? '' : 'disabled'}><span><b>Noise suppression</b><br><span class="faint">Turn off at Max only if a quiet room still cuts your voice. Echo cancellation always stays on, so Jarvis doesn’t hear itself.</span></span></label>
+      <div class="mic-meter-row"><span class="faint">Mic level</span><span class="mic-meter" aria-hidden="true"><i id="mic-lvl"></i></span><span class="faint" id="mic-lvl-note">${wakeState.state === 'off' ? 'Turn on Live or the wake word to see it.' : 'Speak from where you sit.'}</span></div></div>`;
+  }
   function wakeOn() { return voiceReady() && !vals.wakeOff && !vals.voiceMuted; }
   function wakeConfig() {
     if (!window.Wake) return;
@@ -1569,7 +1579,8 @@
     const lang = t.lang === 'hinglish' ? 'en-IN' : t.lang || navigator.language || 'en-GB';
     // A cloud speech-to-text with its key saved: Mic and Live use it (wake.js records each utterance).
     const sp = STT.find((x) => x.id === t.provider), ext = !!(sp && sp.key && keysSaved[sp.key] && !sttFallback);
-    Wake.configure({ wake: wakeOn(), live: voiceReady() && !!vals.liveTalk, lang, gain: +t.gain || 1, ext });
+    const sens = t.sens || 'high';
+    Wake.configure({ wake: wakeOn(), live: voiceReady() && !!vals.liveTalk, lang, gain: { normal: 1, high: 2, max: 3 }[sens] || +t.gain || 1, sens, ns: sens !== 'max' || t.ns !== false, ext });
     renderVoiceButtons();
   }
   /** Says a line with the chosen voice (Built-in), or nothing when another engine speaks. */
@@ -1704,6 +1715,7 @@
     wk.setAttribute('aria-pressed', String(wakeOn));
     const tip = st === 'error' ? w.error : wakeOn ? 'Listening for “Jarvis”. Click to stop.' : 'Not listening for “Jarvis”. Click to turn it on.';
     wk.dataset.tip = tip; wk.setAttribute('aria-label', tip);
+    if (w.level !== undefined) { const ml = document.getElementById('mic-lvl'); if (ml) ml.style.width = Math.round(Math.min(1, w.level * 1.6) * 100) + '%'; }
     if (w.level !== undefined) { const lvl = Math.min(1, w.level * 1.6).toFixed(2); $('live-btn').style.setProperty('--lvl', lvl); wk.style.setProperty('--lvl', lvl); hudLevel(+lvl); }
     const i = $('ask-input');
     if (document.activeElement !== i || !i.value) i.placeholder = voiceHint(w);

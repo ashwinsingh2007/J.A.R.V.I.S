@@ -292,7 +292,8 @@ function save(values = {}) {
   }
   if (values.stt && (values.stt.provider in STT || values.stt.provider === 'system')) {
     const gain = Number(values.stt.gain);
-    patch.liveStt = { provider: values.stt.provider, lang: String(values.stt.lang || '').slice(0, 20), mic: String(values.stt.mic || '').slice(0, 200), gain: [1, 1.5, 2, 3].includes(gain) ? gain : 1 };
+    patch.liveStt = { provider: values.stt.provider, lang: String(values.stt.lang || '').slice(0, 20), mic: String(values.stt.mic || '').slice(0, 200), gain: [1, 1.5, 2, 3].includes(gain) ? gain : 1,
+      sens: ['normal', 'high', 'max'].includes(values.stt.sens) ? values.stt.sens : 'high', ns: values.stt.sens === 'max' ? values.stt.ns !== false : true };
   }
   C.save(patch);
   return true;

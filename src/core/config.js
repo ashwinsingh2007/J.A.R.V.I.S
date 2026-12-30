@@ -85,7 +85,7 @@ const DEFAULTS = {
   azureSpeechRegion: '',
   humeApiKey: '',
   liveTts: { provider: 'chrome', voice: '', speed: 1, lang: '' },
-  liveStt: { provider: 'chrome', lang: 'en-IN', mic: '', gain: 1 },
+  liveStt: { provider: 'chrome', lang: 'en-IN', mic: '', gain: 1, sens: 'high', ns: true },
   wakeOff: false,
   liveTalk: false,
   liveRightHidden: null,          // the activity panel on the right hidden (null: not chosen yet)

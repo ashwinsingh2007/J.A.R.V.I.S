@@ -25,7 +25,7 @@
     // The first moments of each reply only learn how loud Jarvis's own voice is in the mic.
     if (!VAD.talkStart) VAD.talkStart = now;
     if (now - VAD.talkStart < VAD.LEARN) { VAD.floor = Math.max(VAD.floor * 0.8 + Math.min(lvl, 0.4) * 0.2, 0.03); return; }
-    const thr = Math.max(VAD.MIN, VAD.floor * 2.4 + 0.035);
+    const thr = Math.max(VAD.MIN * sensK(), VAD.floor * 2.4 + 0.035);
     if (lvl > thr) {
       VAD.last = now;
       if (!VAD.on) { VAD.on = true; VAD.since = now; VAD.sustained = false; W.onVoiceStart(lvl, thr); }
@@ -35,12 +35,15 @@
       else if (now - VAD.last > VAD.HANG) { VAD.on = false; W.onVoiceEnd(VAD.last - VAD.since, VAD.sustained); }
     }
   }
-  let cfg = { wake: false, live: false, lang: '', gain: 1, ext: false };
+  let cfg = { wake: false, live: false, lang: '', gain: 1, ext: false, sens: 'high', ns: true };
+  // Far-field: lower voice thresholds at High and Max (with the gain boost and compressor in openMic).
+  const sensK = () => ({ normal: 1, high: 0.75, max: 0.55 }[cfg.sens] || 0.75);
   // A cloud speech-to-text (Groq, Deepgram…): Mic and Live record each utterance here (voice detection plus
   // 0.4 s from before it began) and live.js has it transcribed; the wake word stays on Chrome's recognition.
   const extOn = () => !!cfg.ext && (cfg.live || dictating);
   const useSR = () => !extOn() && (cfg.wake || cfg.live || dictating);
   let dictating = false;   // the Mic button: one message, then back to what it was
+  let micNs = true;
   let stream = null, ctx = null, gainNode = null, analyser = null, dest = null, rec = null, running = false;
   let state = 'off', error = '', awaitUntil = 0, restarts = 0, levelTimer = null, lastHeard = '', hadError = false, bargedIn = false;
   // Conversation: after a request Jarvis keeps listening without the name, while it answers and for
@@ -73,7 +76,7 @@
     const copy = new Float32Array(block);
     let sum = 0; for (let i = 0; i < copy.length; i++) sum += copy[i] * copy[i];
     const lvl = Math.min(1, Math.sqrt(sum / copy.length) * 4), blockMs = (copy.length / rate) * 1000;
-    const thr = Math.max(0.07, U.floor * 3);
+    const thr = Math.max(0.07 * sensK(), U.floor * 3);
     if (!U.cur) {
       U.pre.push(copy); while (U.pre.length * blockMs > 450) U.pre.shift();
       if (lvl > thr) { if (++U.loud * blockMs >= 160) { U.cur = [...U.pre]; U.quiet = 0; U.voiced = U.loud * blockMs; set('awake'); emit({ capturing: true }); } }
@@ -129,7 +132,8 @@
   async function openMic() {
     if (stream && stream.active) return true;
     try {
-      stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 } });
+      stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: cfg.ns !== false, autoGainControl: true, channelCount: 1 } });
+      micNs = cfg.ns !== false;
     } catch (e) {
       set('error', e.name === 'NotAllowedError' ? 'The mic is blocked for Jarvis. Allow it in Settings › Permissions.' : e.name === 'NotFoundError' ? 'No microphone found.' : `The mic didn’t open (${e.name}).`);
       return false;
@@ -139,11 +143,15 @@
     gainNode = ctx.createGain(); gainNode.gain.value = cfg.gain || 1;
     analyser = ctx.createAnalyser(); analyser.fftSize = 512;
     dest = ctx.createMediaStreamDestination();
-    src.connect(gainNode); gainNode.connect(analyser); gainNode.connect(dest);
+    // Gain boost, then a compressor so a near or loud voice doesn't clip; everything reads after it.
+    const comp = ctx.createDynamicsCompressor();
+    comp.threshold.value = -24; comp.knee.value = 12; comp.ratio.value = 4; comp.attack.value = 0.003; comp.release.value = 0.25;
+    src.connect(gainNode); gainNode.connect(comp); comp.connect(analyser); comp.connect(dest);
+    const tap = comp;
     // Utterance capture for a cloud speech-to-text (silent output; it only reads the samples).
     try {
       const proc = ctx.createScriptProcessor(4096, 1, 1), mute = ctx.createGain(); mute.gain.value = 0;
-      gainNode.connect(proc); proc.connect(mute); mute.connect(ctx.destination);
+      tap.connect(proc); proc.connect(mute); mute.connect(ctx.destination);
       proc.onaudioprocess = (e) => uttStep(e.inputBuffer.getChannelData(0), ctx.sampleRate);
     } catch (e) { console.warn('[wake] no utterance capture:', e.message); }
     const buf = new Uint8Array(analyser.fftSize);
@@ -254,6 +262,8 @@
   W.configure = (c) => {
     const was = { ...cfg };
     cfg = { ...cfg, ...c };
+    // Noise suppression changed: the mic opens again with it (recognition restarts on its own).
+    if (stream && micNs !== (cfg.ns !== false)) { closeMic(); openMic().then(() => { if (rec) { try { rec.stop(); } catch {} } }); }
     if (!cfg.live && was.live) endConversation();
     if (running && was.lang !== cfg.lang && rec) { try { rec.stop(); } catch {} }   // onend starts it again in the new language
     apply();
