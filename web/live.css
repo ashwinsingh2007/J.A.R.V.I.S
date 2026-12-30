@@ -738,3 +738,15 @@ a.btn { text-decoration: none; }
 .badge.dot { min-width: 8px; width: 8px; height: 8px; padding: 0; }
 .db-note { display: flex; gap: 12px; align-items: center; justify-content: space-between; padding: 10px 14px; margin-bottom: 12px; border-radius: 10px; background: color-mix(in srgb, var(--accent) 10%, transparent); font-size: 13px; }
 .db-note.ok { background: color-mix(in srgb, var(--success, #3a7) 12%, transparent); }
+.db-why { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 18px; }
+.db-why > div { display: flex; flex-direction: column; gap: 4px; padding: 12px 14px; border-radius: 10px; border: 1px solid var(--border, rgba(0,0,0,.08)); font-size: 13px; }
+.db-why > div:last-child { border-color: color-mix(in srgb, var(--accent) 45%, transparent); }
+.db-how { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 16px; }
+.db-node { display: inline-flex; flex-direction: column; padding: 8px 12px; border-radius: 10px; background: color-mix(in srgb, var(--accent) 9%, transparent); font-weight: 600; font-size: 13px; }
+.db-node small { font-weight: 400; font-size: 11px; color: var(--fg-muted); }
+.db-arrow { color: var(--accent); font-size: 18px; }
+.db-points { margin: 12px 0 0 18px; font-size: 12.5px; line-height: 1.55; }
+.db-guide { margin-top: 16px; }
+.db-cmd { display: inline-flex; gap: 10px; align-items: center; padding: 6px 6px 6px 12px; border-radius: 10px; border: 1px solid var(--border, rgba(0,0,0,.1)); }
+.db-cmd code { font-size: 13px; }
+@media (max-width: 760px) { .db-why { grid-template-columns: 1fr; } }

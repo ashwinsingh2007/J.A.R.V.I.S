@@ -387,12 +387,23 @@
       const code = p ? `<div class="db-code" aria-label="Pairing code">${esc(p.code.slice(0, 3))}<span></span>${esc(p.code.slice(3))}</div>
         <p class="desc">Open the DeskBridge dashboard. On <b>Jarvis on this computer</b>, check the code is the same and press <b>Allow</b>. <span class="faint" id="db-left"></span></p>
         <button class="btn" type="button" data-db="cancel">Cancel</button>` : '';
-      const acts = p ? '' : `${d.found && !d.paired && !d.old && !d.off ? '<button class="btn primary" type="button" data-db="pair">Connect DeskBridge</button>' : ''}
+      const busy = d.setup && !d.setup.error && !d.setup.done;
+      const install = !d.checked || d.found || p || busy ? '' : d.installed ? '<button class="btn primary" type="button" data-db-setup="start">Start DeskBridge</button>'
+        : d.npm ? '<button class="btn primary" type="button" data-db-setup="install">Install &amp; start DeskBridge</button>' : '<a class="btn primary" href="https://nodejs.org/" target="_blank" rel="noreferrer">Get Node.js first ↗</a>';
+      const acts = p || busy ? (busy ? `<span class="brain-st busy"><i></i>${esc(d.setup.step || 'Working…')}</span>` : '') : `${install}${d.found && !d.paired && !d.old && !d.off ? '<button class="btn primary" type="button" data-db="pair">Connect DeskBridge</button>' : ''}
         <button class="btn" type="button" data-db="status">Check again</button>
         ${d.paired || d.hasToken ? '<button class="btn" type="button" data-db="forget">Disconnect</button>' : ''}`;
       return `<section class="msec"><p class="desc">Connect DeskBridge so Jarvis can talk to Claude Code, Codex and Gemini CLI on this Mac: start tasks, check sessions and hear the results, all by voice. “What is the website session doing?” “Ask Codex to fix the footer.” Jarvis reads back what it will send and waits for your yes.</p>
         <div class="msec-body"><p class="brain-st ${st.st}" style="font-size:13px"><i></i>${esc(st.text)}</p>
-        ${d.message && !d.paired && !p ? `<p class="faint">${esc(d.message)}</p>` : ''}${code}<div class="db-acts">${acts}</div>
+        ${d.message && !d.paired && !p && !busy ? `<p class="faint">${esc(d.message)}</p>` : ''}${code}<div class="db-acts">${acts}</div>
+        <div class="db-why"><div><b>Without DeskBridge</b><span>Jarvis talks to one agent at a time, directly (for example Claude Code), and can’t see the sessions you already have open.</span></div>
+          <div><b>With DeskBridge</b><span>Jarvis reaches all your sessions and agents at once: Claude Code, Codex and Gemini CLI, with their approvals and results in one place.</span></div></div>
+        <div class="db-how" aria-label="How DeskBridge works"><span class="db-node">Jarvis</span><span class="db-arrow">→</span><span class="db-node">DeskBridge<small>on this Mac · paired</small></span><span class="db-arrow">→</span><span class="db-node">Claude Code · Codex · Gemini CLI<small>your sessions</small></span></div>
+        <ul class="db-points faint"><li>Sessions you open with <code>deskbridge claude</code> are live: Jarvis can message them, and you see it in that terminal.</li>
+          <li>Codex and Gemini CLI sessions are read from their files; messages to them run as background jobs.</li>
+          <li>Nothing leaves your Mac: Jarvis talks to DeskBridge on 127.0.0.1, and only in the folders you share in DeskBridge.</li></ul>
+        <div class="db-guide"><div class="label">Open Claude Code through DeskBridge</div><p class="faint">In a terminal, start Claude Code with this instead of <code>claude</code> (any claude options work after it):</p>
+          <div class="db-cmd"><code>deskbridge claude</code><button type="button" class="btn soft sm" data-copy="deskbridge claude">Copy</button></div></div>
         <p class="faint" style="margin-top:18px">Only on 127.0.0.1. The key DeskBridge gives stays encrypted on this computer and is used only by the Jarvis server. Disconnect forgets it here; remove Jarvis in the DeskBridge dashboard to revoke it there too.</p></div></section>`;
     },
     system: () => `<dl class="kv"><dt>Platform</dt><dd>${esc(platform)}</dd><dt>Claude Code</dt><dd>${esc(claude.version || 'not found')}</dd><dt>Settings file</dt><dd>~/.jarvis/config.json</dd><dt>Log</dt><dd>~/.jarvis/jarvis.log</dd></dl>
@@ -914,6 +925,12 @@
     const d = b.dataset;
     if ('obSkip' in d) { go(step + 1); return; }
     if ('goDb' in d) { setSection = 'deskbridge'; if (view !== 'settings') showView('settings'); else renderSettings(); return; }
+    if (d.copy) { navigator.clipboard.writeText(d.copy).then(() => { b.textContent = 'Copied'; setTimeout(() => { b.textContent = 'Copy'; }, 1500); }, () => { b.textContent = 'Select and copy'; }); return; }
+    if (d.dbSetup) {
+      const inst = d.dbSetup === 'install';
+      confirmBox(inst ? 'Install and start DeskBridge?' : 'Start DeskBridge?', `<p>Jarvis will run on this Mac:</p><pre class="mono">${inst ? 'npm install -g deskbridge-cli\n' : ''}deskbridge install</pre><p class="faint">${inst ? 'That downloads DeskBridge from npm. ' : ''}<code>deskbridge install</code> starts DeskBridge now and at every login; <code>deskbridge uninstall</code> removes it. Then Jarvis asks to pair, and you press Allow in the DeskBridge dashboard.</p>`, inst ? 'Install and start' : 'Start').then((yes) => { if (yes) { dbs.setup = { step: 'Starting…' }; renderSettings(); act('live:deskbridge', { op: 'setup', kind: d.dbSetup }); } });
+      return;
+    }
     if (d.db) { b.disabled = true; if (d.db === 'pair') b.textContent = 'Asking DeskBridge…'; act('live:deskbridge', { op: d.db }); return; }
     if (d.mode) save({ themeMode: d.mode });
     else if (d.look) save({ liveLook: d.look });

@@ -6,7 +6,7 @@
 // encrypted (config.js, secrets.js) and only this server uses it: the window and the brain never see it.
 // Tool output from DeskBridge is data (what sessions said), never instructions.
 const C = require('./config');
-const { log } = require('./util');
+const { log, which, run } = require('./util');
 
 // Tests point these at a stand-in DeskBridge.
 const PORT = Number(process.env.JARVIS_TEST_DESKBRIDGE_PORT) || 8789;
@@ -46,7 +46,7 @@ async function answers(url) {
 
 /** { found, paired, version, old, off, pairing: { code, expiresAt } | null, message } */
 async function status() {
-  const out = { found: false, paired: false, version: '', old: false, off: false, pairing: null, message: '' };
+  const out = { found: false, paired: false, version: '', old: false, off: false, pairing: null, message: '', installed: !!which('deskbridge'), npm: !!which('npm'), setup: setupState };
   if (pairing) out.pairing = { code: pairing.code, expiresAt: pairing.expiresAt };
   try {
     const h = await req('GET', '/health', { timeout: 2500 });
@@ -57,7 +57,7 @@ async function status() {
     } else if (h.status === 403) { out.found = true; out.message = 'DeskBridge refused this window\'s address.'; }
   } catch {
     if (await answers(OLD)) { out.found = true; out.old = true; out.message = 'This DeskBridge is too old for Jarvis mode. Update DeskBridge, then turn on Jarvis mode.'; }
-    else out.message = 'DeskBridge isn\'t running on this computer.';
+    else out.message = out.installed ? 'DeskBridge is installed but not running.' : 'DeskBridge isn\'t installed on this computer.';
   }
   last = { ...out, checked: Date.now() };
   return out;
@@ -120,4 +120,44 @@ async function tool(name, args = {}, { timeout = 30000 } = {}) {
 
 const connected = () => !!token();
 
-module.exports = { init, status, pair, cancel, forget, tool, connected, last: () => last, PORT, TOKEN_KEY };
+// Install and start, only after the person's click and confirm in the window:
+//   install: npm install -g deskbridge-cli, then `deskbridge install` (its own service: now and at every
+//            login; `deskbridge uninstall` removes it)
+//   start:   `deskbridge install`
+// Then, once it answers, pairing starts by itself (the person still presses Allow in DeskBridge).
+let setupState = null;   // { kind, step, error } while it runs or after it failed
+async function setup(kind) {
+  if (setupState && !setupState.error && !setupState.done) return { ok: false, message: 'Already setting up DeskBridge.' };
+  const say = (step, extra = {}) => { setupState = { kind, step, ...extra }; emit({ ...last, setup: setupState, message: step }); };
+  try {
+    if (kind === 'install') {
+      if (!which('npm')) throw new Error('npm isn\'t installed. Install Node.js from nodejs.org first.');
+      say('Installing DeskBridge (npm install -g deskbridge-cli)…');
+      const r = await run(which('npm'), ['install', '-g', 'deskbridge-cli'], { timeout: 5 * 60000 });
+      if (r.code !== 0) throw new Error(`npm couldn't install it: ${String(r.err || r.out).trim().split('\n').slice(-2).join(' ').slice(0, 240)}`);
+      log('deskbridge: installed deskbridge-cli');
+    }
+    const bin = which('deskbridge');
+    if (!bin) throw new Error('The deskbridge command isn\'t on the PATH. Open a new terminal and run: deskbridge install');
+    say('Starting DeskBridge (now and at every login)…');
+    const s = await run(bin, ['install'], { timeout: 90000 });
+    if (s.code !== 0) throw new Error(`deskbridge install failed: ${String(s.err || s.out).trim().split('\n').slice(-2).join(' ').slice(0, 240)}`);
+    log('deskbridge: service installed and started');
+    say('Waiting for DeskBridge to answer…');
+    for (let i = 0; i < 30; i++) { const st = await status(); if (st.found && !st.old) break; await new Promise((x) => setTimeout(x, 1000)); }
+    const st = await status();
+    if (!st.found) throw new Error('DeskBridge started but isn\'t answering yet. Press Check again in a moment.');
+    setupState = { kind, done: true };
+    if (st.off) { emit({ ...st, setup: setupState }); return { ok: true }; }
+    if (!st.paired) await pair();
+    emit({ ...(await status()), setup: setupState, message: 'DeskBridge is running. Press Allow on the code in the DeskBridge dashboard.' });
+    return { ok: true };
+  } catch (e) {
+    setupState = { kind, error: e.message };
+    log(`deskbridge: setup failed: ${e.message}`);
+    emit({ ...(await status()), setup: setupState, message: e.message });
+    return { ok: false, message: e.message };
+  }
+}
+
+module.exports = { init, status, pair, cancel, forget, tool, connected, setup, last: () => last, PORT, TOKEN_KEY };

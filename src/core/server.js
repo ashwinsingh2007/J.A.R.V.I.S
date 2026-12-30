@@ -500,6 +500,7 @@ async function deskbridgeAction(msg) {
   const db = require('./deskbridge');
   const op = String(msg.op || 'status');
   if (op === 'pair') { const r = await db.pair(); hub.send('deskbridge', { ...(await db.status()), ...(r.ok ? {} : { message: r.message }) }); return; }
+  if (op === 'setup') { if (msg.kind === 'install' || msg.kind === 'start') db.setup(msg.kind); return; }
   if (op === 'cancel') db.cancel();
   if (op === 'forget') db.forget();
   dbRefresh();
