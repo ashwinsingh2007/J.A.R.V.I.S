@@ -1123,12 +1123,13 @@
   }
   // ---------- The activity panel on the right: hide or show, remembered ----------
   function applyRight() {
-    const hidden = localStorage.getItem('jarvis-right-hidden') === '1';
+    // Kept in the server's settings; an older choice in this browser counts until the first save.
+    const hidden = vals.liveRightHidden != null ? !!vals.liveRightHidden : localStorage.getItem('jarvis-right-hidden') === '1';
     $('app').classList.toggle('right-hidden', hidden);
     const t = $('right-toggle'), lbl = hidden ? 'Show the activity panel' : 'Hide the activity panel';
     t.setAttribute('aria-label', lbl); t.title = lbl;
   }
-  $('right-toggle').addEventListener('click', () => { localStorage.setItem('jarvis-right-hidden', localStorage.getItem('jarvis-right-hidden') === '1' ? '0' : '1'); applyRight(); });
+  $('right-toggle').addEventListener('click', () => { const h = !$('app').classList.contains('right-hidden'); try { localStorage.setItem('jarvis-right-hidden', h ? '1' : '0'); } catch {} save({ liveRightHidden: h }); applyRight(); });
   applyRight();
   // ---------- main window ----------
   let view = 'home', setSection = 'voice';
@@ -1580,7 +1581,7 @@
           const wasOnboarded = vals.onboarded;
           Object.assign(vals, e.values || {}); claude = e.claude || {}; connect = e.connect || {}; keysSaved = e.keys || {}; azureRegion = e.azureSpeechRegion || ''; sysInfo = e.system || {};
           if (first || wasOnboarded !== vals.onboarded) render(); else { applyTheme(); rerenderPanes(); }
-          wakeConfig(); renderChatToggle();
+          wakeConfig(); renderChatToggle(); applyRight();
           if (first) { act('live:autostart'); act('live:deskbridge', { op: 'status' }); }
           break;
         }
