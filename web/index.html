@@ -2,7 +2,7 @@
 <html lang="en" data-mode="dark">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; connect-src 'self' ws://127.0.0.1:* ws://localhost:* wss: https:; style-src 'self' 'unsafe-inline'; img-src 'self' data: https: file:; media-src 'self' data: blob:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; frame-src 'self' http://localhost:*; connect-src 'self' ws://127.0.0.1:* ws://localhost:* wss: https:; style-src 'self' 'unsafe-inline'; img-src 'self' data: https: file:; media-src 'self' data: blob:">
 <title>Jarvis</title>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="jarvis-token" content="">
@@ -147,6 +147,12 @@
       <div class="v-head"><div><div class="label">Radio and calm tracks</div><h1>Music</h1></div></div>
       <div class="mu-now card" id="mu-now"></div>
       <form class="mu-find" id="mu-find" autocomplete="off"><input id="mu-q" type="search" placeholder="Find a radio station: Radio Mirchi, 98.3, BBC…" aria-label="Find a radio station"><button class="btn soft" type="submit">Find and play</button><span class="faint" id="mu-find-msg"></span></form>
+      <section class="yt card" id="yt" aria-label="YouTube playlist">
+        <div class="yt-head"><div><div class="label">YouTube</div><b id="yt-now">Your playlist</b><span class="faint" id="yt-sub"></span></div>
+          <div class="mu-ctl"><button type="button" class="btn soft sm" data-yt="prev" aria-label="Previous song">⏮</button><button type="button" class="btn primary" data-yt="toggle" id="yt-toggle">Play</button><button type="button" class="btn soft sm" data-yt="next" aria-label="Next song">⏭</button></div></div>
+        <form class="mu-find yt-add" id="yt-add" autocomplete="off"><input id="yt-url" type="url" placeholder="Paste a YouTube link to add a song" aria-label="YouTube link"><button class="btn soft" type="submit">Add</button><span class="faint" id="yt-msg">Or say: “Jarvis, play my song”.</span></form>
+        <ol class="yt-list" id="yt-list"></ol>
+      </section>
       <div id="mu-list"></div>
       <p class="faint mu-credit" id="mu-credit"></p>
     </section>
@@ -198,6 +204,8 @@
 <script src="sound.js"></script>
 <script src="room.js"></script>
 <script src="nano.js"></script>
+<!-- The YouTube player (IFrame Player API), mounted once outside the views so music keeps playing on every screen. -->
+<div class="yt-host" id="yt-host" aria-hidden="true"><div id="yt-player"></div></div>
 <dialog class="confirm card" id="confirm"><h3 id="cf-title"></h3><div id="cf-body"></div><div class="cf-acts"><button type="button" class="btn" value="no" id="cf-no">Cancel</button><button type="button" class="btn primary" id="cf-yes">Confirm</button></div></dialog>
 </body>
 </html>

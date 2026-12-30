@@ -1095,6 +1095,18 @@ class Orchestrator extends EventEmitter {
       const m = this.music, rq = radioQuery(t.replace(/^(?:jarvis[, ]+)/, '').replace(/[.!?]+$/, ''));
       if (rq) return async () => { const name = await m.playSearch(rq); this.speaker.speak(name ? `Playing ${name}, ${this.cfg.honorific}.` : `I couldn't find a station called ${rq}.`); done(); };
       const has = (list) => list.some((x) => t.includes(x));
+      // The YouTube playlist (the window's YouTube player): "play my song", and pause/next/previous while it's the one in use.
+      const bare = t.replace(/^(?:jarvis[, ]+)/, '').replace(/[.!?,]+/g, '').trim();
+      const yt = (cmd) => () => { if (!m.ytCmd(cmd)) this.speaker.speak(`Your playlist is empty, ${this.cfg.honorific}. Paste a YouTube link in Music to add a song.`); done(); };
+      if (has(['play my song', 'play my playlist', 'play my youtube', 'play the youtube playlist', 'play youtube playlist', 'resume my song', 'resume my playlist', 'resume the playlist', 'my playlist chalao', 'mera gaana chalao'])) return yt('play');
+      if (has(['pause my song', 'stop my song', 'pause the playlist', 'stop the playlist', 'pause my playlist', 'stop my playlist', 'pause youtube', 'stop youtube'])) return yt('pause');
+      if (m.ytActive) {
+        if (m.ytPlaying && (bare === 'pause' || has(['stop music', 'stop the music', 'music off', 'turn off music', 'turn off the music', 'pause music', 'pause the music', 'pause the song', 'stop the song', 'music band karo', 'gaana band karo']))) return yt('pause');
+        if (!m.ytPlaying && (bare === 'resume' || has(['resume music', 'resume the music', 'resume the song']))) return yt('play');
+        if (bare === 'skip' || has(['next song', 'next track', 'skip song', 'skip this song', 'play the next song'])) return yt('next');
+        if (has(['previous song', 'previous track', 'last song', 'go back a song', 'play the previous song'])) return yt('prev');
+      }
+      if (m.playing && has(['previous station', 'previous song', 'previous track', 'last station'])) return () => { m.prev(); done(); };
       if (has(['play music', 'play some music', 'music on', 'start music', 'turn on music', 'put on some music', 'play background music', 'gaana chalao', 'music chalao'])) return () => { m.play(); done(); };
       if (has(['stop music', 'stop the music', 'music off', 'turn off music', 'turn off the music', 'pause music', 'pause the music', 'music band karo', 'gaana band karo'])) return () => { m.stop(); done(); };
       const vol = (d) => () => { m.setVolume(Math.max(0.05, Math.min(1, m.baseVolume + d))); done(); };

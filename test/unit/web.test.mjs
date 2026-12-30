@@ -162,3 +162,19 @@ test('finding the browser: JARVIS_BROWSER wins; Chrome is looked for before Edge
   const kinds = chrome.candidates().map((c) => c.kind);
   if (process.platform !== 'linux') assert.ok(kinds.indexOf('chrome') < kinds.indexOf('edge'));
 });
+
+test('music: YouTube links give their video id, names are tidied, Hindi song stations are left out', () => {
+  const Music = require('../../src/core/music');
+  const id = 'eBlZbFQHtZc';
+  for (const u of [`https://www.youtube.com/watch?v=${id}`, `https://youtu.be/${id}?si=abc`, `youtube.com/shorts/${id}`, `https://www.youtube.com/embed/${id}?start=3`, `https://m.youtube.com/watch?feature=share&v=${id}`, `https://www.youtube-nocookie.com/embed/${id}`, id]) assert.equal(Music.ytId(u), id, u);
+  for (const u of [`https://evil.example/watch?v=${id}`, 'https://www.youtube.com/watch?v=short', 'not a link', '']) assert.equal(Music.ytId(u), null, u);
+  assert.deepEqual(Music.ytNames('AC/DC - Back In Black (Official 4K Video)', 'acdcVEVO'), { title: 'Back In Black', artist: 'AC/DC' });
+  assert.deepEqual(Music.ytNames('Metallica: Enter Sandman (Official Music Video)', 'Metallica'), { title: 'Enter Sandman', artist: 'Metallica' });
+  assert.deepEqual(Music.ytNames('Immigrant Song (Remaster)', 'Led Zeppelin - Topic'), { title: 'Immigrant Song', artist: 'Led Zeppelin' });
+  assert.deepEqual(Music.ytNames('Avengers: Doomsday OST - Back In Black', 'Movies Music'), { title: 'Avengers: Doomsday OST - Back In Black', artist: 'Movies Music' });
+  assert.ok(Music.hindiSongs({ name: 'Hindi Gold Radio', language: 'hindi', tags: '' }));
+  assert.ok(Music.hindiSongs({ name: 'Bollywood Gaane Purane', language: '', tags: '' }));
+  assert.ok(Music.hindiSongs({ name: 'Hits Of Kishor Kumar', language: '', tags: '' }));
+  assert.ok(!Music.hindiSongs({ name: 'Radio Swiss Jazz', language: 'english', tags: 'jazz' }));
+  assert.ok(!Music.hindiSongs({ name: 'Tamil FM', language: 'tamil', tags: 'tamil' }));
+});

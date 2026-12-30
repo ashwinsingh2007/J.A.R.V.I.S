@@ -2,6 +2,8 @@
 //   instrumental – built-in calm radio streams + local "Office Lounge" tracks
 //   popular      – most-voted stations for a country from radio-browser.info
 //   favourite    – stations found by voice search ("play radio mirchi"), kept in config
+//   YouTube      – the user's own playlist (cfg.ytPlaylist). The page plays it with the official
+//                  YouTube IFrame Player API; this only keeps the list and checks links via oEmbed.
 // Radio streams go through a tiny proxy on 127.0.0.1 that strips the ICY
 // metadata and reports the song title; the same proxy serves the local tracks. The window turns the
 // music down while Jarvis listens or speaks. The page reports back: playing, error, ended.
@@ -41,6 +43,10 @@ class Music extends EventEmitter {
     this.baseVolume = cfg.musicVolume;
     this.playlist = [];
     this.track = 0;
+    this.yt = (cfg.ytPlaylist || []).filter((v) => v && YT_ID.test(v.id));
+    this.ytPlaying = false;   // what the page last reported
+    this.ytIndex = 0;
+    this.ytActive = false;    // the playlist, not the radio, was played last: voice pause/next go to it
     this.rebuild();
     this.restore(cfg.musicStation);
     this.proxy = new IcyProxy((title) => {
@@ -55,7 +61,7 @@ class Music extends EventEmitter {
 
   /** What the window reported: 'playing', 'error' (with a message) or 'ended'. */
   fromPage(ev, msg) {
-    if (ev === 'playing') { log(`music: audio started (${this.current.name})`); this.settle(true); }
+    if (ev === 'playing') { log(`music: audio started (${this.current.name})`); this.ytActive = false; this.settle(true); }
     if (ev === 'error') { log(`music: ${this.current.name} error ${String(msg || '').slice(0, 120)}`); this.settle(false); if (!this.pendingResult && this.playing && !this.searching) { this.playing = false; this.emit('change'); } }
     if (ev === 'ended') this.advanceTrack();
   }
@@ -64,6 +70,7 @@ class Music extends EventEmitter {
   toggle() { this.playing ? this.stop() : this.play(); }
 
   play(i, onResult) {
+    this.ytActive = false;
     if (i !== undefined) this.index = ((i % this.stations.length) + this.stations.length) % this.stations.length;
     const st = this.current;
     this.nowPlaying = '';
@@ -132,13 +139,59 @@ class Music extends EventEmitter {
   state() {
     const st = this.current;
     return { playing: this.playing, id: st.id, name: st.name, note: st.note, title: this.nowPlaying, volume: Math.round(this.baseVolume * 100), country: this.cfg.radioCountry,
-      stations: this.stations.map(({ id, name, note, group }) => ({ id, name, note, group })), credit: CREDIT };
+      stations: this.stations.map(({ id, name, note, group }) => ({ id, name, note, group })), credit: CREDIT,
+      yt: this.yt, ytPlaying: this.ytPlaying, ytIndex: this.ytIndex };
   }
+
+  // ---------- the YouTube playlist (played by the page's YouTube player) ----------
+
+  /** Tells the page's YouTube player what to do: play (optionally from index), pause, next, prev. */
+  ytCmd(cmd, index) {
+    if (!this.yt.length) return false;
+    if (cmd === 'play' && this.playing) this.stop();   // one player at a time
+    this.ytActive = true;
+    this.page.send({ op: 'yt', cmd, ...(index !== undefined ? { index } : {}) });
+    return true;
+  }
+
+  /** What the page's YouTube player reported. */
+  ytFromPage(msg = {}) {
+    const i = Number(msg.index);
+    if (Number.isInteger(i) && i >= 0 && i < this.yt.length) this.ytIndex = i;
+    const was = this.ytPlaying;
+    this.ytPlaying = !!msg.playing;
+    if (this.ytPlaying) { this.ytActive = true; if (this.playing) this.stop(); }
+    if (msg.error) log(`music: youtube ${String(msg.error).slice(0, 120)}`);
+    if (was !== this.ytPlaying || msg.index !== undefined) this.emit('change');
+  }
+
+  /** A pasted YouTube link → checked with oEmbed, then kept. Returns a message for the window. */
+  async ytAdd(link) {
+    const id = ytId(link);
+    if (!id) return { ok: false, message: 'That doesn\'t look like a YouTube link.' };
+    if (this.yt.some((v) => v.id === id)) return { ok: false, message: 'That song is already in the playlist.' };
+    const v = await ytLookup(id);
+    if (!v.ok) return { ok: false, message: v.status === 404 || v.status === 400 ? 'YouTube has no video at that link.' : v.status === 401 || v.status === 403 ? 'That video can\'t be played outside YouTube.' : 'Couldn\'t reach YouTube to check that link.' };
+    this.yt = [...this.yt, { id, title: v.title, artist: v.artist }];
+    this.saveYt();
+    return { ok: true, message: `Added ${v.title}.` };
+  }
+
+  ytRemove(id) {
+    const i = this.yt.findIndex((v) => v.id === id);
+    if (i < 0) return;
+    this.yt = this.yt.filter((v) => v.id !== id);
+    if (this.ytIndex > i || this.ytIndex >= this.yt.length) this.ytIndex = Math.max(0, this.ytIndex - 1);
+    this.saveYt();
+  }
+
+  saveYt() { C.save({ ytPlaylist: this.yt }); this.emit('change'); }
 
   // ---------- radio directory ----------
 
   async loadDirectory() {
-    const found = await rbFetch(`${RB}/search?countrycode=${encodeURIComponent(this.cfg.radioCountry)}&order=votes&reverse=true&limit=15&hidebroken=true`);
+    // More than shown, as the Hindi film-song stations are left out of the list.
+    const found = (await rbFetch(`${RB}/search?countrycode=${encodeURIComponent(this.cfg.radioCountry)}&order=votes&reverse=true&limit=60&hidebroken=true`)).filter((f) => !hindiSongs(f)).slice(0, 15);
     this.popular = found.map((f) => ({ id: f.id, name: f.name, note: `${f.country} · radio`, stream: f.url, group: 'popular' }));
     this.rebuild();
   }
@@ -187,10 +240,61 @@ async function rbFetch(url) {
     return arr.map((s) => ({
       id: 'rb-' + (s.stationuuid || Math.random().toString(36).slice(2)),
       name: String(s.name || '').trim(), url: s.url_resolved || s.url, country: s.countrycode || '',
+      language: String(s.language || '').toLowerCase(), tags: String(s.tags || '').toLowerCase(),
     })).filter((s) => s.name && s.url);
   } catch (e) {
     log(`music: radio-browser failed ${e.message}`);
     return [];
+  }
+}
+
+/** A Hindi songs station (radio-browser's language, tags or name): kept out of "Popular near you". */
+function hindiSongs(s) {
+  return /\bhindi\b/.test(s.language || '') || /\b(hindi|bollywood)\b/.test(s.tags || '')
+    || /\b(hindi|bollywood|bolly\w*|filmy|kishor\w*|mukesh|rafi|lata|kumar sanu|goldy|mixify|mirchi\w*|vividh bhar\w*)\b|^hitsof|bollywood/i.test(s.name || '');
+}
+
+// ---------- YouTube links ----------
+
+const YT_ID = /^[A-Za-z0-9_-]{11}$/;
+
+/** The video id from a watch?v=, youtu.be/, shorts/, embed/ or live/ link (or a bare id). */
+function ytId(link) {
+  const s = String(link || '').trim();
+  if (YT_ID.test(s)) return s;
+  let u;
+  try { u = new URL(/^https?:\/\//i.test(s) ? s : 'https://' + s); } catch { return null; }
+  const host = u.hostname.toLowerCase().replace(/^(www|m|music)\./, '');
+  let id = null;
+  if (host === 'youtu.be') id = u.pathname.split('/')[1];
+  else if (host === 'youtube.com' || host === 'youtube-nocookie.com') {
+    const m = /^\/(?:shorts|embed|live|v)\/([^/?#]+)/.exec(u.pathname);
+    id = m ? m[1] : u.pathname === '/watch' ? u.searchParams.get('v') : null;
+  }
+  return id && YT_ID.test(id) ? id : null;
+}
+
+/** "AC/DC - Back In Black (Official Video)" by acdcVEVO → { title: 'Back In Black', artist: 'AC/DC' }. */
+function ytNames(title, author) {
+  const flat = (x) => String(x || '').toLowerCase().replace(/vevo$|official|- topic$|[^a-z0-9]/g, '');
+  const channel = String(author || '').replace(/\s*-\s*Topic$/, '').replace(/VEVO$/, '').trim();
+  let artist = channel, t = String(title || '').trim();
+  const m = /^(.+?)\s*(?: - | – |: )\s*(.+)$/.exec(t);
+  if (m && flat(m[1]) && flat(author).includes(flat(m[1]))) { artist = m[1].trim(); t = m[2].trim(); }
+  t = t.replace(/\s*[([][^)\]]*\b(official|video|audio|remaster\w*|hd|4k|lyrics?|visuali[sz]er)\b[^)\]]*[)\]]/gi, '').replace(/^"(.+)"$/, '$1').trim();
+  return { title: t || String(title || ''), artist };
+}
+
+/** oEmbed: 200 means the video exists and may be embedded; 401/403/404 mean it can't be played here. */
+async function ytLookup(id) {
+  try {
+    const r = await fetch(`https://www.youtube.com/oembed?url=${encodeURIComponent('https://www.youtube.com/watch?v=' + id)}&format=json`, { headers: { 'User-Agent': 'JARVIS-voice/0.2' }, signal: AbortSignal.timeout(8000) });
+    if (!r.ok) return { ok: false, status: r.status };
+    const j = await r.json();
+    return { ok: true, ...ytNames(j.title, j.author_name) };
+  } catch (e) {
+    log(`music: oEmbed failed ${e.message}`);
+    return { ok: false, status: 0 };
   }
 }
 
@@ -270,3 +374,4 @@ IcyProxy.prototype.file = function (req, res, file) {
 };
 
 module.exports = Music;
+Object.assign(Music, { ytId, ytNames, hindiSongs });

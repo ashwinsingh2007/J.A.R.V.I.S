@@ -1478,7 +1478,7 @@
   // ---------- Music: the server keeps the stations; this window plays them ----------
   const mu = { state: null, search: null, audio: null, base: 0.3 };
   // The YouTube playlist's player: one, made on first use and never removed (see #yt-host in index.html).
-  const yt = { player: null, ready: false, api: null, boot: null, index: 0, playing: false, gone: false, errors: 0, html: '', synced: false };
+  const yt = { frame: null, ready: false, boot: null, cur: '', st: -1, index: 0, playing: false, want: false, gone: false, errors: 0, html: '', synced: false };
   function musicAudio() {
     if (mu.audio) return mu.audio;
     const a = mu.audio = new Audio();
@@ -1492,7 +1492,7 @@
   function musicDuck() {
     const v = Math.max(0, Math.min(1, mu.base * (jState === 'listening' || jState === 'speaking' || jState === 'thinking' ? 0.2 : 1)));
     if (mu.audio) mu.audio.volume = v;
-    if (yt.ready) yt.player.setVolume(Math.round(v * 100));
+    if (yt.ready) ytSend({ op: 'volume', volume: v * 100 });
   }
   function musicCmd(c) {
     const a = musicAudio();
@@ -1506,69 +1506,67 @@
   }
 
   // ---------- YouTube playlist: the official IFrame Player API (no downloading); the server keeps the list ----------
+  // YouTube refuses embeds on a page at 127.0.0.1, so the player runs in yt.html on localhost (same server), in
+  // a frame made once inside #yt-host and never removed, and this page drives it with postMessage.
   const ytList = () => (mu.state && mu.state.yt) || [];
-  function ytApi() {
-    if (yt.api) return yt.api;
-    return yt.api = new Promise((resolve, reject) => {
-      if (window.YT && window.YT.Player) { resolve(window.YT); return; }
-      const before = window.onYouTubeIframeAPIReady;
-      window.onYouTubeIframeAPIReady = () => { if (before) before(); resolve(window.YT); };
-      const sc = document.createElement('script');
-      sc.src = 'https://www.youtube.com/iframe_api';
-      sc.onerror = () => { yt.api = null; reject(new Error('Could not load the YouTube player.')); };
-      document.head.appendChild(sc);
-    });
-  }
-  /** Our own iframe (with a referrer, which YouTube needs and this page's headers drop), handed to YT.Player. */
+  const ytOrigin = () => `http://localhost:${location.port}`;
+  function ytSend(m) { if (yt.frame) yt.frame.contentWindow.postMessage({ jarvisYt: true, ...m }, ytOrigin()); }
   function ytPlayer() {
     if (yt.boot) return yt.boot;
-    return yt.boot = ytApi().then((YT) => new Promise((resolve) => {
-      const first = ytList()[yt.index] || ytList()[0];
-      const f = document.createElement('iframe');
+    return yt.boot = new Promise((resolve, reject) => {
+      yt.onReady = resolve;
+      const f = yt.frame = document.createElement('iframe');
       f.id = 'yt-player'; f.title = 'YouTube player'; f.allow = 'autoplay; encrypted-media'; f.width = '200'; f.height = '113';
-      f.referrerPolicy = 'strict-origin-when-cross-origin';
-      f.src = `https://www.youtube.com/embed/${first ? encodeURIComponent(first.id) : ''}?enablejsapi=1&playsinline=1&rel=0&origin=${encodeURIComponent(location.origin)}`;
+      f.src = ytOrigin() + '/yt.html';
+      f.addEventListener('load', () => ytSend({ op: 'hello' }));
       $('yt-player').replaceWith(f);
-      yt.player = new YT.Player(f, { events: {
-        onReady: () => { yt.ready = true; musicDuck(); resolve(yt.player); },
-        onStateChange: (e) => ytState(e.data),
-        onError: (e) => ytError(e.data),
-      } });
-    })).catch((e) => { yt.boot = null; ytMsg(e.message); throw e; });
+      setTimeout(() => { if (!yt.ready) reject(new Error('The YouTube player did not load.')); }, 20000);
+    }).catch((e) => { ytMsg(e.message); throw e; });
   }
+  addEventListener('message', (e) => {
+    const m = e.data;
+    if (!yt.frame || e.source !== yt.frame.contentWindow || e.origin !== ytOrigin() || !m || !m.jarvisYt) return;
+    if (m.ev === 'ready') {
+      yt.ready = true; musicDuck();
+      const first = ytList()[yt.index];
+      if (first && !yt.cur) { yt.cur = first.id; ytSend({ op: 'cue', id: first.id }); }
+      yt.onReady();
+    } else if (m.ev === 'state') { if (m.id) yt.cur = m.id; yt.st = m.state; ytState(m.state); }
+    else if (m.ev === 'error') ytError(m.code);
+  });
   function ytReport(error) { act('music:yt-page', { playing: yt.playing, index: yt.index, ...(error ? { error } : {}) }); }
   function ytState(st) {
-    if (st === 0) { ytNext(); return; }                       // ended: the next song; after the last, the first again
+    if (st === 0) { if (yt.want) ytNext(); return; }          // ended: the next song; after the last, the first again
     if (st === 1) yt.errors = 0;
     const playing = st === 1 || (st === 3 && yt.playing);    // buffering keeps "playing"
     if (playing !== yt.playing) { yt.playing = playing; ytReport(); renderYt(); }
   }
-  const YT_ERR = { 2: 'a bad video id', 5: 'the player failed', 100: 'the video was removed or is private', 101: 'the owner does not allow playing it here', 150: 'the owner does not allow playing it here', 153: 'YouTube refused the player setup' };
+  const YT_ERR = { api: 'the YouTube player script did not load', 2: 'a bad video id', 5: 'the player failed', 100: 'the video was removed or is private', 101: 'the owner does not allow playing it here', 150: 'the owner does not allow playing it here', 153: 'YouTube refused the player setup' };
   function ytError(code) {
     const cur = ytList()[yt.index], why = YT_ERR[code] || `error ${code}`;
     ytMsg(`Couldn't play ${cur ? cur.title : 'that song'}: ${why}.`);
     yt.playing = false; ytReport(`${cur ? cur.id : '?'}: ${why}`); renderYt();
-    if (++yt.errors < ytList().length) ytNext();             // skip it, but stop if nothing in the list plays
+    if (yt.want && ++yt.errors < ytList().length) ytNext();  // skip it, but stop if nothing in the list plays
   }
   function ytGo(i) {
     const list = ytList();
     if (!list.length) return;
-    yt.gone = false;
+    yt.gone = false; yt.want = true;
     yt.index = ((i % list.length) + list.length) % list.length;
     renderYt(); ytReport();
-    ytPlayer().then((p) => p.loadVideoById(list[yt.index].id)).catch(() => {});
+    const id = list[yt.index].id;
+    ytPlayer().then(() => { yt.cur = id; ytSend({ op: 'load', id }); }).catch(() => {});
   }
   function ytNext() { ytGo(yt.gone ? yt.index : yt.index + 1); }
   function ytPlay() {
     const list = ytList();
     if (!list.length) { ytMsg('The playlist is empty: paste a YouTube link above.'); return; }
     if (yt.gone || yt.index >= list.length) { ytGo(Math.min(yt.index, list.length - 1)); return; }
-    ytPlayer().then((p) => {
-      const d = p.getVideoData ? p.getVideoData() : {};
-      if (d && d.video_id === list[yt.index].id && p.getPlayerState() !== 0) p.playVideo(); else p.loadVideoById(list[yt.index].id);
-    }).catch(() => {});
+    yt.want = true;
+    const id = list[yt.index].id;
+    ytPlayer().then(() => { if (yt.cur === id && yt.st !== 0) ytSend({ op: 'play' }); else { yt.cur = id; ytSend({ op: 'load', id }); } }).catch(() => {});
   }
-  function ytPause() { if (yt.ready) yt.player.pauseVideo(); }
+  function ytPause() { yt.want = false; if (yt.ready) ytSend({ op: 'pause' }); }
   function ytDo(cmd, index) {
     if (cmd === 'play') { if (Number.isInteger(index)) ytGo(index); else ytPlay(); }
     else if (cmd === 'pause') ytPause();

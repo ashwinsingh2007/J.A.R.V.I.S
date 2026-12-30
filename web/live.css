@@ -735,6 +735,22 @@ a.btn { text-decoration: none; }
 .mu-pick:focus-visible { outline: 2px solid var(--accent); border-radius: 12px; }
 .mu-x { position: absolute; top: 6px; right: 8px; }
 .mu-credit { margin-top: 6px; font-size: 11.5px; }
+.yt { padding: 16px 20px; margin-bottom: 18px; }
+.yt-head { display: flex; gap: 14px; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+.yt-head > div:first-child { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.yt-head b, .yt-head .faint { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.yt-add { margin-bottom: 12px; }
+.yt-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; max-height: 420px; overflow: auto; }
+.yt-row { display: flex; align-items: center; gap: 10px; border: 1px solid var(--border, rgba(0,0,0,.08)); border-radius: 10px; padding: 6px 10px 6px 6px; }
+.yt-row.on { border-color: var(--accent); }
+.yt-row.playing { box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent); }
+.yt-row img { width: 80px; height: 45px; object-fit: cover; border-radius: 6px; flex-shrink: 0; background: var(--accent-soft, rgba(0,0,0,.06)); }
+.yt-row .mu-pick { padding: 4px 0; flex: 1; min-width: 0; }
+.yt-row .mu-x { position: static; }
+.yt-row .mu-pick b, .yt-row .mu-pick .faint { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* Kept on the page (not display:none) so the iframe keeps playing; out of sight and out of the way. */
+.yt-host { position: fixed; right: 0; bottom: 0; width: 200px; height: 113px; opacity: 0; pointer-events: none; z-index: -1; overflow: hidden; }
+
 .badge.dot { min-width: 8px; width: 8px; height: 8px; padding: 0; }
 .db-note { display: flex; gap: 12px; align-items: center; justify-content: space-between; padding: 10px 14px; margin-bottom: 12px; border-radius: 10px; background: color-mix(in srgb, var(--accent) 10%, transparent); font-size: 13px; }
 .db-note.ok { background: color-mix(in srgb, var(--success, #3a7) 12%, transparent); }

@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!-- The Music view's YouTube player (yt.js). Only YouTube's own player script and frames. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://www.youtube.com https://s.ytimg.com; frame-src https://www.youtube.com https://www.youtube-nocookie.com">
+<!-- YouTube needs to know which page embeds it; the server's own header sends no referrer. -->
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<title>YouTube player</title>
+</head>
+<body>
+<div id="p"></div>
+<script src="yt.js"></script>
+</body>
+</html>

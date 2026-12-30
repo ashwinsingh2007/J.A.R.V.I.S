@@ -108,6 +108,25 @@ const DEFAULTS = {
   musicStation: 'lofi',
   radioCountry: 'IN',
   radioFavourites: [],
+  // The Music view's YouTube playlist ({ id, title, artist }, names from YouTube's oEmbed), played by the
+  // window's YouTube player. Starts with the user's song, then official uploads of similar hard rock.
+  ytPlaylist: [
+    { id: 'eBlZbFQHtZc', title: 'Avengers: Doomsday OST - Back In Black', artist: 'Movies Music' },
+    { id: 'pAgnJDJN4VA', title: 'Back In Black', artist: 'AC/DC' },
+    { id: 'v2AC41dglnM', title: 'Thunderstruck', artist: 'AC/DC' },
+    { id: 'l482T0yNkeo', title: 'Highway to Hell', artist: 'AC/DC' },
+    { id: 'Lo2qQmj0_h4', title: 'You Shook Me All Night Long', artist: 'AC/DC' },
+    { id: 'etAIpkdhU9Q', title: 'Hells Bells', artist: 'AC/DC' },
+    { id: 'o1tj2zJ2Wvg', title: 'Welcome To The Jungle', artist: "Guns N' Roses" },
+    { id: '1w7OgIMMRc4', title: "Sweet Child O' Mine", artist: "Guns N' Roses" },
+    { id: 'rY0WxgSXdEE', title: 'Another One Bites the Dust', artist: 'Queen' },
+    { id: '0UIB9Y4OFPs', title: 'Pour Some Sugar On Me', artist: 'Def Leppard' },
+    { id: 'lDK9QqIzhwk', title: "Livin' On A Prayer", artist: 'Bon Jovi' },
+    { id: 'btPJPFnesV4', title: 'Eye Of The Tiger', artist: 'Survivor' },
+    { id: 'CD-E-LDc384', title: 'Enter Sandman', artist: 'Metallica' },
+    { id: 'y8OtzJtp-EM', title: 'Immigrant Song', artist: 'Led Zeppelin' },
+    { id: 'tMDFv5m18Pw', title: 'Crazy Train', artist: 'Ozzy Osbourne' },
+  ],
   announceSessions: true,
 
   telegramToken: '',
