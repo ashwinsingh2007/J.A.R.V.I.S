@@ -154,6 +154,9 @@ function startJarvis(brains) {
   if (cfg.liveEngine !== 'livekit' && ((cfg.liveTts || {}).provider === 'kokoro' || (cfg.liveStt || {}).provider === 'whisper')) setTimeout(() => localVoice('start'), 1500);
   engineAtStart = cfg.liveEngine;
   orch.start(cfg.liveEngine === 'livekit' && cfg.onboarded && !flags.has('--no-mic'));
+  // The LiveKit mic follows Live, the wake word and conversations (applyLkMic), also as they change.
+  if (orch.wake) for (const m of ['setConversation', 'setMuted']) { const f = orch.wake[m] && orch.wake[m].bind(orch.wake); if (f) orch.wake[m] = (...a) => { const r = f(...a); applyLkMic(); return r; }; }
+  setTimeout(applyLkMic, 3000);
   setTimeout(applyLiveTalk, 3000);
   watchRestart();
 }
@@ -311,7 +314,9 @@ async function liveAction(name, msg = {}) {
       liveSend();
       // Another voice engine: Jarvis restarts with it (the window reconnects and reloads by itself).
       if ('liveEngine' in patch && patch.liveEngine !== engineAtStart && cfg.onboarded) { log(`voice engine -> ${patch.liveEngine}: restarting`); setTimeout(relaunch, 400); }
-      if ('liveTalk' in patch) applyLiveTalk();
+      // Live switched off by the person: the open conversation ends too, and the mic follows.
+      if ('liveTalk' in patch && !patch.liveTalk && orch && orch.wake && orch.wake.setConversation) orch.wake.setConversation(false);
+      if ('liveTalk' in patch || 'wakeOff' in patch || 'voiceMuted' in patch) applyLiveTalk();
       // LiveKit: a listening or voice choice it can only run locally (Whisper/Kokoro) starts the local
       // speech server now, not on the next turn (it is skipped while both are cloud services).
       if (('liveTts' in patch || 'liveStt' in patch) && cfg.liveEngine === 'livekit' && engineAtStart === 'livekit') {
@@ -456,7 +461,16 @@ let engineAtStart = null;
 /** LiveKit engine: Live (the window's Live button) means the server listens without the name, as Custom does. */
 // Only turns it on: off, the conversation the name opened stays until it ends by itself (forcing it off cut
 // conversations short, and later turns without the name were ignored).
-function applyLiveTalk() { if (orch && cfg.liveEngine === 'livekit' && cfg.liveTalk && orch.wake && orch.wake.setConversation) orch.wake.setConversation(true); }
+function applyLiveTalk() { if (orch && cfg.liveEngine === 'livekit' && cfg.liveTalk && orch.wake && orch.wake.setConversation) orch.wake.setConversation(true); applyLkMic(); }
+// LiveKit: the room's microphone is on only while something listens: Live, the wake word, or a
+// conversation the name opened. Live and the wake word both off: the mic track is muted.
+function applyLkMic() {
+  if (!orch || cfg.liveEngine !== 'livekit' || !orch.ears || !orch.ears.mute || !orch.wake) return;
+  const on = !cfg.voiceMuted && !orch.wake.muted && (!!cfg.liveTalk || !cfg.wakeOff || !!orch.wake.conversationMode);
+  if (orch.ears.isMuted === !on) return;
+  orch.ears.mute(!on);
+  log(`voice: LiveKit microphone ${on ? 'on' : 'off'} (Live ${cfg.liveTalk ? 'on' : 'off'}, wake word ${cfg.wakeOff ? 'off' : 'on'})`);
+}
 function relaunch() {
   log('jarvis: restarting');
   const args = process.argv.slice(1).filter((a) => a !== '--no-window');
@@ -796,6 +810,17 @@ async function musicAction(name, msg = {}) {
       return;
     }
     case 'music:page': return music.fromPage(String(msg.ev || ''), msg.message);
+    // The YouTube playlist: the page plays it; this keeps the list and checks pasted links.
+    case 'music:yt-add': {
+      const link = String(msg.url || '').trim().slice(0, 300);
+      if (!link) return;
+      hub.send('music-yt', { busy: true });
+      const r = await music.ytAdd(link);
+      hub.send('music-yt', { busy: false, ok: r.ok, message: r.message });
+      return;
+    }
+    case 'music:yt-remove': return music.ytRemove(String(msg.id || ''));
+    case 'music:yt-page': return music.ytFromPage(msg);
   }
 }
 

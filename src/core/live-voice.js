@@ -275,10 +275,26 @@ const PCM = {
   openai: async (k, voice, text, speed) => Buffer.from(await (await ok(await fetch('https://api.openai.com/v1/audio/speech', { method: 'POST', headers: { authorization: `Bearer ${k}`, 'content-type': 'application/json' }, body: JSON.stringify({ model: 'gpt-4o-mini-tts', voice: voice || 'alloy', input: text, speed, response_format: 'pcm' }), signal: T(30000) }), 'OpenAI')).arrayBuffer()),
   fish: async (k, voice, text, speed) => Buffer.from(await (await ok(await fetch('https://api.fish.audio/v1/tts', { method: 'POST', headers: { authorization: `Bearer ${k}`, 'content-type': 'application/json', model: 's1' }, body: JSON.stringify({ text, reference_id: voice, format: 'pcm', sample_rate: 24000, prosody: { speed } }), signal: T(30000) }), 'Fish Audio')).arrayBuffer()),
 };
+/** A voice the server speaks as MP3/WAV (Edge, Cartesia, Deepgram, Google, Azure, the system voice):
+ *  LiveKit takes raw 24 kHz audio, so it is decoded with PyAV, which LiveKit Agents already installs. */
+const decodable = (id) => !!TTS[id] && TTS[id] !== IN_PAGE && !PCM[id] && id !== 'kokoro';
+function toPcm24k(buf) {
+  const py = path.join(__dirname, '..', '..', 'voice', '.venv', process.platform === 'win32' ? 'Scripts/python.exe' : 'bin/python');
+  const code = 'import av,sys,io\nc=av.open(io.BytesIO(sys.stdin.buffer.read()))\nr=av.AudioResampler(format="s16",layout="mono",rate=24000)\nfor f in c.decode(audio=0):\n  for o in r.resample(f): sys.stdout.buffer.write(bytes(o.planes[0])[:o.samples*2])\nfor o in r.resample(None): sys.stdout.buffer.write(bytes(o.planes[0])[:o.samples*2])\n';
+  return new Promise((resolve, reject) => {
+    const p = require('child_process').spawn(py, ['-c', code], { stdio: ['pipe', 'pipe', 'pipe'] });
+    const out = [], err = [];
+    p.stdout.on('data', (d) => out.push(d)); p.stderr.on('data', (d) => err.push(d));
+    p.on('error', reject);
+    p.on('close', (c) => (c === 0 ? resolve(Buffer.concat(out)) : reject(new Error(`couldn't decode the voice's audio: ${Buffer.concat(err).toString().trim().split('\n').pop() || c}`))));
+    p.stdin.end(buf);
+  });
+}
 /** For the LiveKit engine: which of the saved choices it can use itself (else the local Whisper/Kokoro). */
 function forLiveKit(cfg = C.load()) {
   const t = cfg.liveTts || {}, s = cfg.liveStt || {};
-  const tts = PCM[t.provider] && keyFor(TTS[t.provider], {}, cfg) ? t.provider : '';
+  const keyOk = TTS[t.provider] && (!TTS[t.provider].key || keyFor(TTS[t.provider], {}, cfg));
+  const tts = (PCM[t.provider] || decodable(t.provider)) && keyOk ? t.provider : '';
   const stt = STT[s.provider] && STT[s.provider].key && keyFor(STT[s.provider], {}, cfg) ? s.provider : '';
   const name = (id, list) => ({ chrome: 'Chrome', kokoro: 'Kokoro', whisper: 'local Whisper' }[id] || (list[id] && list[id].label) || id || 'Chrome');
   // Chrome's voice: the window speaks LiveKit's replies with it (windowVoice).
@@ -289,6 +305,11 @@ function forLiveKit(cfg = C.load()) {
 }
 async function pcmSay(text, speed) {
   const cfg = C.load(), t = cfg.liveTts || {}, p = TTS[t.provider];
+  if (!PCM[t.provider]) {   // MP3/WAV from the server's own voice, decoded for LiveKit
+    const r = await say(t.provider, t.voice, String(text).slice(0, 2000), Math.max(0.5, Math.min(2, +speed || +t.speed || 1)));
+    if (!r.ok) throw new Error(r.message || 'the voice failed');
+    return toPcm24k(Buffer.from(r.data, 'base64'));
+  }
   return PCM[t.provider](keyFor(p, {}, cfg), voiceFor(t.provider, t.voice), String(text).slice(0, 2000), Math.max(0.5, Math.min(2, +speed || +t.speed || 1)), cfg);
 }
 

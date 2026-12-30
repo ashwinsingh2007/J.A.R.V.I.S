@@ -1477,6 +1477,8 @@
 
   // ---------- Music: the server keeps the stations; this window plays them ----------
   const mu = { state: null, search: null, audio: null, base: 0.3 };
+  // The YouTube playlist's player: one, made on first use and never removed (see #yt-host in index.html).
+  const yt = { player: null, ready: false, api: null, boot: null, index: 0, playing: false, gone: false, errors: 0, html: '', synced: false };
   function musicAudio() {
     if (mu.audio) return mu.audio;
     const a = mu.audio = new Audio();
@@ -1487,21 +1489,122 @@
     return a;
   }
   /** Quieter while Jarvis listens or talks, so it can hear you and you can hear it. */
-  function musicDuck() { if (mu.audio) mu.audio.volume = Math.max(0, Math.min(1, mu.base * (jState === 'listening' || jState === 'speaking' || jState === 'thinking' ? 0.2 : 1))); }
+  function musicDuck() {
+    const v = Math.max(0, Math.min(1, mu.base * (jState === 'listening' || jState === 'speaking' || jState === 'thinking' ? 0.2 : 1)));
+    if (mu.audio) mu.audio.volume = v;
+    if (yt.ready) yt.player.setVolume(Math.round(v * 100));
+  }
   function musicCmd(c) {
     const a = musicAudio();
     if (c.op === 'play' && /^\/music\/[sf]\?|^https:\/\//.test(String(c.url || ''))) {
+      if (yt.playing) ytPause();   // one player at a time
       mu.base = +c.volume || mu.base; a.src = c.url; musicDuck();
       a.play().catch((e) => act('music:page', { ev: 'error', message: e.name === 'NotAllowedError' ? 'the window needs a click before it can play sound' : e.message }));
     } else if (c.op === 'stop') { a.pause(); a.removeAttribute('src'); a.load(); }
     else if (c.op === 'volume') { mu.base = +c.volume; musicDuck(); }
+    else if (c.op === 'yt') ytDo(c.cmd, c.index);
   }
+
+  // ---------- YouTube playlist: the official IFrame Player API (no downloading); the server keeps the list ----------
+  const ytList = () => (mu.state && mu.state.yt) || [];
+  function ytApi() {
+    if (yt.api) return yt.api;
+    return yt.api = new Promise((resolve, reject) => {
+      if (window.YT && window.YT.Player) { resolve(window.YT); return; }
+      const before = window.onYouTubeIframeAPIReady;
+      window.onYouTubeIframeAPIReady = () => { if (before) before(); resolve(window.YT); };
+      const sc = document.createElement('script');
+      sc.src = 'https://www.youtube.com/iframe_api';
+      sc.onerror = () => { yt.api = null; reject(new Error('Could not load the YouTube player.')); };
+      document.head.appendChild(sc);
+    });
+  }
+  /** Our own iframe (with a referrer, which YouTube needs and this page's headers drop), handed to YT.Player. */
+  function ytPlayer() {
+    if (yt.boot) return yt.boot;
+    return yt.boot = ytApi().then((YT) => new Promise((resolve) => {
+      const first = ytList()[yt.index] || ytList()[0];
+      const f = document.createElement('iframe');
+      f.id = 'yt-player'; f.title = 'YouTube player'; f.allow = 'autoplay; encrypted-media'; f.width = '200'; f.height = '113';
+      f.referrerPolicy = 'strict-origin-when-cross-origin';
+      f.src = `https://www.youtube.com/embed/${first ? encodeURIComponent(first.id) : ''}?enablejsapi=1&playsinline=1&rel=0&origin=${encodeURIComponent(location.origin)}`;
+      $('yt-player').replaceWith(f);
+      yt.player = new YT.Player(f, { events: {
+        onReady: () => { yt.ready = true; musicDuck(); resolve(yt.player); },
+        onStateChange: (e) => ytState(e.data),
+        onError: (e) => ytError(e.data),
+      } });
+    })).catch((e) => { yt.boot = null; ytMsg(e.message); throw e; });
+  }
+  function ytReport(error) { act('music:yt-page', { playing: yt.playing, index: yt.index, ...(error ? { error } : {}) }); }
+  function ytState(st) {
+    if (st === 0) { ytNext(); return; }                       // ended: the next song; after the last, the first again
+    if (st === 1) yt.errors = 0;
+    const playing = st === 1 || (st === 3 && yt.playing);    // buffering keeps "playing"
+    if (playing !== yt.playing) { yt.playing = playing; ytReport(); renderYt(); }
+  }
+  const YT_ERR = { 2: 'a bad video id', 5: 'the player failed', 100: 'the video was removed or is private', 101: 'the owner does not allow playing it here', 150: 'the owner does not allow playing it here', 153: 'YouTube refused the player setup' };
+  function ytError(code) {
+    const cur = ytList()[yt.index], why = YT_ERR[code] || `error ${code}`;
+    ytMsg(`Couldn't play ${cur ? cur.title : 'that song'}: ${why}.`);
+    yt.playing = false; ytReport(`${cur ? cur.id : '?'}: ${why}`); renderYt();
+    if (++yt.errors < ytList().length) ytNext();             // skip it, but stop if nothing in the list plays
+  }
+  function ytGo(i) {
+    const list = ytList();
+    if (!list.length) return;
+    yt.gone = false;
+    yt.index = ((i % list.length) + list.length) % list.length;
+    renderYt(); ytReport();
+    ytPlayer().then((p) => p.loadVideoById(list[yt.index].id)).catch(() => {});
+  }
+  function ytNext() { ytGo(yt.gone ? yt.index : yt.index + 1); }
+  function ytPlay() {
+    const list = ytList();
+    if (!list.length) { ytMsg('The playlist is empty: paste a YouTube link above.'); return; }
+    if (yt.gone || yt.index >= list.length) { ytGo(Math.min(yt.index, list.length - 1)); return; }
+    ytPlayer().then((p) => {
+      const d = p.getVideoData ? p.getVideoData() : {};
+      if (d && d.video_id === list[yt.index].id && p.getPlayerState() !== 0) p.playVideo(); else p.loadVideoById(list[yt.index].id);
+    }).catch(() => {});
+  }
+  function ytPause() { if (yt.ready) yt.player.pauseVideo(); }
+  function ytDo(cmd, index) {
+    if (cmd === 'play') { if (Number.isInteger(index)) ytGo(index); else ytPlay(); }
+    else if (cmd === 'pause') ytPause();
+    else if (cmd === 'toggle') { if (yt.playing) ytPause(); else ytPlay(); }
+    else if (cmd === 'next') ytNext();
+    else if (cmd === 'prev') ytGo(yt.index - 1);
+  }
+  function ytMsg(text) { $('yt-msg').textContent = text; }
+  function renderYt() {
+    const list = ytList(), cur = list[yt.index];
+    $('n-music').hidden = !((mu.state && mu.state.playing) || yt.playing);
+    $('yt-toggle').textContent = yt.playing ? 'Pause' : 'Play';
+    $('yt-now').textContent = cur ? cur.title : 'Your playlist';
+    $('yt-sub').textContent = cur ? `${cur.artist} · ${yt.index + 1} of ${list.length}${yt.playing ? ' · playing' : ''}` : 'Empty: paste a YouTube link below.';
+    const html = list.map((v, i) => `<li class="yt-row${i === yt.index ? ' on' : ''}${i === yt.index && yt.playing ? ' playing' : ''}"><img src="https://i.ytimg.com/vi/${esc(v.id)}/mqdefault.jpg" alt="" loading="lazy" width="80" height="45"><button type="button" class="mu-pick" data-yt-play="${i}"><b>${esc(v.title)}</b><span class="faint">${esc(v.artist)}</span></button><button type="button" class="link mu-x" data-yt-remove="${esc(v.id)}" aria-label="Remove ${esc(v.title)}">✕</button></li>`).join('');
+    if (html !== yt.html) { yt.html = html; $('yt-list').innerHTML = html; }
+  }
+  $('yt').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-yt]'), p = e.target.closest('[data-yt-play]'), r = e.target.closest('[data-yt-remove]');
+    if (b) ytDo(b.dataset.yt);
+    else if (p) ytGo(+p.dataset.ytPlay);
+    else if (r) {
+      const i = ytList().findIndex((v) => v.id === r.dataset.ytRemove);
+      if (i < yt.index) yt.index--; else if (i === yt.index) yt.gone = true;   // the song after it is now at this index
+      act('music:yt-remove', { id: r.dataset.ytRemove });
+    }
+  });
+  $('yt-add').addEventListener('submit', (e) => { e.preventDefault(); const u = $('yt-url').value.trim(); if (u) act('music:yt-add', { url: u }); });
   const MU_GROUPS = [['favourite', 'Your stations'], ['instrumental', 'Calm, mostly instrumental'], ['popular', 'Popular near you']];
   function renderMusic() {
     const st = mu.state;
-    $('n-music').hidden = !(st && st.playing);
+    if (st && !yt.synced) { yt.synced = true; yt.index = Math.min(st.ytIndex || 0, Math.max(0, ytList().length - 1)); }
+    renderYt();
     if (view !== 'music') return;
     if (!st) { $('mu-now').innerHTML = '<p class="faint">Loading…</p>'; return; }
+    if (ytList().length && !yt.boot) ytPlayer().catch(() => {});   // ready before Play is pressed
     $('mu-now').innerHTML = `<div class="mu-art${st.playing ? ' on' : ''}" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
       <div class="mu-meta"><div class="label">${st.playing ? 'Now playing' : 'Ready'}</div><b>${esc(st.name || '')}</b><span class="faint">${esc(st.title || st.note || '')}</span></div>
       <div class="mu-ctl"><button type="button" class="btn soft sm" data-mu="prev" aria-label="Previous station">⏮</button>
@@ -1647,7 +1750,7 @@
     const sp = STT.find((x) => x.id === t.provider), ext = !!(sp && sp.key && keysSaved[sp.key] && !sttFallback);
     const sens = t.sens || 'high';
     const lk = vals.liveEngine === 'livekit' || micYield;   // LiveKit hears on the server, or another window has the mic
-    const preview = vals.liveEngine === 'livekit' && !micYield && voiceReady();   // LiveKit: Chrome shows the words live (display only)
+    const preview = vals.liveEngine === 'livekit' && !micYield && voiceReady() && (!!vals.liveTalk || wakeOn());   // LiveKit: Chrome shows the words live (display only), only while LiveKit listens
     Wake.configure({ preview, wake: !lk && wakeOn(), live: !lk && voiceReady() && !!vals.liveTalk, lang, gain: { normal: 1, high: 2, max: 3 }[sens] || +t.gain || 1, sens, ns: sens !== 'max' || t.ns !== false, ext });
     renderVoiceButtons();
   }
@@ -2264,6 +2367,7 @@
         case 'jsessions': case 'jsession': case 'jsession-reply': case 'jsession-open': case 'jsession-error': case 'jsess-folders': case 'jsess-others': case 'jsession-ext': case 'jsession-ext-reply': jsessEvent(e); break;
         case 'music-cmd': musicCmd(e); break;
         case 'music-search': mu.search = e; renderMusicFind(); break;
+        case 'music-yt': ytMsg(e.busy ? 'Checking the link with YouTube…' : e.message || ''); if (e.ok) $('yt-url').value = ''; break;
         case 'approval':
           approvals = approvals.filter((a) => !(a.id === e.id && a.job === e.job));
           if (e.open) {
