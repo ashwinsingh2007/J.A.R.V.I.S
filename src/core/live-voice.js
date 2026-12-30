@@ -167,6 +167,12 @@ const TTS = {
 // ---------- listening (STT) ----------
 // Each takes a recorded clip (webm/opus) and a language: a BCP-47 tag, 'hinglish', or '' to detect it.
 // A clip is WebM (the Test button's recording) or WAV (an utterance from Mic or Live): named and typed by what it is.
+// Known names (vocab.js) for the providers that take a vocabulary: Whisper's prompt, Deepgram's key terms,
+// AssemblyAI's word boost, Google's phrases. Product names and wake words only; no folder names.
+const names = (cfg) => require('./vocab').sttNames(cfg || C.load());
+// Whisper takes the prompt as text that came before: a plain sentence of names (a "Names:" label leaked into
+// transcripts), and it spells them right (Signalyst, CalPal).
+const sayPrompt = (l, cfg) => [l === 'hinglish' ? 'Hinglish: Hindi and English mixed, in Latin letters.' : '', `${names(cfg).slice(0, 12).join(', ')}.`].filter(Boolean).join(' ');
 const isWav = (buf) => buf.length > 12 && buf.toString('ascii', 0, 4) === 'RIFF';
 const form = (buf, name, fields) => { const wav = isWav(buf); const f = new FormData(); f.append('file', new Blob([buf], { type: wav ? 'audio/wav' : 'audio/webm' }), wav ? name.replace(/\.webm$/, '.wav') : name); for (const [k, v] of Object.entries(fields)) if (v) f.append(k, v); return f; };
 // 'chrome' (Chrome's own speech recognition) and 'whisper-web' (Whisper in the page) run in the window.
@@ -175,9 +181,10 @@ const STT = {
   'whisper-web': null,
   deepgram: {
     key: 'deepgramApiKey',
-    async hear(k, buf, l) {
+    async hear(k, buf, l, cfg) {
       const q = !l || l === 'hinglish' ? 'language=multi' : `language=${encodeURIComponent(l)}`;
-      const r = await ok(await fetch(`https://api.deepgram.com/v1/listen?model=nova-3&smart_format=true&${q}`, { method: 'POST', headers: { authorization: `Token ${k}`, 'content-type': isWav(buf) ? 'audio/wav' : 'audio/webm' }, body: buf, signal: T(30000) }), 'Deepgram');
+      const kt = /^en/.test(l || '') ? names(cfg).map((w) => `&keyterm=${encodeURIComponent(w)}`).join('') : '';   // key terms: English models
+      const r = await ok(await fetch(`https://api.deepgram.com/v1/listen?model=nova-3&smart_format=true&${q}${kt}`, { method: 'POST', headers: { authorization: `Token ${k}`, 'content-type': isWav(buf) ? 'audio/wav' : 'audio/webm' }, body: buf, signal: T(30000) }), 'Deepgram');
       const j = await r.json(); return ((((j.results || {}).channels || [])[0] || {}).alternatives || [{}])[0].transcript || '';
     },
   },
@@ -190,25 +197,25 @@ const STT = {
   },
   openai: {
     key: 'openaiApiKey',
-    async hear(k, buf, l) {
-      const r = await ok(await fetch('https://api.openai.com/v1/audio/transcriptions', { method: 'POST', headers: { authorization: `Bearer ${k}` }, body: form(buf, 'clip.webm', { model: 'gpt-4o-mini-transcribe', language: l === 'hinglish' ? '' : base(l), prompt: l === 'hinglish' ? 'Hinglish: Hindi and English mixed, in Latin letters.' : '' }), signal: T(30000) }), 'OpenAI');
+    async hear(k, buf, l, cfg) {
+      const r = await ok(await fetch('https://api.openai.com/v1/audio/transcriptions', { method: 'POST', headers: { authorization: `Bearer ${k}` }, body: form(buf, 'clip.webm', { model: 'gpt-4o-mini-transcribe', language: l === 'hinglish' ? '' : base(l), prompt: sayPrompt(l, cfg) }), signal: T(30000) }), 'OpenAI');
       return (await r.json()).text || '';
     },
   },
   // Groq: Whisper large-v3 turbo, very fast, free tier with rate limits.
   groq: {
     key: 'groqApiKey',
-    async hear(k, buf, l) {
-      const r = await ok(await fetch('https://api.groq.com/openai/v1/audio/transcriptions', { method: 'POST', headers: { authorization: `Bearer ${k}` }, body: form(buf, 'clip.webm', { model: 'whisper-large-v3-turbo', response_format: 'json', language: l === 'hinglish' || !l ? '' : base(l), prompt: l === 'hinglish' ? 'Hinglish: Hindi and English mixed, in Latin letters.' : '' }), signal: T(30000) }), 'Groq');
+    async hear(k, buf, l, cfg) {
+      const r = await ok(await fetch('https://api.groq.com/openai/v1/audio/transcriptions', { method: 'POST', headers: { authorization: `Bearer ${k}` }, body: form(buf, 'clip.webm', { model: 'whisper-large-v3-turbo', response_format: 'json', language: l === 'hinglish' || !l ? '' : base(l), prompt: sayPrompt(l, cfg) }), signal: T(30000) }), 'Groq');
       return (await r.json()).text || '';
     },
   },
   assemblyai: {
     key: 'assemblyaiApiKey',
-    async hear(k, buf, l) {
+    async hear(k, buf, l, cfg) {
       const up = await ok(await fetch('https://api.assemblyai.com/v2/upload', { method: 'POST', headers: { authorization: k }, body: buf, signal: T(30000) }), 'AssemblyAI');
       const { upload_url } = await up.json();
-      const job = await (await ok(await fetch('https://api.assemblyai.com/v2/transcript', { method: 'POST', headers: { authorization: k, 'content-type': 'application/json' }, body: JSON.stringify({ audio_url: upload_url, ...(l && l !== 'hinglish' ? { language_code: base(l) } : { language_detection: true }) }), signal: T() }), 'AssemblyAI')).json();
+      const job = await (await ok(await fetch('https://api.assemblyai.com/v2/transcript', { method: 'POST', headers: { authorization: k, 'content-type': 'application/json' }, body: JSON.stringify({ audio_url: upload_url, word_boost: names(cfg), boost_param: 'default', ...(l && l !== 'hinglish' ? { language_code: base(l) } : { language_detection: true }) }), signal: T() }), 'AssemblyAI')).json();
       for (let i = 0; i < 40; i++) {
         await new Promise((res) => setTimeout(res, 1000));
         const j = await (await fetch(`https://api.assemblyai.com/v2/transcript/${job.id}`, { headers: { authorization: k }, signal: T() })).json();
@@ -220,15 +227,15 @@ const STT = {
   },
   google: {
     key: 'googleCloudApiKey',
-    async hear(k, buf, l) {
+    async hear(k, buf, l, cfg) {
       const r = await ok(await fetch(`https://speech.googleapis.com/v1/speech:recognize?key=${encodeURIComponent(k)}`, { method: 'POST', headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ config: { encoding: 'WEBM_OPUS', sampleRateHertz: 48000, languageCode: l === 'hinglish' ? 'hi-IN' : l || 'en-US', alternativeLanguageCodes: l === 'hinglish' ? ['en-IN'] : [] }, audio: { content: Buffer.from(buf).toString('base64') } }), signal: T(30000) }), 'Google Cloud');
+        body: JSON.stringify({ config: { encoding: 'WEBM_OPUS', sampleRateHertz: 48000, languageCode: l === 'hinglish' ? 'hi-IN' : l || 'en-US', alternativeLanguageCodes: l === 'hinglish' ? ['en-IN'] : [], speechContexts: [{ phrases: names(cfg) }] }, audio: { content: Buffer.from(buf).toString('base64') } }), signal: T(30000) }), 'Google Cloud');
       return ((await r.json()).results || []).map((x) => x.alternatives[0].transcript).join(' ');
     },
   },
   whisper: {
     async hear(_k, buf, l, cfg) {
-      const r = await fetch(`${speechUrl(cfg)}/audio/transcriptions`, { method: 'POST', body: form(buf, isWav(buf) ? 'clip.wav' : 'clip.webm', { model: 'Systran/faster-whisper-tiny.en' }), signal: T(60000) }).catch(() => null);
+      const r = await fetch(`${speechUrl(cfg)}/audio/transcriptions`, { method: 'POST', body: form(buf, isWav(buf) ? 'clip.wav' : 'clip.webm', { model: 'Systran/faster-whisper-tiny.en', prompt: sayPrompt('', cfg) }), signal: T(60000) }).catch(() => null);
       if (!r || !r.ok) throw new Error('Local Whisper isn’t running yet. It starts with Jarvis (./setup.sh installs it).');
       return (await r.json()).text || '';
     },
@@ -303,6 +310,20 @@ function forLiveKit(cfg = C.load()) {
     ttsNote: tts || windowVoice || t.provider === 'kokoro' ? '' : `${name(t.provider, TTS)} can't run inside LiveKit, so it speaks with Kokoro`,
     sttNote: stt || s.provider === 'whisper' ? '' : `${name(s.provider, STT)} runs only in the window, so LiveKit listens with local Whisper` };
 }
+/** The same as pcmSay, as a stream of raw 24 kHz audio while it is made (ElevenLabs, OpenAI): the agent
+ *  can start playing the first part of a sentence before the rest exists. null: this voice can't stream. */
+async function pcmStream(text, speed) {
+  const cfg = C.load(), t = cfg.liveTts || {}, k = keyFor(TTS[t.provider] || {}, {}, cfg), sp = Math.max(0.5, Math.min(2, +speed || +t.speed || 1));
+  if (t.provider === 'elevenlabs' && k) {
+    const r = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(voiceFor('elevenlabs', t.voice))}/stream?output_format=pcm_24000&optimize_streaming_latency=2`, { method: 'POST', headers: { 'xi-api-key': k, 'content-type': 'application/json' }, body: JSON.stringify({ text: String(text).slice(0, 2000), model_id: cfg.elevenLabsModel || 'eleven_flash_v2_5', voice_settings: { speed: sp } }), signal: T(30000) });
+    return (await ok(r, 'ElevenLabs')).body;
+  }
+  if (t.provider === 'openai' && k) {
+    const r = await fetch('https://api.openai.com/v1/audio/speech', { method: 'POST', headers: { authorization: `Bearer ${k}`, 'content-type': 'application/json' }, body: JSON.stringify({ model: 'gpt-4o-mini-tts', voice: voiceFor('openai', t.voice), input: String(text).slice(0, 2000), speed: sp, response_format: 'pcm' }), signal: T(30000) });
+    return (await ok(r, 'OpenAI')).body;
+  }
+  return null;
+}
 async function pcmSay(text, speed) {
   const cfg = C.load(), t = cfg.liveTts || {}, p = TTS[t.provider];
   if (!PCM[t.provider]) {   // MP3/WAV from the server's own voice, decoded for LiveKit
@@ -366,4 +387,4 @@ function save(values = {}) {
 /** Which keys are stored (never the keys themselves). */
 function keysSaved(cfg) { return Object.fromEntries([...SECRET].map((k) => [k, !!cfg[k]])); }
 
-module.exports = { TTS, STT, REALTIME, SAMPLE, voices, preview, say, hear, forLiveKit, pcmSay, voiceFor, realtimeTest, save, keysSaved };
+module.exports = { TTS, STT, REALTIME, SAMPLE, voices, preview, say, hear, forLiveKit, pcmSay, pcmStream, voiceFor, realtimeTest, save, keysSaved };

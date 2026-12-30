@@ -252,6 +252,18 @@ class Orchestrator extends EventEmitter {
     brain.on('canvas', (c) => this.showCanvas(c));
     // A frontline that can't use tools (Gemini Nano) hands real work to the default background agent.
     brain.on('handoff', (task) => { const route = require('./live-route'); const id = this.cfg.liveBrain || 'claude-code'; this.handOffTo({ brain: id, label: route.LABEL[id] || id, text: task }, { quiet: true }); });
+    // The chat shows the answer as it is written (the sentence still arriving too), not a sentence at a
+    // time; the voice still gets whole sentences. Partial updates are shown, never spoken.
+    let partialT = null;
+    brain.on('delta', () => {
+      if (partialT || this.inSources) return;
+      partialT = setTimeout(() => {
+        partialT = null;
+        const tail = String((brain.splitter && brain.splitter.buf) || '').replace(/\s+/g, ' ').trim();
+        const text = (this.replyText + (this.replyText && tail ? ' ' : '') + tail).trim();
+        if (text && !/^\W*SILENT\b/i.test(text) && text !== this.replyText) hud.send('reply', { text, partial: true });
+      }, 50);
+    });
     brain.on('sentence', (s) => {
       if (/^\W*SILENT\W*$/i.test(s)) return;
       if (SOURCES_START.test(s)) this.inSources = true;     // the rest of the reply is a list of links

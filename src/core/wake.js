@@ -123,6 +123,9 @@ class Wake extends EventEmitter {
     const ended = stripEndWord(raw, this.cfg.endWords);
     const command = ended ?? raw;
     if (command.length < 2) {
+      // In a conversation (Live on), "Hey Jarvis" alone is a turn of its own: it shows in the chat and
+      // gets an answer, instead of waiting silently for a request that may never come.
+      if (this.conversationMode) { this.resetArming(); log(`listener: command '${trimPunct(lower)}' (the name alone)`); this.emit('command', trimPunct(lower)); return; }
       this.armedAt = Date.now();
       this.nameOnly = true;
       return;
