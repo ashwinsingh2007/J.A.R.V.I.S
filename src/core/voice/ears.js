@@ -45,7 +45,7 @@ class LiveKitEars extends EventEmitter {
   armed() {}
   echo() {}                          // the browser's echo cancellation is always on
 
-  applyMic() { this.audio.send({ type: 'lk-mute', on: this.isMuted || this.isSuspended }); }
+  applyMic() { const on = !!(this.isMuted || this.isSuspended); this.stack.micMuted = on; this.audio.send({ type: 'lk-mute', on }); }
   mute(on) { this.isMuted = on; this.applyMic(); }
   suspend() { this.isSuspended = true; this.applyMic(); this.setAwake(false); }
   resume() { this.isSuspended = false; this.applyMic(); }

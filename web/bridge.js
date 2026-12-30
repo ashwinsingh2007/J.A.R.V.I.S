@@ -21,7 +21,7 @@
     ws.onmessage = (ev) => {
       let msg; try { msg = JSON.parse(ev.data); } catch { return; }
       if (msg.ch === 'hud' && window.hud) window.hud.event(msg.e);
-      else if (msg.ch === 'audio') { if (msg.m && msg.m.type === 'lk-join') lastJoin = msg.m; if (msg.m && msg.m.type === 'lk-leave') lastJoin = null; audioListeners.forEach((fn) => { try { fn(msg.m); } catch (e) { console.error(e); } }); }
+      else if (msg.ch === 'audio') { if (msg.m && msg.m.type === 'lk-join') lastJoin = msg.m; if (msg.m && msg.m.type === 'lk-mute' && lastJoin) lastJoin = { ...lastJoin, muted: !!msg.m.on }; if (msg.m && msg.m.type === 'lk-leave') lastJoin = null; audioListeners.forEach((fn) => { try { fn(msg.m); } catch (e) { console.error(e); } }); }
       else if (msg.ch === 'nano' && window.nanoHost) window.__nanoListeners().forEach((fn) => { try { fn(msg.m); } catch (e) { console.error(e); } });
       else if (msg.ch === 'reload') location.reload();
       else if (msg.ch === 'hello') { if (window.__build && window.__build !== msg.build) location.reload(); window.__build = msg.build; }
