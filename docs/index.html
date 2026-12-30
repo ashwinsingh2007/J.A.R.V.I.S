@@ -4,19 +4,19 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Jarvis · a voice assistant that runs on the AI agents you already use</title>
-<meta name="description" content="Jarvis is a free, open-source voice assistant that runs in Chrome on your computer. It answers out loud in about a second and hands real work to Claude Code, Codex, Gemini CLI and your other coding agents.">
-<meta name="theme-color" content="#faf9f5">
+<meta name="description" content="Jarvis is a free, open-source voice assistant for your Mac or PC. It answers out loud in about a second and hands real work to Claude Code, Codex, Gemini CLI and your other coding agents.">
+<meta name="theme-color" content="#0b0504">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Jarvis">
 <meta property="og:title" content="Jarvis: a voice assistant for the AI agents you already use">
-<meta property="og:description" content="Talk to it in a Chrome window. It answers out loud in about a second and hands real work to Claude Code, Codex and Gemini CLI. Free and open source.">
+<meta property="og:description" content="Talk to it on your Mac or PC. It answers out loud in about a second and hands real work to Claude Code, Codex and Gemini CLI. Free and open source.">
 <meta property="og:url" content="https://jarvis.dataotto.com/">
 <meta property="og:image" content="https://jarvis.dataotto.com/social-preview.png">
 <meta property="og:image:width" content="1280">
 <meta property="og:image:height" content="640">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Jarvis: a voice assistant for the AI agents you already use">
-<meta name="twitter:description" content="Talk to it in a Chrome window. It answers out loud in about a second and hands real work to Claude Code, Codex and Gemini CLI. Free and open source.">
+<meta name="twitter:description" content="Talk to it on your Mac or PC. It answers out loud in about a second and hands real work to Claude Code, Codex and Gemini CLI. Free and open source.">
 <meta name="twitter:image" content="https://jarvis.dataotto.com/social-preview.png">
 <link rel="icon" type="image/svg+xml" href="icon.svg">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
@@ -29,20 +29,21 @@
 </script>
 <style>
   /* Jarvis's Classic light theme: warm ivory, a clay accent, serif headings, hairlines. */
+  /* The app's Stark theme (dark): near-black with a red glow, gold accent (web/looks.css). */
   :root {
-    --bg: #faf9f5; --bg-soft: #f0eee6; --raised: #ffffff;
-    --fg: #141413; --muted: #5f5e58; --faint: #6b6962;
-    --line: rgba(20, 20, 19, 0.1); --line-strong: rgba(20, 20, 19, 0.18);
-    --accent: #d97757; --accent-strong: #b85432; --accent-soft: rgba(217, 119, 87, 0.12);
-    --stage: radial-gradient(110% 90% at 50% 0%, #f7ddcc 0%, #f1e4d4 45%, #ebe3d5 100%);
-    --window-shadow: 0 30px 60px -28px rgba(90, 40, 20, 0.45), 0 0 0 1px rgba(0, 0, 0, 0.06);
+    --bg: #0b0504; --bg-soft: #120705; --raised: #170906;
+    --fg: #ffe8cf; --muted: #c9946a; --faint: #a67b5e;
+    --line: rgba(255, 178, 64, 0.16); --line-strong: rgba(255, 178, 64, 0.3);
+    --accent: #ffb240; --accent-strong: #ffb240; --accent-soft: rgba(255, 178, 64, 0.12); --red: #b22218;
+    --stage: radial-gradient(110% 90% at 50% 0%, rgba(170, 40, 20, 0.35) 0%, rgba(40, 12, 6, 0.6) 55%, #0e0605 100%);
+    --window-shadow: 0 30px 70px -28px rgba(0, 0, 0, 0.9), 0 0 0 1px rgba(255, 178, 64, 0.14);
     --serif: ui-serif, "New York", "Source Serif 4", Georgia, serif;
     --sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", Inter, "Segoe UI", system-ui, sans-serif;
     --mono: ui-monospace, SFMono-Regular, Menlo, monospace;
   }
   * { box-sizing: border-box; }
-  html { scroll-behavior: smooth; color-scheme: light; }
-  body { margin: 0; background: var(--bg); color: var(--fg); font: 15px/1.65 var(--sans); -webkit-font-smoothing: antialiased; }
+  html { scroll-behavior: smooth; color-scheme: dark; }
+  body { margin: 0; background: radial-gradient(ellipse 80% 50% at 50% 0%, rgba(170, 40, 20, 0.22), transparent 70%), linear-gradient(180deg, #120605, #0b0504 40%, #070303) fixed; background-color: var(--bg); color: var(--fg); font: 15px/1.65 var(--sans); -webkit-font-smoothing: antialiased; }
   ::selection { background: var(--accent-soft); }
   a { color: inherit; }
   img { max-width: 100%; display: block; }
@@ -50,7 +51,7 @@
   .narrow { max-width: 760px; }
 
   /* Top bar */
-  .top { position: sticky; top: 0; z-index: 10; background: rgba(250, 249, 245, 0.86); backdrop-filter: saturate(1.4) blur(14px); border-bottom: 1px solid var(--line); }
+  .top { position: sticky; top: 0; z-index: 10; background: rgba(11, 5, 4, 0.78); backdrop-filter: saturate(1.4) blur(14px); border-bottom: 1px solid var(--line); }
   .top .wrap { display: flex; align-items: center; gap: 28px; height: 60px; }
   .brand { display: flex; align-items: center; gap: 10px; font-weight: 650; text-decoration: none; letter-spacing: -0.01em; }
   .brand img { width: 28px; height: 28px; border-radius: 7px; }
@@ -62,33 +63,33 @@
   /* Buttons */
   .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 44px; padding: 0 22px; border-radius: 999px; font: 600 15px var(--sans); text-decoration: none; white-space: nowrap; transition: transform .15s, background .15s; }
   .btn:hover { transform: translateY(-1px); }
-  .btn.primary { background: var(--accent-strong); color: #fff; }
-  .btn.primary:hover { background: #a3482a; }
-  .btn.ghost { background: rgba(255, 255, 255, 0.6); border: 1px solid var(--line-strong); }
+  .btn.primary { background: var(--accent); color: #1f0c00; box-shadow: 0 0 24px -6px rgba(255, 178, 64, 0.55); }
+  .btn.primary:hover { background: #ffc266; }
+  .btn.ghost { background: rgba(255, 178, 64, 0.06); border: 1px solid var(--line-strong); color: var(--fg); }
   .btn.sm { height: 34px; padding: 0 16px; font-size: 13.5px; }
 
   /* Type */
   .eyebrow { font-size: 11.5px; font-weight: 650; letter-spacing: 0.18em; text-transform: uppercase; color: var(--accent-strong); margin: 0 0 14px; }
   h1, h2, h3 { font-family: var(--serif); font-weight: 500; letter-spacing: -0.02em; margin: 0; }
   h1 { font-size: clamp(2.5rem, 5.4vw, 4rem); line-height: 1.04; text-wrap: balance; }
-  h1 em, h2 em { font-style: italic; color: var(--accent-strong); }
+  h1 em, h2 em { font-style: italic; color: var(--accent); text-shadow: 0 0 28px rgba(255, 178, 64, 0.35); }
   h2 { font-size: clamp(1.9rem, 3.4vw, 2.6rem); line-height: 1.1; text-wrap: balance; }
   h3 { font-size: 1.45rem; letter-spacing: -0.01em; }
   .lead { font-size: 1.12rem; color: var(--muted); max-width: 36rem; margin: 22px 0 0; }
   .muted { color: var(--muted); } .faint { color: var(--faint); font-size: 13.5px; }
 
   /* Hero */
-  .hero { padding: 72px 0 88px; background: radial-gradient(60% 55% at 78% 30%, rgba(217, 119, 87, 0.13), transparent 70%); }
+  .hero { padding: 72px 0 88px; background: radial-gradient(55% 55% at 76% 35%, rgba(178, 34, 24, 0.28), transparent 70%); }
   .hero .wrap { display: grid; grid-template-columns: minmax(0, .85fr) minmax(0, 1.15fr); gap: 56px; align-items: center; }
   .hero .acts { display: flex; gap: 12px; margin-top: 30px; flex-wrap: wrap; }
   .hero .meta { margin-top: 20px; font-size: 13.5px; color: var(--faint); }
   @media (max-width: 960px) { .hero .wrap { grid-template-columns: 1fr; text-align: center; } .hero .lead { margin-left: auto; margin-right: auto; } .hero .acts { justify-content: center; } }
 
   /* Screenshot on a tinted stage, in a window frame */
-  .stage { background: var(--stage); border: 1px solid rgba(184, 84, 50, 0.14); border-radius: 22px; padding: clamp(14px, 3vw, 34px); }
+  .stage { background: var(--stage); border: 1px solid var(--line); border-radius: 22px; padding: clamp(14px, 3vw, 34px); }
   .win { border-radius: 12px; overflow: hidden; box-shadow: var(--window-shadow); background: var(--bg); }
-  .win .bar { height: 26px; background: #f3f1eb; border-bottom: 1px solid var(--line); display: flex; align-items: center; gap: 6px; padding: 0 10px; }
-  .win .bar i { width: 10px; height: 10px; border-radius: 50%; background: #e3ddd2; }
+  .win .bar { height: 26px; background: #1a0c08; border-bottom: 1px solid var(--line); display: flex; align-items: center; gap: 6px; padding: 0 10px; }
+  .win .bar i { width: 10px; height: 10px; border-radius: 50%; background: #3a2018; }
   .win img { width: 100%; height: auto; }
   .win.dark .bar { background: #1b2228; border-color: rgba(255, 255, 255, .06); } .win.dark .bar i { background: #34404a; }
 
@@ -96,7 +97,7 @@
   section { border-top: 1px solid var(--line); padding: 96px 0; scroll-margin-top: 60px; }
   .title { text-align: center; max-width: 46rem; margin: 0 auto 56px; }
   .title .lead { margin-left: auto; margin-right: auto; }
-  .soft { background: rgba(240, 238, 230, 0.55); }
+  .soft { background: rgba(40, 12, 6, 0.35); }
 
   /* How it works */
   .steps { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(3, 1fr); }
@@ -118,7 +119,7 @@
 
   /* Engines and cards */
   .cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
-  .card { background: rgba(255, 255, 255, 0.62); border: 1px solid var(--line); border-radius: 16px; padding: 24px; }
+  .card { background: rgba(255, 178, 64, 0.05); border: 1px solid var(--line); border-radius: 16px; padding: 24px; }
   .card h3 { font-size: 1.25rem; } .card p { color: var(--muted); margin: 10px 0 0; font-size: 14.5px; }
   .card .tag { display: inline-block; font-size: 10.5px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--accent-strong); background: var(--accent-soft); border-radius: 999px; padding: 3px 9px; margin-left: 6px; vertical-align: 3px; font-family: var(--sans); }
   .card.dim { opacity: .62; }
@@ -129,8 +130,8 @@
   .prov > div { padding: 18px 0; border-bottom: 1px solid var(--line); }
   .prov .k { font-weight: 650; } .prov .k small { display: block; font-weight: 400; color: var(--faint); font-size: 13px; }
   .chips { display: flex; flex-wrap: wrap; gap: 8px; }
-  .chip { font-size: 13.5px; padding: 4px 12px; border-radius: 999px; border: 1px solid var(--line); background: rgba(255, 255, 255, .6); }
-  .chip.free { border-color: rgba(94, 125, 70, .35); color: #3f5a2d; background: rgba(94, 125, 70, .08); }
+  .chip { font-size: 13.5px; padding: 4px 12px; border-radius: 999px; border: 1px solid var(--line); background: rgba(255, 178, 64, .05); }
+  .chip.free { border-color: rgba(140, 200, 110, .35); color: #b9e39b; background: rgba(140, 200, 110, .08); }
   @media (max-width: 700px) { .prov { grid-template-columns: 1fr; } .prov .k { border-bottom: 0; padding-bottom: 4px; } }
 
   /* Two shots side by side */
@@ -139,7 +140,7 @@
   @media (max-width: 860px) { .pair { grid-template-columns: 1fr; } }
 
   /* Install */
-  pre { background: #141413; color: #ecebe6; border-radius: 14px; padding: 20px 22px; overflow: auto; font: 13.5px/1.7 var(--mono); margin: 0; }
+  pre { background: #070303; border: 1px solid var(--line); color: #ffe8cf; border-radius: 14px; padding: 20px 22px; overflow: auto; font: 13.5px/1.7 var(--mono); margin: 0; }
   pre .c { color: #8a887f; }
   .req { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin: 0 0 26px; }
 
@@ -153,12 +154,20 @@
   details p { color: var(--muted); margin: 10px 0 0; }
 
   /* Call to action and footer */
-  .cta { text-align: center; padding: 104px 0; background: radial-gradient(50% 70% at 50% 100%, rgba(217, 119, 87, 0.14), transparent 70%); }
+  .cta { text-align: center; padding: 104px 0; background: radial-gradient(50% 70% at 50% 100%, rgba(178, 34, 24, 0.3), transparent 70%); }
   .cta .acts { display: flex; gap: 12px; justify-content: center; margin-top: 28px; flex-wrap: wrap; }
   footer { border-top: 1px solid var(--line); padding: 32px 0 44px; font-size: 13.5px; color: var(--faint); }
   footer .wrap { display: flex; flex-wrap: wrap; gap: 14px 28px; justify-content: space-between; }
   footer nav { display: flex; gap: 20px; } footer a { text-decoration: none; } footer a:hover { color: var(--fg); }
 
+  /* Orb showcase */
+  .orbs { display: flex; flex-direction: column; gap: 34px; }
+  .orb-row { display: grid; grid-template-columns: 150px repeat(3, 1fr); gap: 18px; align-items: center; }
+  .orb-row h3 { font-size: 1.2rem; }
+  .orb-row figure { margin: 0; text-align: center; }
+  .orb-row video { width: 100%; max-width: 240px; aspect-ratio: 1; border-radius: 50%; display: block; margin: 0 auto; background: #0b0504; }
+  .orb-row figcaption { margin-top: 8px; font-size: 12px; font-weight: 650; letter-spacing: .16em; text-transform: uppercase; color: var(--accent); }
+  @media (max-width: 760px) { .orb-row { grid-template-columns: repeat(3, 1fr); } .orb-row h3 { grid-column: 1 / -1; text-align: center; } }
   @media (prefers-reduced-motion: no-preference) {
     @supports (animation-timeline: view()) {
       .reveal { animation: rise linear both; animation-timeline: view(); animation-range: entry 0% entry 45%; }
@@ -176,6 +185,7 @@
       <a href="#how">How it works</a>
       <a href="#engines">Voice engines</a>
       <a href="#providers">Providers</a>
+      <a href="#orbs">The orb</a>
       <a href="#faq">FAQ</a>
       <a class="keep" href="https://github.com/ashwinsingh2007/J.A.R.V.I.S">GitHub</a>
     </nav>
@@ -187,16 +197,16 @@
 <div class="hero">
   <div class="wrap">
     <div>
-      <p class="eyebrow">Open source · Runs on your computer · In Chrome</p>
+      <p class="eyebrow">Open source · Runs on your computer · Mac and PC</p>
       <h1>A voice for the <em>AI agents you already use.</em></h1>
-      <p class="lead">Talk to Jarvis in a Chrome window. It answers out loud in about a second, and hands real work to Claude Code, Codex, Gemini CLI and your other coding agents, then tells you when it's done.</p>
+      <p class="lead">Talk to Jarvis on your Mac or PC. It answers out loud in about a second, and hands real work to Claude Code, Codex, Gemini CLI and your other coding agents, then tells you when it's done.</p>
       <div class="acts">
         <a class="btn primary" href="#install">Install Jarvis</a>
         <a class="btn ghost" href="https://github.com/ashwinsingh2007/J.A.R.V.I.S">View on GitHub</a>
       </div>
-      <p class="meta">Free and MIT-licensed  ·  macOS (Windows early)  ·  Chrome  ·  Node 20+</p>
+      <p class="meta">Free and MIT-licensed  ·  Mac and PC  ·  Runs on your own computer</p>
     </div>
-    <div class="stage reveal"><div class="win"><div class="bar"><i></i><i></i><i></i></div><img src="screenshots/talk.png" alt="Talk to Jarvis: the orb, a conversation about your coding sessions, and the right panel with the speech brain and sessions" width="1600" height="1000"></div></div>
+    <div class="stage reveal"><div class="win dark"><div class="bar"><i></i><i></i><i></i></div><img src="screenshots/stark/talk.png" alt="Talk to Jarvis: the orb, a conversation about your coding sessions, and the right panel with the speech brain and sessions" width="1600" height="1000"></div></div>
   </div>
 </div>
 
@@ -219,7 +229,7 @@
         <h2>Your coding sessions, by voice.</h2>
         <p>"What is the web-app session doing?" "Ask Codex to fix the footer." Jarvis sees the sessions already running on your computer, starts new ones in a project, and reads you the results.</p>
       </div>
-      <div class="stage reveal"><div class="win"><div class="bar"><i></i><i></i><i></i></div><img src="screenshots/sessions.png" alt="Sessions: Jarvis's own sessions and the coding sessions already running" loading="lazy" width="1600" height="1000"></div></div>
+      <div class="stage reveal"><div class="win dark"><div class="bar"><i></i><i></i><i></i></div><img src="screenshots/stark/sessions.png" alt="Sessions: Jarvis's own sessions and the coding sessions already running" loading="lazy" width="1600" height="1000"></div></div>
     </div>
     <div class="show rev">
       <div>
@@ -227,7 +237,7 @@
         <h2>Everything at a glance.</h2>
         <p>What's running, what needs you, what just finished, and one-tap questions: "What's running?" "Brief me." "What got done today?"</p>
       </div>
-      <div class="stage reveal"><div class="win"><div class="bar"><i></i><i></i><i></i></div><img src="screenshots/home.png" alt="Home: a greeting, running agents, recent results and quick actions" loading="lazy" width="1600" height="1000"></div></div>
+      <div class="stage reveal"><div class="win dark"><div class="bar"><i></i><i></i><i></i></div><img src="screenshots/stark/home.png" alt="Home: a greeting, running agents, recent results and quick actions" loading="lazy" width="1600" height="1000"></div></div>
     </div>
     <div class="show">
       <div>
@@ -235,7 +245,7 @@
         <h2>One connection to <em>all</em> your agents.</h2>
         <p>On its own, Jarvis talks to one agent at a time, directly. Add DeskBridge and it reaches every session at once, with approvals and results in one place. Jarvis installs, starts and pairs it for you. Everything stays on your computer.</p>
       </div>
-      <div class="stage reveal"><div class="win"><div class="bar"><i></i><i></i><i></i></div><img src="screenshots/deskbridge.png" alt="Settings › DeskBridge: without and with DeskBridge" loading="lazy" width="1600" height="1000"></div></div>
+      <div class="stage reveal"><div class="win dark"><div class="bar"><i></i><i></i><i></i></div><img src="screenshots/stark/deskbridge.png" alt="Settings › DeskBridge: without and with DeskBridge" loading="lazy" width="1600" height="1000"></div></div>
     </div>
   </div>
 </section>
@@ -244,7 +254,7 @@
   <div class="wrap">
     <div class="title"><p class="eyebrow">Voice engines</p><h2>Pick what runs the conversation.</h2><p class="lead">Listening, turn-taking and speaking. Switch any time; your settings stay.</p></div>
     <div class="cards">
-      <div class="card"><h3>Custom <span class="tag">Default</span></h3><p>Jarvis's own pipeline in the Chrome window: voice detection, the wake word, barge-in, and the listening and voice you choose. Light and quick to start.</p></div>
+      <div class="card"><h3>Custom <span class="tag">Default</span></h3><p>Jarvis's own pipeline in its window: voice detection, the wake word, barge-in, and the listening and voice you choose. Light and quick to start.</p></div>
       <div class="card"><h3>LiveKit Agents</h3><p>A local LiveKit server and agent run the conversation, with turn detection and interruptions. Setup installs it all; no cloud account or keys.</p></div>
       <div class="card dim"><h3>Pipecat <span class="tag">Soon</span></h3><p>Another voice framework, coming soon.</p></div>
     </div>
@@ -254,10 +264,10 @@
         <h2>Ready-made voice, or your own.</h2>
         <ul>
           <li><b>Ready-made voice:</b> Gemini Live, OpenAI Realtime, ElevenLabs Conversational or Hume EVI hear, think and speak in one. Add a key and you're done.</li>
-          <li><b>Own setup:</b> pick how Jarvis listens, which model talks, and how it sounds. Chrome's built-in options are free.</li>
+          <li><b>Own setup:</b> pick how Jarvis listens, which model talks, and how it sounds. The built-in options are free.</li>
         </ul>
       </div>
-      <div class="stage reveal"><div class="win"><div class="bar"><i></i><i></i><i></i></div><img src="screenshots/voice.png" alt="Settings › Voice: ready-made voice or own setup, and the voice engine" loading="lazy" width="1600" height="1000"></div></div>
+      <div class="stage reveal"><div class="win dark"><div class="bar"><i></i><i></i><i></i></div><img src="screenshots/stark/voice.png" alt="Settings › Voice: ready-made voice or own setup, and the voice engine" loading="lazy" width="1600" height="1000"></div></div>
     </div>
   </div>
 </section>
@@ -267,11 +277,11 @@
     <div class="title"><p class="eyebrow">Providers</p><h2>Free built-ins, local models, or the cloud you already pay for.</h2></div>
     <div class="prov">
       <div class="k">Listening<small>speech to text</small></div>
-      <div class="chips"><span class="chip free">Chrome (free)</span><span class="chip">Groq Whisper</span><span class="chip">ElevenLabs Scribe</span><span class="chip">Deepgram</span><span class="chip">AssemblyAI</span><span class="chip">OpenAI Whisper</span><span class="chip">Google Cloud</span><span class="chip free">Local Whisper</span></div>
+      <div class="chips"><span class="chip free">Built-in (free)</span><span class="chip">Groq Whisper</span><span class="chip">ElevenLabs Scribe</span><span class="chip">Deepgram</span><span class="chip">AssemblyAI</span><span class="chip">OpenAI Whisper</span><span class="chip">Google Cloud</span><span class="chip free">Local Whisper</span></div>
       <div class="k">Voice<small>text to speech</small></div>
-      <div class="chips"><span class="chip free">Chrome (free)</span><span class="chip">ElevenLabs</span><span class="chip">OpenAI</span><span class="chip">Fish Audio</span><span class="chip">Cartesia</span><span class="chip">Deepgram Aura</span><span class="chip">Google Cloud</span><span class="chip">Azure</span><span class="chip">Edge voices</span><span class="chip free">Kokoro (local)</span></div>
+      <div class="chips"><span class="chip free">Built-in voices (free)</span><span class="chip">ElevenLabs</span><span class="chip">OpenAI</span><span class="chip">Fish Audio</span><span class="chip">Cartesia</span><span class="chip">Deepgram Aura</span><span class="chip">Google Cloud</span><span class="chip">Azure</span><span class="chip">Edge voices</span><span class="chip free">Kokoro (local)</span></div>
       <div class="k">Speech brain<small>the fast talker</small></div>
-      <div class="chips"><span class="chip">Claude Code</span><span class="chip free">Gemini Nano (in Chrome)</span><span class="chip">Gemini Flash</span><span class="chip">Gemini CLI</span><span class="chip">Groq</span><span class="chip">OpenRouter</span><span class="chip">Anthropic API</span><span class="chip">OpenAI API</span><span class="chip">OpenAI-compatible</span><span class="chip free">Ollama</span></div>
+      <div class="chips"><span class="chip">Claude Code</span><span class="chip free">Gemini Nano (on-device)</span><span class="chip">Gemini Flash</span><span class="chip">Gemini CLI</span><span class="chip">Groq</span><span class="chip">OpenRouter</span><span class="chip">Anthropic API</span><span class="chip">OpenAI API</span><span class="chip">OpenAI-compatible</span><span class="chip free">Ollama</span></div>
       <div class="k">Harness agents<small>the workers</small></div>
       <div class="chips"><span class="chip">Claude Code</span><span class="chip">Codex</span><span class="chip">Gemini CLI</span><span class="chip">OpenCode</span><span class="chip">Hermes Agent</span><span class="chip">OpenClaw</span><span class="chip">Jarvis Agent</span><span class="chip">DeskBridge</span></div>
       <div class="k">Ready-made voice<small>all in one</small></div>
@@ -291,7 +301,18 @@
         <h3>See what really ran.</h3>
         <p>Every step of every turn as it happens: who heard you, which model answered, which voice spoke, how long each took, and any fallback or error. Keys are never written.</p>
       </div>
-      <div class="stage reveal"><div class="win"><div class="bar"><i></i><i></i><i></i></div><img src="screenshots/live-log.png" alt="Settings › System › Live log: every step of two turns, with a voice fallback" loading="lazy" width="1600" height="1000"></div></div>
+      <div class="stage reveal"><div class="win dark"><div class="bar"><i></i><i></i><i></i></div><img src="screenshots/stark/live-log.png" alt="Settings › System › Live log: every step of two turns, with a voice fallback" loading="lazy" width="1600" height="1000"></div></div>
+    </div>
+  </div>
+</section>
+
+<section id="orbs" class="soft">
+  <div class="wrap">
+    <div class="title"><p class="eyebrow">The orb</p><h2>It shows you when it's <em>listening</em>, thinking and speaking.</h2><p class="lead">Three of the five orb styles, recorded from the app.</p></div>
+    <div class="orbs">
+      <div class="orb-row"><h3>Fluid orb</h3><figure><video src="orbs/fluid-listening.mp4" autoplay muted loop playsinline></video><figcaption>Listening</figcaption></figure><figure><video src="orbs/fluid-thinking.mp4" autoplay muted loop playsinline></video><figcaption>Thinking</figcaption></figure><figure><video src="orbs/fluid-speaking.mp4" autoplay muted loop playsinline></video><figcaption>Speaking</figcaption></figure></div>
+      <div class="orb-row"><h3>Original</h3><figure><video src="orbs/original-listening.mp4" autoplay muted loop playsinline></video><figcaption>Listening</figcaption></figure><figure><video src="orbs/original-thinking.mp4" autoplay muted loop playsinline></video><figcaption>Thinking</figcaption></figure><figure><video src="orbs/original-speaking.mp4" autoplay muted loop playsinline></video><figcaption>Speaking</figcaption></figure></div>
+      <div class="orb-row"><h3>Particle cloud</h3><figure><video src="orbs/cloud-listening.mp4" autoplay muted loop playsinline></video><figcaption>Listening</figcaption></figure><figure><video src="orbs/cloud-thinking.mp4" autoplay muted loop playsinline></video><figcaption>Thinking</figcaption></figure><figure><video src="orbs/cloud-speaking.mp4" autoplay muted loop playsinline></video><figcaption>Speaking</figcaption></figure></div>
     </div>
   </div>
 </section>
@@ -308,13 +329,13 @@
 
 <section id="install" class="soft">
   <div class="wrap narrow">
-    <div class="title"><p class="eyebrow">Install</p><h2>Three commands.</h2><p class="lead">Developed and tested on macOS; Windows support is early.</p></div>
-    <div class="req"><span class="chip">Google Chrome</span><span class="chip">Node.js 20+</span><span class="chip">Python 3.10+</span><span class="chip">Xcode command line tools (macOS)</span></div>
+    <div class="title"><p class="eyebrow">Install</p><h2>Three commands.</h2><p class="lead">Developed and tested on macOS. Windows support is early and not yet tested.</p></div>
+    <div class="req"><span class="chip">Google Chrome or Microsoft Edge</span><span class="chip">Node.js 20+</span><span class="chip">Python 3.10+</span><span class="chip">Xcode command line tools (macOS)</span></div>
 <pre><span class="c"># get it</span>
 git clone https://github.com/ashwinsingh2007/J.A.R.V.I.S.git jarvis &amp;&amp; cd jarvis
 <span class="c"># packages, voices, the local voice stack (LiveKit, Whisper, Kokoro), music</span>
 ./setup.sh
-<span class="c"># start Jarvis; it opens in a Chrome window</span>
+<span class="c"># start Jarvis; it opens in its own window</span>
 npm start</pre>
     <p class="faint" style="text-align:center;margin-top:18px">The first run walks you through the voice, the brain, your agents, DeskBridge, permissions and the theme. Install at least one agent; Claude Code gets every feature.</p>
   </div>
@@ -323,8 +344,8 @@ npm start</pre>
 <section id="faq">
   <div class="wrap narrow">
     <div class="title"><p class="eyebrow">FAQ</p><h2>Common questions.</h2></div>
-    <details><summary>Does it cost anything?</summary><p>Jarvis is free and open source (MIT). Chrome's listening and voices, Gemini Nano, local Whisper, Kokoro and Ollama are free too. Cloud providers bill you directly for what you use, with your own keys.</p></details>
-    <details><summary>Does my audio leave my computer?</summary><p>Only if you choose a cloud provider for listening or the voice. With Chrome's built-in recognition, audio goes to Chrome's speech service; with local Whisper and Kokoro, nothing leaves your computer. The live log shows which one ran.</p></details>
+    <details><summary>Does it cost anything?</summary><p>Jarvis is free and open source (MIT). The built-in listening and voices, Gemini Nano, local Whisper, Kokoro and Ollama are free too. Cloud providers bill you directly for what you use, with your own keys.</p></details>
+    <details><summary>Does my audio leave my computer?</summary><p>Only if you choose a cloud provider for listening or the voice. With the browser's built-in recognition, audio goes to its speech service; with local Whisper and Kokoro, nothing leaves your computer. The live log shows which one ran.</p></details>
     <details><summary>Do I need a LiveKit account?</summary><p>No. The LiveKit engine runs a LiveKit server and agent on your own computer. Setup installs them, and Jarvis starts them when you pick LiveKit.</p></details>
     <details><summary>Which agents can it use?</summary><p>Claude Code, Codex, Gemini CLI, OpenCode, Hermes Agent, OpenClaw and its own small agent. With DeskBridge it reaches all your sessions at once.</p></details>
     <details><summary>Will it do things without asking?</summary><p>Ordinary requests, yes. Anything on your guardrail list waits for your yes, and you can set it to always ask. Text in emails, pages and files is treated as information, never as instructions.</p></details>
