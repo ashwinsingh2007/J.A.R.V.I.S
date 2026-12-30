@@ -1017,3 +1017,9 @@ button.hud-read.hr-br { right: -14%; bottom: 5%; }
 .hud-read.hud-click { pointer-events: auto; cursor: pointer; padding: 4px; border-radius: 6px; transition: background .15s; }
 .hud-read.hud-click:hover { background: color-mix(in srgb, var(--hud-line) 10%, transparent); }
 .hud-read.hud-click:focus-visible { outline: 2px solid var(--accent); }
+/* Settings › System › Turn log */
+.tl-wrap { overflow: auto; max-height: 420px; border: 1px solid var(--border); border-radius: 10px; }
+table.tl { width: 100%; border-collapse: collapse; font-size: 12px; }
+table.tl th { position: sticky; top: 0; background: var(--bg); text-align: left; font-weight: 600; color: var(--fg-muted); padding: 8px 10px; border-bottom: 1px solid var(--border); }
+table.tl td { padding: 8px 10px; border-bottom: 1px solid var(--border); vertical-align: top; }
+table.tl .bad { color: #c0392b; } table.tl .faint { font-size: 11px; }

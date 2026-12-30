@@ -413,7 +413,7 @@
           <div class="db-cmd"><code>deskbridge claude</code><button type="button" class="btn soft sm" data-copy="deskbridge claude">Copy</button></div></div>
         <p class="faint" style="margin-top:18px">Only on 127.0.0.1. The key DeskBridge gives stays encrypted on this computer and is used only by the Jarvis server. Disconnect forgets it here; remove Jarvis in the DeskBridge dashboard to revoke it there too.</p></div></section>`;
     },
-    system: () => `<dl class="kv"><dt>Platform</dt><dd>${esc(platform)}</dd><dt>Claude Code</dt><dd>${esc(claude.version || 'not found')}</dd><dt>Settings file</dt><dd>~/.jarvis/config.json</dd><dt>Log</dt><dd>~/.jarvis/jarvis.log</dd></dl>
+    system: () => turnLogHtml() + `<dl class="kv"><dt>Platform</dt><dd>${esc(platform)}</dd><dt>Claude Code</dt><dd>${esc(claude.version || 'not found')}</dd><dt>Settings file</dt><dd>~/.jarvis/config.json</dd><dt>Log</dt><dd>~/.jarvis/jarvis.log</dd></dl>
       ${autostart.supported ? `<section style="margin-top:24px"><div class="label">Start at login</div>
         <label class="switch-row"><input type="checkbox" id="autostart" ${autostart.on ? 'checked' : ''}><span><b>Start Jarvis when I log in</b><br><span class="faint">Runs Jarvis in the background (a launchd agent) and brings it back if it stops. Turn it off here any time.</span></span></label>
         ${autostart.message ? `<p class="faint">${esc(autostart.message)}</p>` : ''}</section>` : ''}
@@ -435,6 +435,26 @@
   document.addEventListener('click', (e) => {
     const d = e.target.closest('[data-gr-del]'); if (d) { const g = [...(vals.guardrails || [])]; g.splice(+d.dataset.grDel, 1); save({ guardrails: g }); return; }
     if (e.target.closest('[data-gr-reset]')) save({ guardrails: [] });   // empty = the defaults (config.js)
+  });
+  // Settings › System › Turn log: what actually ran in each turn (turnlog.js), and a copy button.
+  let turnLog = null;
+  function turnLogHtml() {
+    if (!turnLog) { turnLog = []; act('live:turns', { n: 20 }); }
+    const ms = (v) => (v == null ? '·' : v >= 1000 ? (v / 1000).toFixed(1) + ' s' : Math.round(v) + ' ms');
+    const rows = [...turnLog].reverse().map((t) => `<tr><td>${esc(new Date(t.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }))}<br><span class="faint">${esc(t.engine)} · ${esc(t.source || '')}</span></td>
+      <td>${esc(t.text || '').slice(0, 80)}</td>
+      <td>${esc((t.stt && t.stt.provider) || '·')} ${t.stt && t.stt.ms != null ? ms(t.stt.ms) : ''}${t.stt && t.stt.fallback ? `<br><span class="bad">↳ ${esc(t.stt.fallback)}</span>` : ''}</td>
+      <td>${esc((t.brain && t.brain.brain) || '·')}<br><span class="faint">first ${ms(t.brain && t.brain.firstTokenMs)} · all ${ms(t.brain && t.brain.totalMs)}</span>${t.brain && t.brain.error ? `<br><span class="bad">${esc(t.brain.error)}</span>` : ''}</td>
+      <td>${esc((t.tts && t.tts.provider) || '·')}${t.tts && t.tts.voice ? ` · ${esc(String(t.tts.voice).slice(0, 24))}` : ''}<br><span class="faint">${t.tts ? `${t.tts.chars || 0} chars` : ''}${t.tts && t.tts.firstAudioMs != null ? ' · ' + ms(t.tts.firstAudioMs) : ''}</span>${t.tts && t.tts.fallback ? `<br><span class="bad">↳ ${esc(t.tts.fallback)}</span>` : ''}</td>
+      <td>${ms(t.timing && t.timing.speechEndToFirstAudioMs)}${(t.barge || []).length ? `<br><span class="faint">${t.barge.length} barge-in</span>` : ''}${t.open ? '<br><span class="faint">open</span>' : ''}</td></tr>`).join('');
+    return `<section class="msec"><h2>Turn log</h2><p class="desc">What actually ran in each turn: speech-to-text, brain, voice and its characters (to match your provider’s credits). Saved in ~/.jarvis/turns.jsonl; keys are never written.</p>
+      <div class="msec-body"><div class="db-acts" style="margin:0 0 10px"><button type="button" class="btn soft sm" data-turns-reload>Refresh</button><button type="button" class="btn primary sm" data-turns-copy>Copy last 20 turns</button></div>
+      ${turnLog.length ? `<div class="tl-wrap"><table class="tl"><thead><tr><th>When</th><th>Said</th><th>Heard by</th><th>Brain</th><th>Voice</th><th>Speech end → audio</th></tr></thead><tbody>${rows}</tbody></table></div>` : '<p class="faint">No turns yet.</p>'}</div></section>`;
+  }
+  document.addEventListener('click', (e) => {
+    if (e.target.closest('[data-turns-reload]')) { turnLog = null; renderSettings(); }
+    const c = e.target.closest('[data-turns-copy]');
+    if (c) navigator.clipboard.writeText(JSON.stringify(turnLog || [], null, 1)).then(() => { c.textContent = 'Copied'; setTimeout(() => { c.textContent = 'Copy last 20 turns'; }, 1500); });
   });
   // Gemini Nano: what this Chrome can do, and the download (it needs a click to start).
   const nano = { state: '', progress: 0, error: '', startedAt: 0, stuck: false };
@@ -1633,6 +1653,7 @@
   }
   function cloudFallback(it, why) {
     it.failed = true; it.chrome = true;
+    act('live:note', { kind: 'tts', data: { fallback: `chrome: ${why}` } });
     if (!cv.warned) { cv.warned = true; health(`Your voice ${why}, so Chrome's voice is speaking for now. Check it in Settings › Voice.`, true); }
     act('live:wake-log', { line: `voice fallback to Chrome: ${why}` });
     cloudNext();
@@ -1678,6 +1699,7 @@
   function chromeSay(text) {
     const t = vals.liveTts || {};
     if (!window.speechSynthesis || !text) return;
+    act('live:note', { kind: 'tts', data: { provider: 'chrome', voice: (speechSynthesis.getVoices().find((x) => x.voiceURI === t.voice) || {}).name || 'Chrome default', chars: String(text).length } });
     if (speechSynthesis.paused && !bi.paused) { try { speechSynthesis.resume(); } catch {} }   // never left paused
     const u = new SpeechSynthesisUtterance(text);
     const v = (speechSynthesis.getVoices() || []).find((x) => x.voiceURI === t.voice);
@@ -1803,6 +1825,7 @@
       if (quick) { addMsg({ role: 'you', text }); openId = null; addMsg({ role: 'jarvis', text: quick }); openId = null; renderThread(); sayLocal(quick); return; }
       // In a session's view: what is said goes to that session ("back to Jarvis" leaves it).
       sendingShow(text);
+      { const sp = STT.find((x) => x.id === (vals.liveStt || {}).provider); if (!(sp && sp.key && keysSaved[sp.key] && !sttFallback)) act('live:note', { kind: 'stt', data: { provider: 'chrome', transcript: String(text).slice(0, 300), ...(sttFallback ? { fallback: 'chrome (the chosen speech-to-text failed earlier)' } : {}) } }); }
       if (jss.active && activeSess() && activeSess().ext && !activeSess().canSend) jsessOpen('');   // can't be messaged: Jarvis takes it
       if (jss.active && !/^(?:back to jarvis|go back|back to sessions|exit (?:the |this )?session|start (?:a )?new .*session .*|(?:keep|leave|close) (?:this|the) session.*)$/i.test(text.trim())) { jss.voice = true; jsessSend(text); setState('thinking'); return; }
       if (jss.active && /^(?:back to jarvis|go back|back to sessions|exit (?:the |this )?session)$/i.test(text.trim())) { jsessOpen(''); sayLocal('Back to Jarvis.'); return; }
@@ -2182,6 +2205,7 @@
         case 'live-openrouter': if (e.url) window.open(e.url, '_blank', 'noopener'); break;
         case 'live-realtime': vstate.msg['rt:' + e.provider] = { ok: e.ok, message: e.message }; rerenderPanes(); break;
         case 'live-say': cloudGot(e); break;
+        case 'turns': turnLog = e.list || []; if (view === 'settings' && setSection === 'system') renderSettings(); break;
         case 'lk-user': { const h = $('c-heard'); if (h && vals.liveEngine === 'livekit') { h.textContent = e.on ? 'Listening… (LiveKit)' : ''; h.classList.toggle('sending', !!e.on); } break; }
         case 'local-voice': lvState = e; rerenderPanes(); break;
         case 'live-heard': if (e.utt) { uttHeard(e); break; } vstate.heard = e.ok ? e.text : ''; vstate.msg['stt:' + e.provider] = { ok: e.ok, message: e.ok ? 'Heard you:' : e.message }; rerenderPanes(); break;

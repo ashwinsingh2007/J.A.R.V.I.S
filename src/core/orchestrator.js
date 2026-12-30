@@ -725,6 +725,8 @@ class Orchestrator extends EventEmitter {
     // Typed in the window: marked, so the brain doesn't read it back (CONFIRMATIONS in system.md).
     // What's recalled for the turn (recall.js) comes along; it never holds the turn up more than 0.2 s.
     const asked = command + (source.kind === 'text' && !source.spoken ? ' (typed)' : '') + this.liveNote();
+    require('./turnlog').begin(command, source.kind === 'text' ? (source.spoken ? 'voice (window)' : 'typed') : source.kind === 'voice' ? 'voice (LiveKit)' : source.kind);
+    require('./turnlog').note('brain', { brain: this.brain.label || '' });
     if (this.recallNote) this.recallNote(command).then((n) => this.brain.ask(asked + (n || '')), () => this.brain.ask(asked));
     else this.brain.ask(asked);
     clearTimeout(this.ackTimer);

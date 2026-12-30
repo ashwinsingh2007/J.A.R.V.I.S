@@ -275,6 +275,9 @@ class VoiceStack extends EventEmitter {
       try { const o = JSON.parse(line); msg = String(o.message || ''); level = String(o.level || ''); } catch {}
       // The person talking (LiveKit's voice detection): the window shows Listening… meanwhile.
       const us = /^state user (\w+) -> (\w+)/.exec(msg); if (us) this.emit('user-speaking', us[2] === 'speaking');
+      // The turn log: LiveKit's own speech timings.
+      const sm = /^timing stt_metrics .*'duration': ([\d.]+)/.exec(msg); if (sm) require('../turnlog').note('stt', { ms: Math.round(+sm[1] * 1000) });
+      const tm = /^timing tts_metrics .*'ttfb': ([\d.]+)/.exec(msg); if (tm) require('../turnlog').note('tts', { firstAudioMs: Math.round(+tm[1] * 1000) });
       if (/registered worker/.test(msg)) { this.workerUp = true; log('voice: agent worker registered'); this.dispatchSoon(0); }
       if (/libwebrtc|metrics_collected is deprecated|^timing vad_metrics|did not provide a request ID|multiple segments in a single instance/.test(msg)) return;
       if (/^(timing|turn:|state |say )/.test(msg) || /ERROR|WARNING|CRITICAL/.test(level) || (!level && /Traceback|Error/.test(msg))) log(`agent: ${level && level !== 'INFO' ? `${level} ` : ''}${msg.slice(0, 300)}`);

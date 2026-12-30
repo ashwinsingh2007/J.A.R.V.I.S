@@ -372,7 +372,7 @@ class ClaudeCodeBrain extends EventEmitter {
         if (ev.type === 'content_block_start' && ev.content_block && ev.content_block.type === 'tool_use' && ['Agent', 'Task'].includes(ev.content_block.name)) this.handedOff = true;
         if (ev.type === 'content_block_delta' && ev.delta && typeof ev.delta.text === 'string') {
           if (this.discard || this.handedOff) break;
-          if (this.firstDelta) { this.firstDelta = false; log(`timing: first token ${((Date.now() - this.turnStart) / 1000).toFixed(2)}s`); }
+          if (this.firstDelta) { this.firstDelta = false; log(`timing: first token ${((Date.now() - this.turnStart) / 1000).toFixed(2)}s`); require('../turnlog').note('brain', { firstTokenMs: Date.now() - this.turnStart }); }
           this.emit('delta', ev.delta.text);
           this.splitter.push(ev.delta.text);
         } else if (ev.type === 'content_block_stop') {
@@ -419,6 +419,7 @@ class ClaudeCodeBrain extends EventEmitter {
         if (typeof obj.result === 'string') this.finalText = obj.result;
         if (isError && Array.isArray(obj.errors) && obj.errors.length) this.finalText = obj.errors.join('. ');
         log(`timing: claude done ${((Date.now() - this.turnStart) / 1000).toFixed(2)}s`);
+        require('../turnlog').note('brain', { totalMs: Date.now() - this.turnStart, ...(obj.is_error ? { error: String(obj.result || 'error').slice(0, 200) } : {}) });
         this.splitter.flush(true);
         this.isBusy = false;
         if (!isError && !/^\W*SILENT\W*$/i.test(this.finalText.trim())) this.context.add('jarvis', this.finalText);

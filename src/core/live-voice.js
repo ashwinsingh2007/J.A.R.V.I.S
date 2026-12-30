@@ -307,7 +307,7 @@ async function say(id, voice, text, speed = 1) {
   voice = voiceFor(id, voice);
   const cfg = C.load(), k = keyFor(p, {}, cfg);
   if (p.key && !k) return { ok: false, message: 'No key saved for this voice.' };
-  try { return await p.speak(k, voice, String(text).slice(0, 1200), Math.max(0.5, Math.min(2, +speed || 1)), cfg); } catch (e) { return { ok: false, message: e.message }; }
+  try { return { ...(await p.speak(k, voice, String(text).slice(0, 1200), Math.max(0.5, Math.min(2, +speed || 1)), cfg)), voiceUsed: voice }; } catch (e) { return { ok: false, message: e.message }; }
 }
 async function hear(id, base64, language, values = {}) {
   const p = STT[id]; if (!p) return { ok: false, message: 'This one is tested in the window.' };
@@ -343,4 +343,4 @@ function save(values = {}) {
 /** Which keys are stored (never the keys themselves). */
 function keysSaved(cfg) { return Object.fromEntries([...SECRET].map((k) => [k, !!cfg[k]])); }
 
-module.exports = { TTS, STT, REALTIME, SAMPLE, voices, preview, say, hear, forLiveKit, pcmSay, realtimeTest, save, keysSaved };
+module.exports = { TTS, STT, REALTIME, SAMPLE, voices, preview, say, hear, forLiveKit, pcmSay, voiceFor, realtimeTest, save, keysSaved };

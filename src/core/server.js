@@ -350,7 +350,10 @@ async function liveAction(name, msg = {}) {
     case 'live:brain-save': brains().save(String(msg.id), msg.values || {}); Object.assign(cfg, C.load()); liveSend(); return;
     case 'live:voices': hub.send('live-voices', { provider: msg.provider, ...(await voices().voices(String(msg.provider), msg.values || {})) }); return;
     case 'live:preview': hub.send('live-preview', { provider: msg.provider, voice: msg.voice, ...(await voices().preview(String(msg.provider), String(msg.voice || ''), msg.speed, msg.values || {})) }); return;
-    case 'live:hear': hub.send('live-heard', { provider: msg.provider, ...(msg.utt ? { utt: String(msg.utt).slice(0, 40) } : {}), ...(await voices().hear(String(msg.provider), msg.audio, String(msg.lang || ''), msg.values || {})) }); return;
+    case 'live:turns': hub.send('turns', { list: require('./turnlog').last(Math.min(50, +msg.n || 20)) }); return;
+    case 'live:note': { const k = String(msg.kind || ''); if (['stt', 'tts', 'barge'].includes(k) && msg.data && typeof msg.data === 'object') require('./turnlog').note(k, JSON.parse(JSON.stringify(msg.data).slice(0, 2000))); return; }
+    case 'live:hear': if (msg.utt) { const t0 = Date.now(), r = await voices().hear(String(msg.provider), msg.audio, String(msg.lang || ''), msg.values || {}); require('./turnlog').note('stt', { provider: String(msg.provider), ms: Date.now() - t0, ...(r.ok ? { transcript: String(r.text).slice(0, 300) } : { fallback: `chrome (${String(r.message || '').slice(0, 80)})` }) }); hub.send('live-heard', { provider: msg.provider, utt: String(msg.utt).slice(0, 40), ...r }); return; }
+    case 'live:hear-test': case 'live:hear': hub.send('live-heard', { provider: msg.provider, ...(msg.utt ? { utt: String(msg.utt).slice(0, 40) } : {}), ...(await voices().hear(String(msg.provider), msg.audio, String(msg.lang || ''), msg.values || {})) }); return;
     case 'live:realtime-test': hub.send('live-realtime', { provider: msg.provider, ...(await voices().realtimeTest(String(msg.provider), msg.values || {})) }); return;
     case 'live:voice-save': voices().save(msg.values || {}); Object.assign(cfg, C.load()); liveSend(); return;
     case 'live:file': return openFile(msg);
@@ -366,8 +369,9 @@ async function liveAction(name, msg = {}) {
     case 'live:interrupt': if (orch) orch.interrupt(); return;
     case 'live:local-voice': return localVoice(String(msg.op || 'status'));
     case 'live:say': {
-      const t = C.load().liveTts || {};
+      const t = C.load().liveTts || {}, t0 = Date.now();
       const r = await voices().say(String(t.provider || ''), String(t.voice || ''), String(msg.text || ''), t.speed);
+      require('./turnlog').note('tts', r.ok ? { provider: t.provider, voice: r.voiceUsed || t.voice, chars: String(msg.text || '').length, sentenceMs: Date.now() - t0 } : { provider: t.provider, fallback: `chrome (${String(r.message || '').slice(0, 80)})` });
       hub.send('live-say', { id: String(msg.id || ''), ...(r.ok ? { ok: true, mime: r.mime, data: r.data } : { ok: false, message: r.message }) });
       if (!r.ok) log(`voice: ${t.provider} couldn't speak: ${String(r.message || '').slice(0, 120)}`);
       return;
@@ -376,8 +380,9 @@ async function liveAction(name, msg = {}) {
     case 'live:timing': {
       // From the window, after each spoken turn: where the time went (ms).
       const n = (v) => (Number.isFinite(+v) && v !== null ? `${Math.round(+v)}` : '-');
-      if (msg.barge) { log(`timing: barge-in ${msg.barge}${msg.why ? ' (' + msg.why + ')' : ''} ${n(msg.ms)}ms after the voice began`); return; }
+      if (msg.barge) { require('./turnlog').note('barge', { what: msg.barge, why: msg.why || '', ms: msg.ms }); log(`timing: barge-in ${msg.barge}${msg.why ? ' (' + msg.why + ')' : ''} ${n(msg.ms)}ms after the voice began`); return; }
       if (msg.chromeFinal != null) { log(`timing: Chrome's own end of speech came ${n(msg.chromeFinal)}ms after the words stopped (the early end used ${700}ms)`); return; }
+      require('./turnlog').note('timing', { speechEndToFirstAudioMs: msg.total, endpointMs: msg.endpoint, firstWordsMs: msg.server, speechStartMs: msg.speak, answeredInWindow: !!msg.local });
       log(`timing: voice turn ${n(msg.total)}ms speech end → first audio (endpoint ${n(msg.endpoint)}${msg.early ? ' early' : ''}, first words ${n(msg.server)}, speech start ${n(msg.speak)}${msg.local ? ', answered in the window' : ''})`);
       return;
     }
@@ -600,13 +605,15 @@ async function speechProxy(req, res, u) {
       const form = await new Request('http://x', { method: 'POST', headers: { 'content-type': req.headers['content-type'] }, body }).formData();
       const file = form.get('file'); if (!file) return bad(400, 'no file');
       const r = await lv.hear(lk.stt, Buffer.from(await file.arrayBuffer()).toString('base64'), (C.load().liveStt || {}).lang || '');
-      if (!r.ok) { log(`voice: ${lk.stt} couldn't transcribe (${String(r.message).slice(0, 80)}); local Whisper this time`); return local(); }
+      if (!r.ok) { log(`voice: ${lk.stt} couldn't transcribe (${String(r.message).slice(0, 80)}); local Whisper this time`); require('./turnlog').note('stt', { provider: 'local Whisper', fallback: `${lk.stt}: ${String(r.message).slice(0, 80)}` }); return local(); }
+      require('./turnlog').note('stt', { provider: lk.stt, transcript: String(r.text).slice(0, 300) });
       res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify({ text: r.text === '(heard nothing)' ? '' : r.text }));
       return;
     }
-    if (!lk.tts) return local();
     const j = JSON.parse(body.toString('utf8') || '{}');
+    if (!lk.tts) { require('./turnlog').note('tts', { provider: 'Kokoro (local)', chars: String(j.input || '').length, ...(lk.ttsNote ? { fallback: lk.ttsNote } : {}) }); return local(); }
     const pcm = await lv.pcmSay(j.input || '', j.speed);
+    require('./turnlog').note('tts', { provider: (C.load().liveTts || {}).provider, voice: lv.voiceFor((C.load().liveTts || {}).provider, (C.load().liveTts || {}).voice), chars: String(j.input || '').length });
     res.writeHead(200, { 'content-type': 'audio/pcm' }); res.end(pcm);
   } catch (e) { log(`voice: speech proxy: ${e.message}; local this time`); try { await local(); } catch { bad(502, e.message); } }
 }
