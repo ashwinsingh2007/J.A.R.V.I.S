@@ -1263,7 +1263,7 @@
     const b = $('chat-toggle'); if (!b) return;
     const on = chatShown();
     b.setAttribute('aria-pressed', String(on)); b.classList.toggle('on', on);
-    b.querySelector('span').textContent = on ? 'Hide chat' : 'Show chat';
+    const lbl = on ? 'Hide chat (just the orb)' : 'Show chat'; b.setAttribute('aria-label', lbl); b.dataset.tip = lbl;
     $('v-talk').classList.toggle('no-chat', !on);
   }
   function setMode(mode, force) {

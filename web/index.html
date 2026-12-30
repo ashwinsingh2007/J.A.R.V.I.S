@@ -95,7 +95,6 @@
     <section class="view talk" id="v-talk" data-mode="hud" hidden>
       <div class="v-head">
         <div><div class="label" id="greet">Hello</div><h1>Talk to Jarvis</h1></div>
-        <button class="btn soft chat-toggle on" id="chat-toggle" type="button" aria-pressed="true" title="Jarvis with or without chat"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg><span>Hide chat</span></button>
         <button class="btn soft brain-chip" id="brain-chip" type="button">Brain: <strong id="brain-name">Claude Code</strong></button>
       </div>
       <div class="stage">
@@ -117,6 +116,7 @@
         <button class="c-plus" id="c-plus" type="button" aria-label="Attach a file" title="Mention a file">+</button>
         <label for="ask-input" style="position:absolute;left:-9999px">Message Jarvis</label>
         <input id="ask-input" type="text" placeholder="Message Jarvis, or just talk…" autocomplete="off" spellcheck="false">
+        <button class="c-chat on" id="chat-toggle" type="button" aria-pressed="true" aria-label="Hide chat" data-tip="Hide chat"><svg class="ic-on" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12h5"/></svg><svg class="ic-off" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/><path d="M3 3l18 18"/></svg></button>
         <button class="c-mic" id="mic-btn" type="button" aria-pressed="false" aria-label="Dictate one message" title="Dictate one message"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
         <button class="c-live" id="live-btn" type="button" aria-pressed="false" aria-label="Talk live" title="Talk live"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 10v4M8 7v10M12 4v16M16 7v10M20 10v4"/></svg><span>Live</span></button>
         <button class="c-send" type="submit" aria-label="Send"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button>
