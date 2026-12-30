@@ -974,3 +974,7 @@ html[data-mode="light"] .hud-read .hk, html[data-mode="light"] .hr-tl .hs { colo
 .rp-brain .faint { font-size: 10.5px; letter-spacing: .1em; text-transform: uppercase; }
 .rp-brain strong { font-size: 13px; }
 .hr-bl { bottom: 5%; }
+.key-saved { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 8px 0 2px; font-size: 13px; }
+.key-saved[hidden] { display: none; }
+.key-saved .brain-st { font-size: 13px; }
+.ks-last { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: .04em; margin-left: 2px; }

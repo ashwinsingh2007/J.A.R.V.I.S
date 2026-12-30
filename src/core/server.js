@@ -141,10 +141,15 @@ function liveSend() {
     platform: process.platform,
     connect: require('./live-brains').fieldsOf(c),
     keys: require('./live-voice').keysSaved(c),
+    // Which API keys are saved, with their last four characters only (never the keys themselves).
+    keyHints: Object.fromEntries(KEY_FIELDS.filter((k) => c[k]).map((k) => [k, String(c[k]).slice(-4)])),
     azureSpeechRegion: c.azureSpeechRegion,
     system: systemInfo(),
   });
 }
+
+// API keys the window may show as saved (last four characters) or remove. Not the pairing tokens.
+const KEY_FIELDS = ['anthropicApiKey', 'geminiApiKey', 'openaiApiKey', 'groqApiKey', 'openrouterApiKey', 'customApiKey', 'elevenLabsApiKey', 'fishApiKey', 'cartesiaApiKey', 'deepgramApiKey', 'googleCloudApiKey', 'azureSpeechKey', 'assemblyaiApiKey', 'humeApiKey'];
 
 /** What the window shows about this computer: free disk (Gemini Nano needs 22 GB), memory, chip. */
 function systemInfo() {
@@ -314,6 +319,11 @@ async function liveAction(name, msg = {}) {
     case 'live:ollama': return ollamaAction(msg);
     case 'live:openrouter-connect': return openrouterConnect();
     case 'live:deskbridge': return deskbridgeAction(msg);
+    case 'live:key-remove': {
+      const k = String(msg.key || '');
+      if (KEY_FIELDS.includes(k)) { C.save({ [k]: '' }); Object.assign(cfg, C.load()); log(`settings: removed the saved ${k}`); liveSend(); }
+      return;
+    }
     case 'live:interrupt': if (orch) orch.interrupt(); return;
     case 'live:wake-log': log(`window voice: ${String(msg.line || '').slice(0, 200)}`); return;
     case 'live:timing': {

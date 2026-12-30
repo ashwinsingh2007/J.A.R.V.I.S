@@ -160,7 +160,7 @@
   // Jarvis's own sessions (see 'Jarvis's own sessions' below): declared first, other parts read it early.
   const jss = { list: [], active: '', msgs: {}, ext: {}, others: [], othersAt: 0, folders: [], pending: {}, voice: false };
   const vals = { userName: '', themeMode: 'system', liveLook: 'classic', liveAccent: 'theme', liveHud: 'original', liveBrain: 'claude-code', liveBrains: ['claude-code'], liveFrontline: 'nano', liveFrontlineChosen: false, liveVoiceMode: 'own', ttsEngine: 'kokoro', requireEndWord: false, onboarded: false, voiceMuted: false };
-  let loaded = false, sysInfo = {}, keysSaved = {}, azureRegion = '', connect = {}, claude = {}, harnesses = [], micPerm = '', jState = 'booting', sessions = [], approvals = [], history = [], turns = [];
+  let loaded = false, sysInfo = {}, keysSaved = {}, keyHints = {}, azureRegion = '', connect = {}, claude = {}, harnesses = [], micPerm = '', jState = 'booting', sessions = [], approvals = [], history = [], turns = [];
   let step = 0, visited = new Set([0]);
   const orbs = {};   // canvas id -> LiveOrb
 
@@ -577,12 +577,22 @@
       <div class="kh-acts">${h.oauth ? '<button type="button" class="btn primary sm" data-or-connect>Connect OpenRouter</button>' : ''}<a class="btn ${h.oauth ? 'soft' : 'primary'} sm" href="${h.url}" target="_blank" rel="noreferrer">${h.label} ↗</a></div>
       <ol>${h.steps.map((x) => `<li>${x}</li>`).join('')}</ol>${h.note ? `<p class="faint">${esc(h.note)}</p>` : ''}</div>`;
   }
+  /** A saved key: "Key saved ••••1234 · Change · Remove" instead of an empty field. */
+  function keySavedRow(k) {
+    if (!keyHints[k]) return '';
+    return `<span class="key-saved" data-ks="${k}"><span class="brain-st ok"><i></i>Key saved <span class="ks-last">••••${esc(keyHints[k])}</span></span><button type="button" class="link" data-key-change="${k}">Change</button><button type="button" class="link" data-key-remove="${k}">Remove</button></span>`;
+  }
+  document.addEventListener('click', (e) => {
+    const c = e.target.closest('[data-key-change]'), r = e.target.closest('[data-key-remove]');
+    if (c) { const lab = c.closest('label, .cf'); const inp = lab && lab.querySelector('input[type=password]'); if (inp) { inp.hidden = false; inp.focus(); } c.closest('.key-saved').hidden = true; e.preventDefault(); }
+    if (r) { e.preventDefault(); confirmBox('Remove this key?', '<p>Jarvis forgets the saved key here. You can paste it again any time.</p>', 'Remove').then((yes) => { if (yes) act('live:key-remove', { key: r.dataset.keyRemove }); }); }
+  });
   function connectPanel(b, key = b.id) {
     const f = connect[key] || {}, t = brainTest[key];
     return `<div class="connect card" data-panel="${key}">${key.startsWith('front:') ? keyHelp(b) : ''}
       <div class="connect-fields">${(b.fields || []).map((k) => { const d = FIELD[k], saved = f[k] === '•saved';
         if (k === 'model') return '';
-        return `<label class="cf"><span class="label">${esc(d.label)}</span><input data-field="${k}" type="${d.secret ? 'password' : 'text'}" autocomplete="off" spellcheck="false" placeholder="${esc(saved ? 'Saved in your keychain' : d.ph)}" value="${d.secret ? '' : esc(f[k] || '')}"></label>`; }).join('')}</div>
+        return `<label class="cf"><span class="label">${esc(d.label)}</span>${d.secret ? keySavedRow(k) : ''}<input data-field="${k}" type="${d.secret ? 'password' : 'text'}" autocomplete="off" spellcheck="false" placeholder="${esc(d.ph)}" value="${d.secret ? '' : esc(f[k] || '')}" ${d.secret && keyHints[k] ? 'hidden' : ''}></label>`; }).join('')}</div>
       <div class="connect-acts"><button type="button" class="btn primary" data-test="${key}">Test connection</button><button type="button" class="btn soft" data-save="${key}">Save</button>
         <span class="connect-msg ${t ? (t.busy ? '' : t.ok ? 'ok' : 'bad') : ''}">${t ? esc(t.busy ? 'Testing…' : t.message) : 'Keys are stored in your keychain and never logged.'}</span></div>
       ${t && t.sessions && t.sessions.length ? `<div class="connect-sessions">${t.sessions.slice(0, 12).map((x) => `<span class="chip grey">${esc(typeof x === 'string' ? x : x.name || x.title || x.id || '')}</span>`).join('')}</div>` : ''}
@@ -764,7 +774,7 @@
   function keyField(p) {
     if (!p.key) return '';
     const h = VKEYHELP[p.key];
-    return `<label class="cf"><span class="label">${esc(p.label)} API key${h ? ` · <a href="${h.url}" target="_blank" rel="noreferrer">Get API key ↗</a>` : ''}</span><input data-vkey="${p.key}" type="password" autocomplete="off" placeholder="${keysSaved[p.key] ? 'Saved in your keychain' : 'Paste your key'}">${h ? `<span class="cf-hint">${esc(h.how)} <b>${esc(h.cost)}</b> Stored encrypted in your keychain, never shown again.</span>` : ''}</label>`
+    return `<label class="cf"><span class="label">${esc(p.label)} API key${h ? ` · <a href="${h.url}" target="_blank" rel="noreferrer">Get API key ↗</a>` : ''}</span>${keySavedRow(p.key)}<input data-vkey="${p.key}" type="password" autocomplete="off" placeholder="Paste your key" ${keyHints[p.key] ? 'hidden' : ''}>${h && !keyHints[p.key] ? `<span class="cf-hint">${esc(h.how)} <b>${esc(h.cost)}</b> Stored encrypted in your keychain, never shown again.</span>` : ''}</label>`
       + (p.region ? `<label class="cf"><span class="label">Azure region</span><input data-vregion type="text" autocomplete="off" placeholder="e.g. centralindia" value="${esc(azureRegion)}"></label>` : '');
   }
   function ttsPanel(p) {
@@ -2013,7 +2023,7 @@
         case 'live': {
           const first = !loaded; loaded = true;
           const wasOnboarded = vals.onboarded;
-          Object.assign(vals, e.values || {}); claude = e.claude || {}; connect = e.connect || {}; keysSaved = e.keys || {}; azureRegion = e.azureSpeechRegion || ''; sysInfo = e.system || {};
+          Object.assign(vals, e.values || {}); claude = e.claude || {}; connect = e.connect || {}; keysSaved = e.keys || {}; keyHints = e.keyHints || {}; azureRegion = e.azureSpeechRegion || ''; sysInfo = e.system || {};
           if (first || wasOnboarded !== vals.onboarded) render(); else { applyTheme(); rerenderPanes(); }
           wakeConfig(); renderChatToggle(); applyRight();
           if (first) { act('live:autostart'); act('live:deskbridge', { op: 'status' }); }
