@@ -253,6 +253,14 @@
     if (h.signedIn === false) return { text: 'Installed · sign in first', st: 'warn' };
     return { text: 'Connected' + (h.version ? ' · ' + String(h.version).split(' ')[0] : ''), st: 'ok' };
   }
+  /** The speech brain as people say it: "Gemini Flash", "Claude Code Haiku" (brain + model). */
+  function speechBrainLabel() {
+    const f = FRONT.find((b) => b.id === vals.liveFrontline); if (!f) return 'Not chosen';
+    let m = String(modelOf(f) || '').split('/').pop().replace(/^(gemini|claude|gpt)-/i, (x) => (/gpt/i.test(x) ? 'GPT-' : '')).replace(/-latest$|-\d{8}$/i, '');
+    m = m.split('-').map((w) => (/^\d/.test(w) || /^GPT$/i.test(w) ? w.toUpperCase() : w.charAt(0).toUpperCase() + w.slice(1))).join(' ').replace(/^GPT /, 'GPT-');
+    if (!m || f.label.toLowerCase().includes(m.toLowerCase())) return f.label;
+    return `${f.label.replace(/ \(.*\)$/, '')} ${m}`;
+  }
   const brainLabel = () => { const on = vals.liveBrains || [vals.liveBrain]; const d = (BRAINS.find((b) => b.id === vals.liveBrain) || BRAINS[0]).label; return on.length > 1 ? `${d} +${on.length - 1}` : d; };
   function brainMark(b, size = 28) {
     if (b.logo) return `<span class="logo-mark" style="width:${size}px;height:${size}px;background:${b.brand};-webkit-mask-image:url(logos/${b.logo}.svg);mask-image:url(logos/${b.logo}.svg)" role="img" aria-label="${esc(b.label)} logo"></span>`;
@@ -1263,7 +1271,7 @@
       renderOnboarding(); return;
     }
     if (view === 'settings') { if (setSection === 'appearance') refreshAppearanceControls($('set-pane')); else if (setSection === 'hud') refreshHudTiles($('set-pane')); else renderSettings(); }
-    $('brain-name').textContent = brainLabel();
+    $('brain-name').textContent = speechBrainLabel();
   }
   function refreshHudTiles(root) {
     const tmp = document.createElement('div'); tmp.innerHTML = PANES.hud();
@@ -1611,7 +1619,7 @@
     $('hh-glance').innerHTML = [
       `<span class="chip grey">${working0.length ? `${working0.length} agent${working0.length === 1 ? '' : 's'} working` : 'No agents working'}</span>`,
       approvals.length ? `<span class="chip warn">${approvals.length} need${approvals.length === 1 ? 's' : ''} you</span>` : '',
-      fb ? `<span class="chip grey">Speech brain: ${esc(fb.label)}</span>` : '',
+      fb ? `<span class="chip grey">Speech brain: ${esc(speechBrainLabel())}</span>` : '',
       lastYou ? `<span class="chip grey hh-last" title="${esc(lastYou.text)}">Last: “${esc(lastYou.text.slice(0, 60))}${lastYou.text.length > 60 ? '…' : ''}”</span>` : '',
     ].join('');
     $('h-needs-n').textContent = approvals.length || '';
@@ -1659,7 +1667,7 @@
     $('app').hidden = false;
     orbOn('orb', jState);
     if ($('v-talk').dataset.mode === 'chat') orbOn('mini-orb', jState);
-    greet(); $('brain-name').textContent = brainLabel();
+    greet(); $('brain-name').textContent = speechBrainLabel();
     renderSessions(); renderApprovals(); renderHistory(); renderThread();
     showView(view);
     if (view === 'settings') renderSettings();

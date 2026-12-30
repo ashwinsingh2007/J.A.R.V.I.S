@@ -236,7 +236,7 @@ async function liveAction(name, msg = {}) {
       setupSave(patch);
       Object.assign(cfg, C.load());
       liveSend();
-      if (brainChanged && cfg.onboarded) hub.send('live-restart', { why: 'brain' });
+      if (brainChanged && cfg.onboarded) swapBrain();
       return;
     }
     case 'live:brain-test': hub.send('live-brain', { id: msg.id, ...(await brains().test(String(msg.id), msg.values || {}, { testKey })) }); return;
@@ -267,7 +267,7 @@ async function liveAction(name, msg = {}) {
       if (id === 'front:' + cfg.liveFrontline) setupSave(brains().frontlinePatch(cfg.liveFrontline) || {});
       Object.assign(cfg, C.load());
       liveSend();
-      if (cfg.onboarded && JSON.stringify(brains().frontlinePatch(cfg.liveFrontline) || {}) !== was) hub.send('live-restart', { why: 'brain' });
+      if (cfg.onboarded && JSON.stringify(brains().frontlinePatch(cfg.liveFrontline) || {}) !== was) swapBrain();
       return;
     }
     case 'live:brain-save': brains().save(String(msg.id), msg.values || {}); Object.assign(cfg, C.load()); liveSend(); return;
@@ -452,6 +452,19 @@ const RX_OPS = {
     orch.raiseHarnessApproval({ job: null, id, title: question, question: true, agent: String(q.from || 'an agent').slice(0, 30), answer: (yes) => { clearTimeout(timer); resolve({ ok: true, answer: yes ? 'yes' : 'no', text: yes ? 'The user said yes.' : 'The user said no (or did not answer).' }); return true; } });
   }),
 };
+
+/** A new speech brain takes over now (no restart), carrying the conversation; after a turn in progress. */
+function swapBrain(tries = 0) {
+  if (!orch) return;
+  Object.assign(cfg, C.load());
+  if (orch.brain.isBusy && tries < 30) { setTimeout(() => swapBrain(tries + 1), 2000); return; }
+  try { orch.brain.context && orch.brain.context.handover(); } catch {}
+  const b = require('./brain').create(cfg, found);
+  orch.switchBrain(b, { quiet: true });
+  log(`brain: speech brain is now ${b.label}`);
+  if (b.fallback) hub.send('notice', { text: `Jarvis needs ${b.fallback}, so it is thinking with ${b.label} for now.` });
+  hub.send('info', { claude: (found.claude && found.claude.version) || 'not installed', model: b.label, voice: cfg.ttsEngine });
+}
 
 /** The Music view and the window's player. */
 let music = null, musicDirectory = false;
