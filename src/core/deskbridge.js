@@ -112,7 +112,10 @@ async function tool(name, args = {}, { timeout = 30000 } = {}) {
   if (r.status === 403) return { ok: false, text: 'DeskBridge refused the request.' };
   if (r.status === 503) return { ok: false, text: 'Jarvis mode is off in the DeskBridge dashboard.' };
   if (!r.ok) return { ok: false, text: String(r.json.error || `DeskBridge answered HTTP ${r.status}`).slice(0, 300) };
-  return { ok: !r.json.isError, text: String(r.json.text || '').slice(0, 20000) };
+  // DeskBridge splits its answer: note (plain text for the model) and data (the payload, JSON when it is JSON).
+  const note = typeof r.json.note === 'string' ? r.json.note : '';
+  const data = r.json.data === undefined ? null : r.json.data;
+  return { ok: !r.json.isError, text: String(r.json.text || '').slice(0, 20000), note, data };
 }
 
 const connected = () => !!token();

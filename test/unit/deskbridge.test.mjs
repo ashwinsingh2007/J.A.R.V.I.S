@@ -27,7 +27,7 @@ const fake = http.createServer((req, res) => {
     if (u === '/pair/req-12345678') { polls++; if (polls < 2) return send(200, { status: 'pending' }); return send(200, mode === 'approve' ? { status: 'approved', token: TOKEN } : { status: 'denied' }); }
     if (!authed) return send(401, { error: 'Not paired' });
     if (u === '/tools/list_sessions') return send(200, { text: JSON.stringify([{ agent: 'claude-code', sessionId: 's1', title: 'Fix footer', cwd: '/x/site' }]), isError: false });
-    if (u === '/tools/send_to_session') return send(200, { text: JSON.stringify({ jobId: 'job-abcdef', status: 'running' }), isError: false });
+    if (u === '/tools/send_to_session') return send(200, { text: 'Still running.\n---\n{}', note: 'Still running. Call get_job with jobId job-abcdef', data: { jobId: 'job-abcdef', status: 'running' }, isError: false });
     return send(404, { error: 'no' });
   });
 });
@@ -66,6 +66,8 @@ test('tools send the token; output comes back as text', async () => {
   assert.equal(JSON.parse(r.text)[0].sessionId, 's1');
   assert.equal(seen.at(-1).auth, `Bearer ${TOKEN}`);
   assert.equal((await db.tool('Bad Name!', {})).ok, false);
+  const s = await db.tool('send_to_session', { sessionId: 's1', message: 'hi' });
+  assert.equal(s.data.jobId, 'job-abcdef'); assert.equal(s.data.status, 'running'); assert.match(s.note, /Still running/);
 });
 
 test('a revoked token reads as not connected', async () => {
