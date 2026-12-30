@@ -156,6 +156,8 @@
   const activeSteps = () => STEPS.filter((n) => !skipped(n));
 
   // ---------- state ----------
+  // Jarvis's own sessions (see 'Jarvis's own sessions' below): declared first, other parts read it early.
+  const jss = { list: [], active: '', msgs: {}, others: [], othersAt: 0, folders: [], pending: {}, voice: false };
   const vals = { userName: '', themeMode: 'system', liveLook: 'classic', liveAccent: 'theme', liveHud: 'original', liveBrain: 'claude-code', liveBrains: ['claude-code'], liveFrontline: 'nano', liveFrontlineChosen: false, liveVoiceMode: 'own', ttsEngine: 'kokoro', requireEndWord: false, onboarded: false, voiceMuted: false };
   let loaded = false, sysInfo = {}, keysSaved = {}, azureRegion = '', connect = {}, claude = {}, harnesses = [], micPerm = '', jState = 'booting', sessions = [], approvals = [], history = [], turns = [];
   let step = 0, visited = new Set([0]);
@@ -665,6 +667,7 @@
     if (kind === 'front') { const b = FRONT.find((x) => x.id === id); return b && { title: `${b.label} · Speech brain`, mark: brainMark(b), body: id === 'nano' ? nanoBody() : id === 'ollama' ? ollamaBody() : connectPanel(b, 'front:' + b.id) }; }
     if (kind === 'model') { const b = FRONT.find((x) => x.id === id); return b && { title: `${b.label} · Model`, mark: brainMark(b), body: modelBody(b) }; }
     if (kind === 'agent') { const b = BRAINS.find((x) => x.id === id); return b && { title: `${b.label} · Harness agent`, mark: brainMark(b), body: connectPanel(b, b.id) }; }
+    if (kind === 'newsess') return { title: 'New session', mark: '<span class="mono">+</span>', body: newSessForm() };
     return null;
   }
   function openModal(kind, id) { modal = { kind, id }; renderModal(); $('modal').hidden = false; setTimeout(() => { const f = $('modal-body').querySelector('input:not([type=range]), button'); if (f) f.focus(); }, 30); }
@@ -920,6 +923,7 @@
 
   // One click handler for every pane, wherever it is shown.
   function paneClick(e) {
+    if (e.target.closest('#ns-form')) return;   // the New session form handles itself (submit)
     const v = voiceClick(e); if (v === 'keep') return; if (v) { rerenderPanes(); return; }
     const b = e.target.closest('button'); if (!b || b.disabled) return;
     const d = b.dataset;
@@ -1208,6 +1212,113 @@
   // ---------- main window ----------
   let view = 'home', setSection = 'voice';
   const SET_SECTIONS = [['voice', 'Voice'], ['listening', 'Listening'], ['frontline', 'Speech brain'], ['agents', 'Harness agents'], ['deskbridge', 'DeskBridge'], ['appearance', 'Appearance'], ['hud', 'HUD'], ['permissions', 'Permissions'], ['system', 'System']];
+  // ---------- Jarvis's own sessions (jsessions.js): a list, a Talk view per session, + New session ----------
+  const AGENT_LABEL = { 'claude-code': 'Claude Code', codex: 'Codex', gemini: 'Gemini CLI' };
+  const activeSess = () => jss.list.find((s) => s.id === jss.active) || null;
+  function jsessSend(text) {
+    const s = activeSess(); if (!s) { jsessOpen(''); post({ type: 'text', text }); return; }
+    (jss.msgs[s.id] = jss.msgs[s.id] || []).push({ role: 'you', text, at: Date.now() });
+    jss.pending[s.id] = true; setMode('chat', true); renderThread();
+    act('jsess:send', { id: s.id, text });
+  }
+  /** Into a session's view ('' = back to Jarvis's own conversation). */
+  function jsessOpen(id) {
+    jss.active = id || ''; act('jsess:active', { id: jss.active });
+    if (jss.active) { act('jsess:get', { id: jss.active }); if (view !== 'talk') showView('talk'); setMode('chat', true); }
+    renderSessChrome(); renderThread(); hudRead();
+  }
+  function renderSessChrome() {
+    const s = activeSess();
+    $('sess-name').textContent = s ? s.name : 'Jarvis';
+    $('sess-back').hidden = !s;
+    $('talk-title').textContent = s ? `${s.name} · ${AGENT_LABEL[s.agent] || s.agent}` : 'Talk to Jarvis';
+    $('v-talk').classList.toggle('in-session', !!s);
+    const pop = $('sess-pop');
+    pop.innerHTML = `<button type="button" data-sopen="" class="${s ? '' : 'on'}"><b>Jarvis</b><span class="faint">Talk · the default conversation</span></button>`
+      + jss.list.map((x) => `<button type="button" data-sopen="${esc(x.id)}" class="${x.id === jss.active ? 'on' : ''}"><b>${esc(x.name)}</b><span class="faint">${esc(AGENT_LABEL[x.agent] || x.agent)} · ${esc(x.status)}</span></button>`).join('')
+      + `<button type="button" data-snew><b>+ New session</b></button>`;
+  }
+  function renderSessThread(t, atBottom) {
+    const s = activeSess(), list = jss.msgs[jss.active] || [];
+    const md = (x) => window.CanvasRender.markdown(x);
+    t.innerHTML = (list.length ? list.map((m) => m.role === 'you' ? `<div class="msg you"><div class="bubble">${esc(m.text)}</div></div>` : `<div class="msg jarvis${m.error ? ' err' : ''}"><div class="bubble">${md(m.text)}</div></div>`).join('')
+      : `<div class="thread-empty">${s ? `This is your ${esc(AGENT_LABEL[s.agent] || s.agent)} session in ${esc(tilde(s.folder))}. Tell it what to do.` : ''}</div>`)
+      + (jss.pending[jss.active] ? `<div class="msg jarvis"><div class="bubble faint">${s && s.status === 'waiting' ? 'Waiting for your answer…' : 'Working…'}</div></div>` : '');
+    if (atBottom || list.length < 3) t.scrollTop = t.scrollHeight;
+  }
+  function jsessCard(s) {
+    const st = s.status === 'working' ? 'working' : s.status === 'waiting' ? 'waiting' : 'idle';
+    return `<article class="sc ${st} js" data-sid="${esc(s.id)}">
+      <div class="sc-top"><span class="dot ${st}"></span><b>${esc(s.name)}</b><span class="sc-agent">${esc(AGENT_LABEL[s.agent] || s.agent)}</span></div>
+      <p class="sc-msg">${s.last ? esc(s.last.replace(/\s+/g, ' ').slice(0, 160)) : `<span class="faint">${s.error ? esc(s.error) : 'No messages yet'}</span>`}</p>
+      <div class="sc-foot"><span>${{ working: 'Working', waiting: 'Needs you', idle: 'Idle' }[st]} · ${s.via === 'deskbridge' ? 'via DeskBridge' : 'run by Jarvis'}</span><span class="sc-path">${esc(shortDir(s.folder))}</span></div>
+      <div class="sc-acts"><button type="button" class="btn primary sm" data-sopen="${esc(s.id)}">Open</button><button type="button" class="btn soft sm${s.keep ? ' on' : ''}" data-skeep="${esc(s.id)}" aria-pressed="${s.keep}">${s.keep ? 'Kept open' : 'Keep open'}</button><button type="button" class="btn soft sm" data-sclose="${esc(s.id)}">Close</button></div></article>`;
+  }
+  function otherCard(x) {
+    return `<article class="sc idle" title="${esc(tilde(x.cwd))}"><div class="sc-top"><span class="dot ${x.live ? 'working' : 'idle'}"></span><b>${esc(x.name || shortDir(x.cwd) || 'session')}</b><span class="sc-agent">${esc(AGENT_LABEL[x.agent] || x.agent || 'Agent')}</span></div>
+      <p class="sc-msg">${x.first ? esc(x.first) : '<span class="faint">No messages yet</span>'}</p>
+      <div class="sc-foot"><span>${x.live ? 'Live' : 'Seen'}${x.lastActive ? ' · ' + esc(new Date(x.lastActive).toLocaleString([], { hour: 'numeric', minute: '2-digit', day: 'numeric', month: 'short' })) : ''}</span><span class="sc-path">${esc(shortDir(x.cwd))}</span></div></article>`;
+  }
+  function newSessForm() {
+    const opts = jss.folders.map((f) => `<option value="${esc(f.short)}"></option>`).join('');
+    return `<form class="ns-form" id="ns-form" autocomplete="off">
+      <label class="cf"><span class="label">Agent</span><select name="agent">${Object.entries(AGENT_LABEL).map(([id, l]) => `<option value="${id}">${l}</option>`).join('')}</select></label>
+      <label class="cf"><span class="label">Project folder</span><input name="folder" list="ns-folders" placeholder="~/Projects/personal/calai" required><datalist id="ns-folders">${opts}</datalist></label>
+      <label class="cf"><span class="label">Name (optional)</span><input name="name" placeholder="The folder’s name"></label>
+      <label class="switch-row"><input type="checkbox" name="keep"><span><b>Keep it open</b><br><span class="faint">Otherwise it closes after 30 idle minutes.</span></span></label>
+      <label class="switch-row"><input type="checkbox" name="edits"><span><b>It can edit files</b><br><span class="faint">${dbs.paired ? 'Through DeskBridge it asks you before each change; DeskBridge’s “What tasks may do” setting applies.' : 'Without DeskBridge, Claude Code may then edit files in this folder without asking. Codex and Gemini CLI stay read-only.'}</span></span></label>
+      <p class="faint">${dbs.paired ? 'Runs through DeskBridge: its questions come to you, by voice too.' : 'Run by Jarvis on this Mac. Connect DeskBridge to get approvals by voice.'}</p>
+      <p class="connect-msg bad" id="ns-msg"></p>
+      <div class="db-acts"><button class="btn primary" type="submit">Start session</button></div></form>`;
+  }
+  function openNewSess() { act('jsess:folders'); openModal('newsess', ''); }
+  document.addEventListener('submit', (e) => {
+    if (e.target.id !== 'ns-form') return;
+    e.preventDefault();
+    const f = new FormData(e.target), folder = String(f.get('folder') || '').trim();
+    if (!folder) return;
+    jss.wantOpen = true;
+    act('jsess:new', { agent: f.get('agent'), folder, title: String(f.get('name') || '').trim(), keep: !!f.get('keep'), edits: !!f.get('edits') });
+  });
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-sopen],[data-skeep],[data-sclose],[data-snew],#sess-chip,#sess-back'); 
+    if (!b) { if (!e.target.closest('.sess-switch')) $('sess-pop').hidden = true; return; }
+    if (b.id === 'sess-chip') { const p = $('sess-pop'); p.hidden = !p.hidden; b.setAttribute('aria-expanded', String(!p.hidden)); renderSessChrome(); return; }
+    if (b.id === 'sess-back') { jsessOpen(''); showView('sessions'); return; }
+    $('sess-pop').hidden = true;
+    if ('snew' in b.dataset) { openNewSess(); return; }
+    if (b.dataset.sopen !== undefined) { jsessOpen(b.dataset.sopen); if (!b.dataset.sopen) showView('talk'); return; }
+    if (b.dataset.skeep) { const s = jss.list.find((x) => x.id === b.dataset.skeep); act('jsess:keep', { id: b.dataset.skeep, keep: !(s && s.keep) }); return; }
+    if (b.dataset.sclose) { if (jss.active === b.dataset.sclose) jsessOpen(''); act('jsess:close', { id: b.dataset.sclose }); }
+  });
+  function jsessEvent(e) {
+    if (e.type === 'jsessions') {
+      jss.list = e.list || [];
+      if (jss.active && !activeSess()) jsessOpen('');
+      if (jss.active) { const s = activeSess(); if (s && s.status === 'idle' && jss.pending[s.id]) act('jsess:get', { id: s.id }); }
+      renderSessChrome(); renderSessions(); hudRead();
+      if (jss.active) renderThread();
+    } else if (e.type === 'jsession') {
+      if (e.closed) { delete jss.msgs[e.id]; return; }
+      jss.msgs[e.id] = e.messages || []; if ((activeSess() || {}).status !== 'working') delete jss.pending[e.id];
+      if (e.id === jss.active) renderThread();
+    } else if (e.type === 'jsession-reply') {
+      delete jss.pending[e.id];
+      if (e.id === jss.active) {
+        act('jsess:get', { id: e.id });
+        if (jss.voice) { jss.voice = false; const first = String(e.text || '').replace(/```[\s\S]*?```/g, ' ').replace(/[*_#`>|]/g, '').split(/(?<=[.!?])\s+/).slice(0, 2).join(' ').slice(0, 300); if (first) sayLocal(first); else setState('idle'); }
+      } else health(`${e.name || 'A session'} answered${e.ok ? '' : ' with a problem'}. Open it in Sessions.`, !e.ok);
+    } else if (e.type === 'jsession-open') {
+      if (e.id || jss.wantOpen) { jss.wantOpen = false; closeModal(); jsessOpen(e.id); }
+      else jsessOpen('');
+    } else if (e.type === 'jsession-error') {
+      const m = $('ns-msg'); if (m && modal && modal.kind === 'newsess') m.textContent = e.message; else health(e.message, true);
+      delete jss.pending[e.id]; if (e.id === jss.active) renderThread();
+    } else if (e.type === 'jsess-folders') {
+      jss.folders = e.folders || []; const dl = document.getElementById('ns-folders'); if (dl) dl.innerHTML = jss.folders.map((f) => `<option value="${esc(f.short)}"></option>`).join('');
+    } else if (e.type === 'jsess-others') { jss.others = e.list || []; jss.othersAt = Date.now(); renderSessions(); }
+  }
+
   // ---------- The HUD around the orb: rings that turn and answer the voice, live readouts ----------
   // SVG layers rotated by CSS (each its own compositor layer, so it stays cheap); the mic level and the
   // state only set a CSS variable and an attribute. Readouts: time, this Mac, the network, the sessions.
@@ -1233,7 +1344,8 @@
   function hudRead() {
     if (!$('hud') || view !== 'talk') return;
     const d = new Date(), pad = (n) => String(n).padStart(2, '0');
-    $('hud-time').innerHTML = `<b>${pad(d.getHours())}:${pad(d.getMinutes())}<small>:${pad(d.getSeconds())}</small></b><span>${esc(d.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' }).toUpperCase())}</span><span class="hs">${HUD_STATE[jState] || jState.toUpperCase()}</span>`;
+    const as = activeSess();
+    $('hud-time').innerHTML = `<b>${pad(d.getHours())}:${pad(d.getMinutes())}<small>:${pad(d.getSeconds())}</small></b><span>${esc(d.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' }).toUpperCase())}</span><span class="hs">${HUD_STATE[jState] || jState.toUpperCase()}</span>${as ? `<span class="hs2">SESSION · ${esc(as.name.toUpperCase())}</span>` : ''}`;
     const s = sys || {}, gb = (b) => (b / 1073741824).toFixed(1);
     const memPct = s.mem && s.mem.total ? Math.round((s.mem.used / s.mem.total) * 100) : null;
     const bar = (p) => `<i class="hb"><i style="width:${Math.max(2, Math.min(100, p || 0))}%"></i></i>`;
@@ -1241,7 +1353,8 @@
     const n = s.net || {}, bat = s.battery;
     $('hud-net').innerHTML = `<span class="hk">LINK</span><span>${n.online === false ? '<b class="warn">OFFLINE</b>' : '<b>ONLINE</b>'}${n.wifi && n.wifi.name ? ' · ' + esc(n.wifi.name) : ''}</span>${n.ip ? `<span class="hd">${esc(n.ip)}</span>` : ''}${bat ? `<span>PWR <b>${bat.pct}%</b>${bat.ac ? ' · AC' : ''}</span>` : ''}`;
     const working = sessions.filter((x) => x.status === 'working').length;
-    $('hud-sess').innerHTML = `<span class="hk">SESSIONS</span><span><b>${sessions.length}</b> session${sessions.length === 1 ? "" : "s"}${working ? ` · <b>${working}</b> working` : ''}</span><span class="hd">${approvals.length ? `<b class="warn">${approvals.length} need you</b>` : 'Open Sessions →'}</span>`;
+    const mineN = jss.list.length;
+    $('hud-sess').innerHTML = `<span class="hk">SESSIONS</span>${mineN ? `<span><b>${mineN}</b> by Jarvis</span>` : ''}<span><b>${sessions.length}</b> session${sessions.length === 1 ? "" : "s"}${working ? ` · <b>${working}</b> working` : ''}</span><span class="hd">${approvals.length ? `<b class="warn">${approvals.length} need you</b>` : 'Open Sessions →'}</span>`;
   }
   function hudOn(on) {
     clearInterval(hudTimer); hudTimer = 0;
@@ -1432,6 +1545,9 @@
       const quick = quickAnswer(text);
       tt = { ...(Wake.lastTurn || {}), posted: Date.now(), local: !!quick };
       if (quick) { addMsg({ role: 'you', text }); openId = null; addMsg({ role: 'jarvis', text: quick }); openId = null; renderThread(); sayLocal(quick); return; }
+      // In a session's view: what is said goes to that session ("back to Jarvis" leaves it).
+      if (jss.active && !/^(?:back to jarvis|go back|back to sessions|exit (?:the |this )?session|start (?:a )?new .*session .*|(?:keep|leave|close) (?:this|the) session.*)$/i.test(text.trim())) { jss.voice = true; jsessSend(text); setState('thinking'); return; }
+      if (jss.active && /^(?:back to jarvis|go back|back to sessions|exit (?:the |this )?session)$/i.test(text.trim())) { jsessOpen(''); sayLocal('Back to Jarvis.'); return; }
       voiceTurn = true; spokenUpTo = 0; lastReply = '';
       post({ type: 'text', text });
       setState('thinking');
@@ -1510,7 +1626,9 @@
     e.preventDefault();
     const i = $('ask-input'), t = i.value.trim(); if (!t) return;
     if (!chatShown()) setChat(true);   // typing shows the chat again
-    post({ type: 'text', text: t }); i.value = '';
+    i.value = '';
+    if (jss.active) { jsessSend(t); return; }
+    post({ type: 'text', text: t });
   });
   $('c-plus').addEventListener('click', () => act('live:pick'));
 
@@ -1567,6 +1685,7 @@
   function renderThread() {
     const t = $('thread');
     const atBottom = t.scrollHeight - t.scrollTop - t.clientHeight < 80;
+    if (jss.active) { renderSessThread(t, atBottom); return; }
     t.innerHTML = msgs.map(msgHTML).join('') + (partial ? `<div class="msg you partial"><div class="bubble">${esc(partial)}</div></div>` : '') || '<div class="thread-empty">What you ask, and what Jarvis answers, shows here.</div>';
     // Cards are drawn as DOM (tables sort, charts are SVG, widgets run sandboxed).
     t.querySelectorAll('[data-cv]').forEach((el) => {
@@ -1649,10 +1768,15 @@
     const row = (s) => `<div class="run card"><span class="dot ${s.status === 'working' ? 'working' : 'idle'}"></span><div><div class="nm">${esc(s.name || 'session')}</div><div class="sub">${esc(s.status === 'working' ? (s.summary || s.task || 'Working') : 'Finished' + (s.ago ? ' · ' + s.ago : ''))}</div></div></div>`;
     const recent = [...working, ...sessions.filter((s) => s.status !== 'working')].slice(0, Math.max(3, working.length));
     $('running').innerHTML = recent.length ? recent.map(row).join('') : '<div class="empty-note">No sessions running.</div>';
-    const mine = sessions.filter((s) => s.kind === 'jarvis'), others = sessions.filter((s) => s.kind !== 'jarvis');
-    const group = (title, hint, list) => `<section class="sess-group"><div class="hc-h"><span class="label">${title}</span><span class="hc-n">${list.length || ''}</span></div>${hint ? `<p class="faint sess-hint">${hint}</p>` : ''}<div class="sc-grid">${list.map(sessCard).join('')}</div></section>`;
-    $('sess-list').innerHTML = sessions.length ? group('Started by Jarvis', mine.length ? '' : 'Jarvis’s own sessions show here.', mine) + group('Already running', 'Claude Code sessions on this computer' + (dbs.paired ? ', seen through DeskBridge too.' : '.'), others)
-      : emptyState('sessions', 'No coding sessions yet', 'Claude Code sessions on this computer show here as soon as one starts.');
+    const talk = sessions.find((s) => s.kind === 'jarvis'), others = sessions.filter((s) => s.kind !== 'jarvis');
+    const talkCard = `<article class="sc idle js"><div class="sc-top"><span class="dot ${jState === 'idle' ? 'idle' : 'working'}"></span><b>Jarvis</b><span class="sc-agent">Talk</span></div><p class="sc-msg">${talk && talk.last ? esc(String(talk.last).replace(/\s+/g, ' ').slice(0, 160)) : 'The default conversation, always warm.'}</p><div class="sc-foot"><span>Always on</span><span class="sc-path">${esc(speechBrainLabel())}</span></div><div class="sc-acts"><button type="button" class="btn primary sm" data-sopen="">Open</button></div></article>`;
+    const newCard = '<button type="button" class="sc sc-new" data-snew><span>+ New session</span><small class="faint">Claude Code, Codex or Gemini CLI in a project</small></button>';
+    // Already running: DeskBridge's list when connected (every agent, Claude Desktop too), else this Mac's Claude Code sessions.
+    const ext = dbs.paired && jss.others.length ? jss.others.map(otherCard) : others.map(sessCard);
+    if (view === 'sessions' && dbs.paired && Date.now() - jss.othersAt > 20000) { jss.othersAt = Date.now(); act('jsess:others'); }
+    const group = (title, hint, cards, n) => `<section class="sess-group"><div class="hc-h"><span class="label">${title}</span><span class="hc-n">${n || ''}</span></div>${hint ? `<p class="faint sess-hint">${hint}</p>` : ''}<div class="sc-grid">${cards.join('')}</div></section>`;
+    $('sess-list').innerHTML = group('Started by Jarvis', '', [talkCard, ...jss.list.map(jsessCard), newCard], jss.list.length + 1)
+      + group('Already running', dbs.paired ? 'Every agent DeskBridge can see: Claude Code, Codex, Gemini CLI and Claude Desktop’s Code sessions.' : 'Claude Code sessions on this computer. Connect DeskBridge to see every agent.', ext.length ? ext : ['<p class="faint">None right now.</p>'], ext.length);
     renderSessDb();
     for (const id of ['orb', 'mini-orb', 'panel-orb']) if (orbs[id]) orbs[id].handoff(working.length > 0);
     if (view === 'home') renderHome();
@@ -1824,6 +1948,7 @@
         case 'voice': for (const id of ['orb', 'mini-orb', 'panel-orb']) if (orbs[id]) orbs[id].voice(e.level); hudLevel(Math.min(1, +e.level || 0)); break;
         case 'sessions': sessions = Array.isArray(e.data) ? e.data : []; renderSessions(); break;
         case 'music': mu.state = e; renderMusic(); break;
+        case 'jsessions': case 'jsession': case 'jsession-reply': case 'jsession-open': case 'jsession-error': case 'jsess-folders': case 'jsess-others': jsessEvent(e); break;
         case 'music-cmd': musicCmd(e); break;
         case 'music-search': mu.search = e; renderMusicFind(); break;
         case 'approval':

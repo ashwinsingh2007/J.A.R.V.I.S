@@ -66,7 +66,18 @@ function startJarvis(brains) {
   hub.routes['/music/s'] = hub.routes['/music/f'] = (req, res) => music.proxy.handle(req, res);
   orch.music = music;
 
-  hub.on('action', (name, msg) => { if (name.startsWith('live:') || name.startsWith('disk:')) liveAction(name, msg); else if (name.startsWith('rx:')) reactorAction(name, msg); else if (name.startsWith('music:')) musicAction(name, msg); });
+  // Jarvis's own agent sessions (jsessions.js): their questions come to the person like any approval.
+  const { JSessions } = require('./jsessions');
+  jsess = new JSessions({ ask: ({ title, agent }) => new Promise((resolve) => {
+    const id = `js-${Date.now()}`;
+    const timer = setTimeout(() => orch.answerHarnessApproval(false, id, null), 5 * 60000);
+    orch.raiseHarnessApproval({ job: null, id, title, agent, answer: (yes) => { clearTimeout(timer); resolve(!!yes); return true; } });
+  }) });
+  jsess.on('change', () => hub.send('jsessions', { list: jsess.summary() }));
+  jsess.on('reply', (s, text, ok) => hub.send('jsession-reply', { id: s.id, name: s.name, text: String(text).slice(0, 20000), ok }));
+  orch.jsessIntent = jsessIntent;
+
+  hub.on('action', (name, msg) => { if (name.startsWith('live:') || name.startsWith('disk:')) liveAction(name, msg); else if (name.startsWith('rx:')) reactorAction(name, msg); else if (name.startsWith('music:')) musicAction(name, msg); else if (name.startsWith('jsess:')) jsessAction(name, msg); });
   hub.on('show', () => require('./chrome-app').open(hub.url));
   orch.on('notify', (title, body) => hub.send('notice', { text: `${title}: ${body}` }));
   orch.on('open-setup', (section) => hub.send('open-settings', { section }));
@@ -481,6 +492,60 @@ function swapBrain(tries = 0) {
   log(`brain: speech brain is now ${b.label}`);
   if (b.fallback) hub.send('notice', { text: `Jarvis needs ${b.fallback}, so it is thinking with ${b.label} for now.` });
   hub.send('info', { claude: (found.claude && found.claude.version) || 'not installed', model: b.label, voice: cfg.ttsEngine });
+}
+
+/** Sessions page and a session's Talk view. */
+let jsess = null, jsessActive = null;
+const knownFolders = () => (orch && orch.lastSessions ? orch.lastSessions.map((x) => x.cwd).filter(Boolean) : []);
+async function jsessAction(name, msg = {}) {
+  if (!jsess) return;
+  const id = String(msg.id || '');
+  const fail = (e) => hub.send('jsession-error', { id, message: e.message || String(e) });
+  try {
+    switch (name) {
+      case 'jsess:list': hub.send('jsessions', { list: jsess.summary() }); return;
+      case 'jsess:get': { const s = jsess.get(id); hub.send('jsession', s ? { id, name: s.name, messages: s.messages.slice(-80) } : { id, closed: true }); return; }
+      case 'jsess:new': {
+        const s = jsess.create({ agent: String(msg.agent || 'claude-code'), folder: String(msg.folder || ''), name: String(msg.title || ''), edits: !!msg.edits, keep: !!msg.keep });
+        hub.send('jsession-open', { id: s.id });
+        return;
+      }
+      case 'jsess:send': await jsess.send(id, String(msg.text || '')); { const s = jsess.get(id); if (s) hub.send('jsession', { id, name: s.name, messages: s.messages.slice(-80) }); } return;
+      case 'jsess:keep': jsess.setKeep(id, !!msg.keep); return;
+      case 'jsess:edits': jsess.setEdits(id, !!msg.on); return;
+      case 'jsess:close': jsess.close(id); if (jsessActive === id) jsessActive = null; return;
+      case 'jsess:active': jsessActive = id || null; return;
+      case 'jsess:folders': hub.send('jsess-folders', { folders: jsess.folders(knownFolders()).map((p) => ({ path: p, short: p.replace(C.HOME, '~') })) }); return;
+      case 'jsess:others': {
+        // The sessions DeskBridge sees (every agent, Claude Desktop's Code sessions included).
+        const db = require('./deskbridge');
+        if (!db.connected()) { hub.send('jsess-others', { list: [], connected: false }); return; }
+        const r = await db.tool('list_sessions', { limit: 30 });
+        let list = Array.isArray(r.data) ? r.data : (() => { try { return JSON.parse(r.text); } catch { return []; } })();
+        if (!Array.isArray(list)) list = [];
+        hub.send('jsess-others', { connected: true, list: list.slice(0, 30).map((x) => ({ id: String(x.sessionId || ''), agent: String(x.agent || ''), name: String(x.title || '').slice(0, 80), cwd: String(x.cwd || ''), branch: String(x.gitBranch || ''), live: !!x.live, lastActive: x.lastActive || '', first: String(x.firstPrompt || '').slice(0, 160) })) });
+        return;
+      }
+    }
+  } catch (e) { fail(e); }
+}
+
+/** Voice: "start a new session in calai (with codex)", "keep this session open", "close this session". */
+function jsessIntent(text) {
+  if (!jsess) return null;
+  const t = String(text).toLowerCase().replace(/[.!?]+$/, '').trim();
+  const m = /^(?:jarvis[, ]+)?(?:start|open|create)\s+(?:a\s+)?new\s+(?:(claude(?: code)?|codex|gemini)\s+)?session\s+(?:in|for|on)\s+(?:the\s+)?(.+?)(?:\s+(?:with|using)\s+(claude(?: code)?|codex|gemini))?(?:\s+(?:project|folder))?$/.exec(t);
+  if (m) {
+    const agentWord = m[1] || m[3] || 'claude', agent = /codex/.test(agentWord) ? 'codex' : /gemini/.test(agentWord) ? 'gemini' : 'claude-code';
+    const folder = jsess.findFolder(m[2], knownFolders());
+    if (!folder) return { say: `I couldn't find a project called ${m[2]}.` };
+    const s = jsess.create({ agent, folder });
+    hub.send('jsession-open', { id: s.id });
+    return { say: `Started a ${require('./jsessions').AGENTS[agent]} session in ${s.name}. Tell it what to do.` };
+  }
+  if (jsessActive && /^(?:keep|leave)\s+(?:this|the)\s+session\s+open$/.test(t)) { jsess.setKeep(jsessActive, true); return { say: 'I’ll keep this session open.' }; }
+  if (jsessActive && /^close\s+(?:this|the)\s+session$/.test(t)) { const s = jsess.close(jsessActive); jsessActive = null; hub.send('jsession-open', { id: '' }); return { say: s ? `Closed ${s.name}.` : 'Closed.' }; }
+  return null;
 }
 
 /** The Music view and the window's player. */

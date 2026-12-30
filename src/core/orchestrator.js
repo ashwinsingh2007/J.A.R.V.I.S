@@ -1080,6 +1080,8 @@ class Orchestrator extends EventEmitter {
       if (['no', 'nope', 'deny', "don't", 'do not', 'cancel', 'stop', 'reject'].some((w) => startsWord(t, w))) return () => this.answerApproval(false);
     }
     const asked = t.replace(/[^a-z' ]/g, ' ').replace(/\b(jarvis|sir|please|hey|so|okay|ok)\b/g, ' ').replace(/\s+/g, ' ').trim();
+    // Jarvis's own sessions (server.js jsessIntent): start one, keep it open, close it.
+    if (this.jsessIntent) { const j = this.jsessIntent(c); if (j) return () => { if (j.say) this.speaker.speak(j.say); this.hud.send('reply', { text: j.say || '' }); done(); }; }
     // Music: played by the window (music.js).
     if (this.music) {
       const m = this.music, rq = radioQuery(t.replace(/^(?:jarvis[, ]+)/, '').replace(/[.!?]+$/, ''));

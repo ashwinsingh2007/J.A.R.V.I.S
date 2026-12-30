@@ -860,3 +860,25 @@ button.hud-read:focus-visible { outline: 2px solid var(--accent); }
 @media (max-width: 900px) { .hud-read { display: none; } }
 @media (prefers-reduced-motion: reduce) { .hr, .hud-scan::before, .hr .lvl { animation: none !important; } }
 button.hud-read.hr-br { right: -6%; bottom: 2%; }
+
+/* Sessions: Jarvis's own, the switcher, + New session */
+.talk-chips { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+.sess-switch { position: relative; }
+.sess-pop { position: absolute; right: 0; top: calc(100% + 6px); z-index: 30; min-width: 260px; max-height: 360px; overflow: auto; padding: 6px; display: flex; flex-direction: column; gap: 2px; box-shadow: 0 12px 32px rgba(0,0,0,.18); }
+.sess-pop[hidden] { display: none; }
+.sess-pop button { all: unset; cursor: pointer; display: flex; flex-direction: column; gap: 1px; padding: 8px 10px; border-radius: 8px; font-size: 13px; }
+.sess-pop button:hover, .sess-pop button.on { background: var(--hover); }
+.sess-pop button:focus-visible { outline: 2px solid var(--accent); }
+.sess-pop .faint { font-size: 11.5px; }
+.sc-acts { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 2px; }
+.sc-acts .btn.on { background: var(--accent-soft); color: var(--accent-strong); }
+.sc .dot.waiting { background: #d4a55a; animation: blink 1s infinite; }
+.sc.waiting { border-color: #d4a55a; }
+.sc-new { all: unset; box-sizing: border-box; cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-height: 120px; border: 1.5px dashed color-mix(in srgb, var(--accent) 45%, var(--border)); border-radius: var(--r-md, 14px); color: var(--accent); font-weight: 600; text-align: center; padding: 14px; }
+.sc-new:hover { background: color-mix(in srgb, var(--accent) 6%, transparent); }
+.sc-new:focus-visible { outline: 2px solid var(--accent); }
+.ns-form { display: flex; flex-direction: column; gap: 12px; }
+.msg.jarvis.err .bubble { border-left: 3px solid #d9534f; }
+.hr-tl .hs2 { color: var(--fg); letter-spacing: .14em; }
+#v-talk .v-head > div:first-child { min-width: 0; }
+#v-talk.in-session #talk-title { font-size: 22px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

@@ -95,8 +95,12 @@
          HUD as a small avatar at the top. Visuals show inline as cards; any card opens full size in the canvas. -->
     <section class="view talk" id="v-talk" data-mode="hud" hidden>
       <div class="v-head">
-        <div><div class="label" id="greet">Hello</div><h1>Talk to Jarvis</h1></div>
-        <button class="btn soft brain-chip" id="brain-chip" type="button">Speech brain: <strong id="brain-name">Claude Code</strong></button>
+        <div><div class="label" id="greet">Hello</div><h1 id="talk-title">Talk to Jarvis</h1></div>
+        <div class="talk-chips">
+          <button type="button" class="link" id="sess-back" hidden>← Back to sessions</button>
+          <div class="sess-switch"><button class="btn soft" id="sess-chip" type="button" aria-haspopup="true" aria-expanded="false">Session: <strong id="sess-name">Jarvis</strong> ▾</button><div class="sess-pop card" id="sess-pop" hidden></div></div>
+          <button class="btn soft brain-chip" id="brain-chip" type="button">Speech brain: <strong id="brain-name">Claude Code</strong></button>
+        </div>
       </div>
       <div class="stage">
         <div class="hud" id="hud" data-state="idle">
