@@ -721,7 +721,10 @@ class Orchestrator extends EventEmitter {
     this.state = 'thinking';
     this.hud.send('reply', { text: '' });
     // Typed in the window: marked, so the brain doesn't read it back (CONFIRMATIONS in system.md).
-    this.brain.ask(command + (source.kind === 'text' && !source.spoken ? ' (typed)' : '') + this.liveNote());
+    // What's recalled for the turn (recall.js) comes along; it never holds the turn up more than 0.2 s.
+    const asked = command + (source.kind === 'text' && !source.spoken ? ' (typed)' : '') + this.liveNote();
+    if (this.recallNote) this.recallNote(command).then((n) => this.brain.ask(asked + (n || '')), () => this.brain.ask(asked));
+    else this.brain.ask(asked);
     clearTimeout(this.ackTimer);
     this.ackTimer = setTimeout(() => { if (this.brain.isBusy && this._state === 'thinking') this.filler(); }, ACK_MS);
   }
