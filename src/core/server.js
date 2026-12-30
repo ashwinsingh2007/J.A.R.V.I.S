@@ -515,6 +515,25 @@ async function jsessAction(name, msg = {}) {
       case 'jsess:edits': jsess.setEdits(id, !!msg.on); return;
       case 'jsess:close': jsess.close(id); if (jsessActive === id) jsessActive = null; return;
       case 'jsess:active': jsessActive = id || null; return;
+      case 'jsess:ext': {
+        // A session Jarvis didn't start: its recent conversation (from its transcript, else DeskBridge).
+        const cwd = String(msg.cwd || ''), sid = String(msg.sid || ''), agent = ['codex', 'gemini'].includes(msg.agent) ? msg.agent : 'claude-code';
+        let messages = cwd && orch.radar ? orch.radar.conversation(cwd, 40).map((m) => ({ role: m.who === 'you' ? 'you' : 'agent', text: m.text, t: m.t })) : [];
+        const db = require('./deskbridge');
+        if (!messages.length && sid && db.connected()) {
+          const r = await db.tool('get_session_context', { sessionId: sid, agent, messages: 20 });
+          const list = Array.isArray(r.data) ? r.data : (r.data && Array.isArray(r.data.messages) ? r.data.messages : []);
+          messages = list.map((m) => ({ role: /user|you|human/i.test(String(m.role || m.who || '')) ? 'you' : 'agent', text: String(m.text || m.content || '').slice(0, 4000) })).filter((m) => m.text);
+        }
+        hub.send('jsession-ext', { key: String(msg.key || ''), messages, canSend: !!(sid && db.connected()) });
+        return;
+      }
+      case 'jsess:ext-send': {
+        const sid = String(msg.sid || ''), agent = ['codex', 'gemini'].includes(msg.agent) ? msg.agent : 'claude-code', text = String(msg.text || '').slice(0, 8000);
+        const r = sid && text ? await DB_OPS.send({ sessionId: sid, agent, message: text }) : { ok: false, text: 'Connect DeskBridge to message this session.' };
+        hub.send('jsession-ext-reply', { key: String(msg.key || ''), ok: !!r.ok, text: String(r.text || '').slice(0, 8000) });
+        return;
+      }
       case 'jsess:folders': hub.send('jsess-folders', { folders: jsess.folders(knownFolders()).map((p) => ({ path: p, short: p.replace(C.HOME, '~') })) }); return;
       case 'jsess:others': {
         // The sessions DeskBridge sees (every agent, Claude Desktop's Code sessions included).

@@ -157,7 +157,7 @@
 
   // ---------- state ----------
   // Jarvis's own sessions (see 'Jarvis's own sessions' below): declared first, other parts read it early.
-  const jss = { list: [], active: '', msgs: {}, others: [], othersAt: 0, folders: [], pending: {}, voice: false };
+  const jss = { list: [], active: '', msgs: {}, ext: {}, others: [], othersAt: 0, folders: [], pending: {}, voice: false };
   const vals = { userName: '', themeMode: 'system', liveLook: 'classic', liveAccent: 'theme', liveHud: 'original', liveBrain: 'claude-code', liveBrains: ['claude-code'], liveFrontline: 'nano', liveFrontlineChosen: false, liveVoiceMode: 'own', ttsEngine: 'kokoro', requireEndWord: false, onboarded: false, voiceMuted: false };
   let loaded = false, sysInfo = {}, keysSaved = {}, azureRegion = '', connect = {}, claude = {}, harnesses = [], micPerm = '', jState = 'booting', sessions = [], approvals = [], history = [], turns = [];
   let step = 0, visited = new Set([0]);
@@ -1215,9 +1215,15 @@
   const SET_SECTIONS = [['voice', 'Voice'], ['listening', 'Listening'], ['frontline', 'Speech brain'], ['agents', 'Harness agents'], ['deskbridge', 'DeskBridge'], ['appearance', 'Appearance'], ['hud', 'HUD'], ['permissions', 'Permissions'], ['system', 'System']];
   // ---------- Jarvis's own sessions (jsessions.js): a list, a Talk view per session, + New session ----------
   const AGENT_LABEL = { 'claude-code': 'Claude Code', codex: 'Codex', gemini: 'Gemini CLI' };
-  const activeSess = () => jss.list.find((s) => s.id === jss.active) || null;
+  const activeSess = () => jss.list.find((s) => s.id === jss.active) || (jss.ext[jss.active] ? { ...jss.ext[jss.active], id: jss.active, folder: jss.ext[jss.active].cwd, status: jss.pending[jss.active] ? 'working' : 'idle', ext: true } : null);
   function jsessSend(text) {
     const s = activeSess(); if (!s) { jsessOpen(''); post({ type: 'text', text }); return; }
+    if (s.ext) {
+      if (!s.canSend) { health(dbs.paired ? 'This session can’t be messaged from here.' : 'Connect DeskBridge to message this session from Jarvis.', true); return; }
+      (jss.msgs[s.id] = jss.msgs[s.id] || []).push({ role: 'you', text, at: Date.now() });
+      jss.pending[s.id] = true; renderThread();
+      act('jsess:ext-send', { key: s.id, sid: s.sid, agent: s.agent, text }); return;
+    }
     (jss.msgs[s.id] = jss.msgs[s.id] || []).push({ role: 'you', text, at: Date.now() });
     jss.pending[s.id] = true; setMode('chat', true); renderThread();
     act('jsess:send', { id: s.id, text });
@@ -1243,20 +1249,21 @@
     const s = activeSess(), list = jss.msgs[jss.active] || [];
     const md = (x) => window.CanvasRender.markdown(x);
     t.innerHTML = (list.length ? list.map((m) => m.role === 'you' ? `<div class="msg you"><div class="bubble">${esc(m.text)}</div></div>` : `<div class="msg jarvis${m.error ? ' err' : ''}"><div class="bubble">${md(m.text)}</div></div>`).join('')
-      : `<div class="thread-empty">${s ? `This is your ${esc(AGENT_LABEL[s.agent] || s.agent)} session in ${esc(tilde(s.folder))}. Tell it what to do.` : ''}</div>`)
-      + (jss.pending[jss.active] ? `<div class="msg jarvis"><div class="bubble faint">${s && s.status === 'waiting' ? 'Waiting for your answer…' : 'Working…'}</div></div>` : '');
+      : `<div class="thread-empty">${!s ? '' : s.ext ? (jss.msgs[s.id] ? `No recent messages to show from ${esc(s.name)}.` : 'Loading its conversation…') : `This is your ${esc(AGENT_LABEL[s.agent] || s.agent)} session in ${esc(tilde(s.folder))}. Tell it what to do.`}</div>`)
+      + (jss.pending[jss.active] ? `<div class="msg jarvis"><div class="bubble faint">${s && s.status === 'waiting' ? 'Waiting for your answer…' : 'Working…'}</div></div>` : '')
+      + (s && s.ext && !s.canSend ? `<p class="faint sess-ro">${dbs.paired ? 'Shown from its transcript.' : 'Shown from its transcript. Connect DeskBridge to message this session from Jarvis.'}</p>` : '');
     if (atBottom || list.length < 3) t.scrollTop = t.scrollHeight;
   }
   function jsessCard(s) {
     const st = s.status === 'working' ? 'working' : s.status === 'waiting' ? 'waiting' : 'idle';
-    return `<article class="sc ${st} js" data-sid="${esc(s.id)}">
+    return `<article class="sc ${st} js" data-sid="${esc(s.id)}" data-card-open="${esc(s.id)}" tabindex="0" role="button">
       <div class="sc-top"><span class="dot ${st}"></span><b>${esc(s.name)}</b><span class="sc-agent">${esc(AGENT_LABEL[s.agent] || s.agent)}</span></div>
       <p class="sc-msg">${s.last ? esc(s.last.replace(/\s+/g, ' ').slice(0, 160)) : `<span class="faint">${s.error ? esc(s.error) : 'No messages yet'}</span>`}</p>
       <div class="sc-foot"><span>${{ working: 'Working', waiting: 'Needs you', idle: 'Idle' }[st]} · ${s.via === 'deskbridge' ? 'via DeskBridge' : 'run by Jarvis'}</span><span class="sc-path">${esc(shortDir(s.folder))}</span></div>
       <div class="sc-acts"><button type="button" class="btn primary sm" data-sopen="${esc(s.id)}">Open</button><button type="button" class="btn soft sm${s.keep ? ' on' : ''}" data-skeep="${esc(s.id)}" aria-pressed="${s.keep}">${s.keep ? 'Kept open' : 'Keep open'}</button><button type="button" class="btn soft sm" data-sclose="${esc(s.id)}">Close</button></div></article>`;
   }
   function otherCard(x) {
-    return `<article class="sc idle" title="${esc(tilde(x.cwd))}"><div class="sc-top"><span class="dot ${x.live ? 'working' : 'idle'}"></span><b>${esc(x.name || shortDir(x.cwd) || 'session')}</b><span class="sc-agent">${esc(AGENT_LABEL[x.agent] || x.agent || 'Agent')}</span></div>
+    return `<article class="sc idle" title="${esc(tilde(x.cwd))}" tabindex="0" role="button" data-ext="${esc(JSON.stringify({ name: x.name || shortDir(x.cwd), cwd: x.cwd, sid: x.id, agent: x.agent }))}"><div class="sc-top"><span class="dot ${x.live ? 'working' : 'idle'}"></span><b>${esc(x.name || shortDir(x.cwd) || 'session')}</b><span class="sc-agent">${esc(AGENT_LABEL[x.agent] || x.agent || 'Agent')}</span></div>
       <p class="sc-msg">${x.first ? esc(x.first) : '<span class="faint">No messages yet</span>'}</p>
       <div class="sc-foot"><span>${x.live ? 'Live' : 'Seen'}${x.lastActive ? ' · ' + esc(new Date(x.lastActive).toLocaleString([], { hour: 'numeric', minute: '2-digit', day: 'numeric', month: 'short' })) : ''}</span><span class="sc-path">${esc(shortDir(x.cwd))}</span></div></article>`;
   }
@@ -1292,10 +1299,36 @@
     if (b.dataset.skeep) { const s = jss.list.find((x) => x.id === b.dataset.skeep); act('jsess:keep', { id: b.dataset.skeep, keep: !(s && s.keep) }); return; }
     if (b.dataset.sclose) { if (jss.active === b.dataset.sclose) jsessOpen(''); act('jsess:close', { id: b.dataset.sclose }); }
   });
+  // A card anywhere: a Jarvis session opens its view; another session opens a view of its conversation.
+  function openExt(x) {
+    if (x.talk) { jsessOpen(''); showView('talk'); return; }
+    const key = 'ext:' + (x.sid || x.cwd);
+    jss.ext[key] = { ...x, key };
+    jss.active = key; act('jsess:active', { id: '' });
+    act('jsess:ext', { key, cwd: x.cwd, sid: x.sid, agent: x.agent });
+    if (view !== 'talk') showView('talk'); setMode('chat', true);
+    renderSessChrome(); renderThread(); hudRead();
+  }
+  function cardClick(e) {
+    if (e.target.closest('button, a, input, select')) return;
+    const c = e.target.closest('[data-card-open], [data-ext]'); if (!c) return;
+    if (c.dataset.cardOpen) { jsessOpen(c.dataset.cardOpen); return; }
+    try { openExt(JSON.parse(c.dataset.ext)); } catch {}
+  }
+  document.addEventListener('click', cardClick);
+  document.addEventListener('keydown', (e) => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches && e.target.matches('[data-card-open], [data-ext]')) { e.preventDefault(); cardClick(e); } });
   function jsessEvent(e) {
+    if (e.type === 'jsession-ext') { jss.msgs[e.key] = e.messages || []; if (jss.ext[e.key]) jss.ext[e.key].canSend = e.canSend; delete jss.pending[e.key]; if (e.key === jss.active) renderThread(); return; }
+    if (e.type === 'jsession-ext-reply') {
+      delete jss.pending[e.key]; orbEvent(e.ok ? 'done' : 'error');
+      const x = jss.ext[e.key]; if (x) act('jsess:ext', { key: e.key, cwd: x.cwd, sid: x.sid, agent: x.agent });
+      (jss.msgs[e.key] = jss.msgs[e.key] || []).push({ role: 'agent', text: e.text, error: !e.ok });
+      if (e.key === jss.active) { renderThread(); if (jss.voice) { jss.voice = false; const first = String(e.text || '').replace(/[*_#`>|]/g, '').split(/(?<=[.!?])\s+/).slice(0, 2).join(' ').slice(0, 300); if (first) sayLocal(first); } }
+      return;
+    }
     if (e.type === 'jsessions') {
       jss.list = e.list || [];
-      if (jss.active && !activeSess()) jsessOpen('');
+      if (jss.active && !jss.active.startsWith('ext:') && !activeSess()) jsessOpen('');
       if (jss.active) { const s = activeSess(); if (s && s.status === 'idle' && jss.pending[s.id]) act('jsess:get', { id: s.id }); }
       renderSessChrome(); renderSessions(); hudRead();
       if (jss.active) renderThread();
@@ -1754,7 +1787,7 @@
     const st = s.status === 'working' ? 'working' : s.status === 'idle' ? 'idle' : 'done';
     const stText = { working: 'Working', idle: 'Idle', done: 'Finished' }[st];
     const last = String(s.last || s.summary || s.task || '').replace(/\s+/g, ' ').trim();
-    return `<article class="sc ${st}" title="${esc(tilde(s.cwd))}">
+    return `<article class="sc ${st}" title="${esc(tilde(s.cwd))}" tabindex="0" role="button" data-ext="${esc(JSON.stringify({ name: s.name, cwd: s.cwd, sid: s.kind === 'jarvis' ? '' : s.id, agent: 'claude-code', talk: s.kind === 'jarvis' }))}">
       <div class="sc-top"><span class="dot ${st}"></span><b>${esc(s.name || 'session')}</b><span class="sc-agent">${s.kind === 'jarvis' ? 'Jarvis' : esc(s.agent || 'Claude Code')}</span></div>
       <p class="sc-msg">${last ? esc(last.slice(0, 160)) : '<span class="faint">No messages yet</span>'}</p>
       <div class="sc-foot"><span>${stText}${s.ago ? ' · ' + esc(s.ago) : ''}</span><span class="sc-path">${esc(shortDir(s.cwd))}</span></div></article>`;
@@ -1768,11 +1801,14 @@
     const working = sessions.filter((s) => s.status === 'working');
     const badge = $('n-sessions'); badge.hidden = !working.length; badge.textContent = working.length;
     $('run-label').textContent = working.length ? `Running now · ${working.length}` : 'Running now';
-    const row = (s) => `<div class="run card"><span class="dot ${s.status === 'working' ? 'working' : 'idle'}"></span><div><div class="nm">${esc(s.name || 'session')}</div><div class="sub">${esc(s.status === 'working' ? (s.summary || s.task || 'Working') : 'Finished' + (s.ago ? ' · ' + s.ago : ''))}</div></div></div>`;
-    const recent = [...working, ...sessions.filter((s) => s.status !== 'working')].slice(0, Math.max(3, working.length));
-    $('running').innerHTML = recent.length ? recent.map(row).join('') : '<div class="empty-note">No sessions running.</div>';
+    // The right panel: Jarvis's own sessions, short (the full list is the Sessions page).
+    const dot = (st) => `<span class="dot ${st === 'working' ? 'working' : st === 'waiting' ? 'waiting' : 'idle'}"></span>`;
+    $('run-label').textContent = jss.list.length ? `Sessions · ${jss.list.length + 1}` : 'Sessions';
+    $('running').innerHTML = `<button type="button" class="rs-row${jss.active ? '' : ' on'}" data-sopen="">${dot(jState === 'idle' ? 'idle' : 'working')}<b>Jarvis</b><span class="faint">Talk</span></button>`
+      + jss.list.slice(0, 5).map((s) => `<button type="button" class="rs-row${s.id === jss.active ? ' on' : ''}" data-sopen="${esc(s.id)}">${dot(s.status)}<b>${esc(s.name)}</b><span class="faint">${esc({ working: 'Working', waiting: 'Needs you', idle: 'Idle' }[s.status] || s.status)}</span></button>`).join('')
+      + (jss.list.length > 5 ? `<span class="faint rs-more">+${jss.list.length - 5} more</span>` : '');
     const talk = sessions.find((s) => s.kind === 'jarvis'), others = sessions.filter((s) => s.kind !== 'jarvis');
-    const talkCard = `<article class="sc idle js"><div class="sc-top"><span class="dot ${jState === 'idle' ? 'idle' : 'working'}"></span><b>Jarvis</b><span class="sc-agent">Talk</span></div><p class="sc-msg">${talk && talk.last ? esc(String(talk.last).replace(/\s+/g, ' ').slice(0, 160)) : 'The default conversation, always warm.'}</p><div class="sc-foot"><span>Always on</span><span class="sc-path">${esc(speechBrainLabel())}</span></div><div class="sc-acts"><button type="button" class="btn primary sm" data-sopen="">Open</button></div></article>`;
+    const talkCard = `<article class="sc idle js" tabindex="0" role="button" data-ext='{"talk":true}'><div class="sc-top"><span class="dot ${jState === 'idle' ? 'idle' : 'working'}"></span><b>Jarvis</b><span class="sc-agent">Talk</span></div><p class="sc-msg">${talk && talk.last ? esc(String(talk.last).replace(/\s+/g, ' ').slice(0, 160)) : 'The default conversation, always warm.'}</p><div class="sc-foot"><span>Always on</span><span class="sc-path">${esc(speechBrainLabel())}</span></div><div class="sc-acts"><button type="button" class="btn primary sm" data-sopen="">Open</button></div></article>`;
     const newCard = '<button type="button" class="sc sc-new" data-snew><span>+ New session</span><small class="faint">Claude Code, Codex or Gemini CLI in a project</small></button>';
     // Already running: DeskBridge's list when connected (every agent, Claude Desktop too), else this Mac's Claude Code sessions.
     const ext = dbs.paired && jss.others.length ? jss.others.map(otherCard) : others.map(sessCard);
@@ -1840,7 +1876,7 @@
     $('h-run').innerHTML = working.length ? `<div class="sc-grid">${working.slice(0, 6).map(sessCard).join('')}</div>` : '<div class="empty-note">No agents working right now.</div>';
     const recent = [
       ...canvases.slice(-6).map((c) => ({ at: c.at || 0, html: `<button type="button" class="rc" data-hc="${esc(c.id)}"><span class="dot done"></span><b>${esc(window.CanvasRender.summary(c))}</b><span class="faint">${esc((c.ask || 'A canvas').slice(0, 90))}</span><small>${c.at ? esc(new Date(c.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })) : ''}</small></button>` })),
-      ...sessions.filter((x) => x.status !== 'working').slice(0, 6).map((x) => ({ at: (x.modified || 0) * 1000, html: `<div class="rc"><span class="dot idle"></span><b>${esc(x.name)}</b><span class="faint">${esc(String(x.last || 'Finished').replace(/\s+/g, ' ').slice(0, 90))}</span><small>Finished${x.ago ? ' · ' + esc(x.ago) : ''}</small></div>` })),
+      ...sessions.filter((x) => x.status !== 'working').slice(0, 6).map((x) => ({ at: (x.modified || 0) * 1000, html: `<div class="rc" tabindex="0" role="button" data-ext="${esc(JSON.stringify({ name: x.name, cwd: x.cwd, sid: x.kind === 'jarvis' ? '' : x.id, agent: 'claude-code', talk: x.kind === 'jarvis' }))}"><span class="dot idle"></span><b>${esc(x.name)}</b><span class="faint">${esc(String(x.last || 'Finished').replace(/\s+/g, ' ').slice(0, 90))}</span><small>Finished${x.ago ? ' · ' + esc(x.ago) : ''}</small></div>` })),
     ].sort((a, b) => b.at - a.at).slice(0, 6);
     $('h-recent').innerHTML = recent.length ? `<div class="rc-grid">${recent.map((r) => r.html).join('')}</div>` : '<div class="empty-note">Results from Jarvis and your agents show here.</div>';
   }
@@ -1952,7 +1988,7 @@
         case 'voice': for (const id of ['orb', 'mini-orb', 'panel-orb']) if (orbs[id]) orbs[id].voice(e.level); hudLevel(Math.min(1, +e.level || 0)); break;
         case 'sessions': sessions = Array.isArray(e.data) ? e.data : []; renderSessions(); break;
         case 'music': mu.state = e; renderMusic(); break;
-        case 'jsessions': case 'jsession': case 'jsession-reply': case 'jsession-open': case 'jsession-error': case 'jsess-folders': case 'jsess-others': jsessEvent(e); break;
+        case 'jsessions': case 'jsession': case 'jsession-reply': case 'jsession-open': case 'jsession-error': case 'jsess-folders': case 'jsess-others': case 'jsession-ext': case 'jsession-ext-reply': jsessEvent(e); break;
         case 'music-cmd': musicCmd(e); break;
         case 'music-search': mu.search = e; renderMusicFind(); break;
         case 'approval':

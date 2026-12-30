@@ -908,3 +908,21 @@ html[data-mode="light"] .hud-read { color: color-mix(in srgb, var(--fg) 85%, var
 .hud[data-style="original"] .hud-rings { display: none; }
 .hud:not([data-style="original"]) > canvas#orb { inset: 9%; width: 82%; height: 82%; }
 html[data-mode="light"] .hud-read .hk, html[data-mode="light"] .hr-tl .hs { color: color-mix(in srgb, var(--hud-line) 55%, #000); }
+/* Every session card opens its view */
+[data-ext], [data-card-open] { cursor: pointer; transition: border-color .15s, box-shadow .15s, transform .15s; }
+.sc[data-ext]:hover, .sc[data-card-open]:hover, .rc[data-ext]:hover { border-color: color-mix(in srgb, var(--accent) 55%, var(--border)); box-shadow: 0 4px 16px rgba(0,0,0,.08); transform: translateY(-1px); }
+[data-ext]:focus-visible, [data-card-open]:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.sess-ro { text-align: center; font-size: 12.5px; margin: 10px 0; }
+/* Right panel: Sessions, short */
+.rs { display: flex; flex-direction: column; gap: 8px; }
+.rs-h { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.rs-list { display: flex; flex-direction: column; gap: 4px; }
+.rs-row { all: unset; box-sizing: border-box; cursor: pointer; display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 10px; padding: 9px 12px; border-radius: 10px; border: 1px solid var(--border); background: var(--card, var(--bg)); font-size: 13px; }
+.rs-row b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rs-row .faint { font-size: 11.5px; }
+.rs-row:hover, .rs-row.on { border-color: color-mix(in srgb, var(--accent) 55%, var(--border)); }
+.rs-row:focus-visible { outline: 2px solid var(--accent); }
+.rs-row .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--success); }
+.rs-row .dot.working { background: var(--accent); animation: blink 1.2s infinite; } .rs-row .dot.waiting { background: #d4a55a; }
+.rs-all { align-self: flex-start; margin-top: 2px; }
+.rs-more { font-size: 12px; padding-left: 4px; }
