@@ -90,11 +90,22 @@ class SentenceSplitter {
   }
 }
 
+/** What the brain asks before acting: Settings → Permissions, Confirmations (cfg.confirmLevel, cfg.guardrails). */
+const READ_BACK = '- Typed requests end with "(typed)": never read them back; do them as written (guardrails still apply). For spoken requests, read the instruction back only when it is long, unclear or could be misheard ("active" vs "inactive"); otherwise just do it.';
+function confirmRules(cfg) {
+  const list = (Array.isArray(cfg.guardrails) && cfg.guardrails.length ? cfg.guardrails : C.DEFAULTS.guardrails).map((g) => `  - ${g}`).join('\n');
+  const ask = 'read it back in one sentence and ask "Shall I go ahead?"; act only after a clear yes';
+  if (cfg.confirmLevel === 'always') return `- Confirm before every action that changes something: sending to a session, starting an agent task that changes anything, and every guardrail below. For each, ${ask}.\n- Guardrails:\n${list}\n${READ_BACK}`;
+  if (cfg.confirmLevel === 'never') return `- Don't ask before acting: do what the user asks and say what you did. Only these always need a clear yes first: payments or purchases, changing security or permission settings, and anything that can't be undone.\n${READ_BACK}`;
+  return `- Act directly on reading, searching, coding instructions to a project session and other reversible work: do it, then say in a few words what you did. Don't ask "shall I?" for these.\n- Confirm ONLY for these guardrails (${ask}):\n${list}\n- An instruction for a session or an agent that itself asks it to do one of the guardrails (delete, deploy, push, publish, email, pay…) is a guardrail too.\n${READ_BACK}`;
+}
+
 /** Placeholders, and the screen-control parts (between <!--screen--> markers) only when allowed. */
 function fill(text, cfg) {
   text = text.replace(/<!--screen-->([\s\S]*?)<!--\/screen-->\n?/g, (_, inner) => (cfg.screenControl ? inner : ''));
   // DeskBridge parts: a whole block (closing marker on its own line) or a note inside a line.
   text = text.replace(/<!--deskbridge-->([\s\S]*?)(\n?)<!--\/deskbridge-->(\n?)/g, (_, inner, nl1, nl2) => (cfg.deskbridgeJarvisToken ? inner + nl1 : '') + (nl1 ? '' : nl2));
+  if (text.includes('{{CONFIRM_RULES}}')) text = text.replace('{{CONFIRM_RULES}}', confirmRules(cfg));
   return text.replaceAll('{{SCRIPTS}}', paths.scripts).replaceAll('{{HONORIFIC}}', cfg.honorific).replaceAll('{{HOME}}', C.HOME)
     .replaceAll('{{ROOT}}', paths.root).replaceAll('{{STATE}}', C.STATE_DIR)
     .replaceAll('{{NAME}}', assistantOf(cfg.assistant, cfg).name).replaceAll('{{PERSONA}}', assistantOf(cfg.assistant, cfg).persona);

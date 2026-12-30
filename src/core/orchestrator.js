@@ -239,7 +239,7 @@ class Orchestrator extends EventEmitter {
     this.scheduler.on('change', (items) => hud.sendRaw('schedule', items));
     this.scheduler.on('due', (it, late) => this.fire(it, late));
 
-    hud.on('text', (t) => this.handle(t, { kind: 'text' }));
+    hud.on('text', (t, o) => this.handle(t, { kind: 'text', spoken: !!(o && o.spoken) }));
     hud.on('action', (a, body) => this.action(a, body));
   }
 
@@ -720,7 +720,8 @@ class Orchestrator extends EventEmitter {
     this.inSources = false;
     this.state = 'thinking';
     this.hud.send('reply', { text: '' });
-    this.brain.ask(command + this.liveNote());
+    // Typed in the window: marked, so the brain doesn't read it back (CONFIRMATIONS in system.md).
+    this.brain.ask(command + (source.kind === 'text' && !source.spoken ? ' (typed)' : '') + this.liveNote());
     clearTimeout(this.ackTimer);
     this.ackTimer = setTimeout(() => { if (this.brain.isBusy && this._state === 'thinking') this.filler(); }, ACK_MS);
   }

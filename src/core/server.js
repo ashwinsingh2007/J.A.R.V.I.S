@@ -111,7 +111,7 @@ function sidecarPath() {
 // ---------- the window's settings (web/live.js) ----------
 // What the window may read and change. Keys are stored encrypted (secrets.js) and never sent back.
 const LIVE_KEYS = ['onboarded', 'userName', 'themeMode', 'liveLook', 'liveAccent', 'liveHud', 'liveBrain', 'liveBrains', 'liveFrontline', 'liveFrontlineChosen', 'liveVoiceMode', 'liveQuiet', 'liveTts', 'liveStt', 'liveRealtime', 'brainProvider', 'reactorAgent', 'reactorModel', 'anthropicModel', 'geminiModel', 'openaiModel',
-  'voiceMuted', 'wakeOff', 'liveTalk', 'hudChat', 'liveRightHidden', 'voiceVolume', 'ollamaModel', 'ttsEngine', 'kokoroVoice', 'kokoroSpeed', 'sttEngine', 'requireEndWord', 'model'];
+  'voiceMuted', 'wakeOff', 'liveTalk', 'hudChat', 'liveRightHidden', 'confirmLevel', 'guardrails', 'voiceVolume', 'ollamaModel', 'ttsEngine', 'kokoroVoice', 'kokoroSpeed', 'sttEngine', 'requireEndWord', 'model'];
 
 function liveSend() {
   const c = C.load();
@@ -247,6 +247,8 @@ async function liveAction(name, msg = {}) {
       setupSave(patch);
       Object.assign(cfg, C.load());
       liveSend();
+      // The confirmation rules are part of the brain's instructions: it restarts with them (same conversation).
+      if (('confirmLevel' in patch || 'guardrails' in patch) && orch && orch.brain && orch.brain.reconfigure) orch.brain.reconfigure();
       if (brainChanged && cfg.onboarded) swapBrain();
       return;
     }

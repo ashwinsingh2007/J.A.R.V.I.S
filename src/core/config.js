@@ -93,7 +93,9 @@ const DEFAULTS = {
   liveRealtime: { provider: 'gemini-live', agent: '' },  // with liveVoiceMode 'ready'              // a custom OpenAI-compatible endpoint, e.g. https://host/v1
   deskbridgeToken: '',            // DeskBridge OAuth access token, for listing its sessions
   deskbridgeJarvisToken: '',      // DeskBridge Jarvis mode (deskbridge.js): from pairing, used only by the server
-  deskbridgeFolder: '',           // where Jarvis's agent tasks run through DeskBridge ('' = ~/Projects or home)
+  deskbridgeFolder: '',
+  confirmLevel: 'risky',          // what Jarvis asks before acting: always | risky (only the guardrails) | never
+  guardrails: ['deleting files, data, emails or messages', 'deploying, pushing or publishing', 'sending a message, email or post to anyone', 'paying, buying or subscribing', 'quitting apps', 'cleaning files or freeing disk space', 'using your screen (moving the mouse or typing in apps)', 'changing security, privacy or permission settings', 'changing account settings', 'anything that can\'t be undone'],           // where Jarvis's agent tasks run through DeskBridge ('' = ~/Projects or home)
   elevenLabsVoiceId: 'JBFqnCBsd6RMkjVDRZzb',   // "George", British
   elevenLabsModel: 'eleven_flash_v2_5',
   maxSpokenSentences: 99,
@@ -182,6 +184,7 @@ const ENUMS = {
   liveBrain: ['claude-code', 'gemini', 'codex', 'opencode', 'hermes', 'openclaw', 'deskbridge'],
   liveFrontline: ['nano', 'claude-code', 'gemini-cli', 'anthropic', 'openai', 'gemini', 'groq', 'openrouter', 'ollama', 'custom'],
   liveVoiceMode: ['own', 'ready'],
+  confirmLevel: ['always', 'risky', 'never'],
 };
 const RANGES = {
   commandSilenceSeconds: [0.5, 15], pauseGraceSeconds: [1, 30], kokoroSpeed: [0.5, 2],
@@ -195,6 +198,8 @@ function sanitize(cfg) {
     const n = Number(cfg[k]);
     cfg[k] = Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : DEFAULTS[k];
   }
+  cfg.guardrails = (Array.isArray(cfg.guardrails) ? cfg.guardrails : DEFAULTS.guardrails).map((g) => String(g || '').trim().slice(0, 140)).filter(Boolean).slice(0, 25);
+  if (!cfg.guardrails.length) cfg.guardrails = DEFAULTS.guardrails.slice();
   const chat = Number(cfg.telegramChatId);
   cfg.telegramChatId = Number.isSafeInteger(chat) ? chat : 0;
   cfg.imessageEnabled = cfg.imessageEnabled === true;

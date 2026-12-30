@@ -380,7 +380,7 @@
       <section class="msec"><h2>Wake word</h2><p class="desc">Optional. The Mic and Live buttons in the input bar work without it.</p>
         <label class="switch-row"><input type="checkbox" id="wake-word" ${vals.wakeOff ? '' : 'checked'}><span><b>Start a conversation by saying “Jarvis”</b><br><span class="faint">Jarvis listens for its name in the background while the window is open.</span></span></label>
         <label class="cf" style="max-width:260px;margin-top:14px"><span class="label">Mic boost</span><select id="mic-boost">${[1, 1.5, 2, 3].map((g) => `<option value="${g}" ${(+(vals.liveStt || {}).gain || 1) === g ? 'selected' : ''}>${g === 1 ? 'Normal' : g + '× (across the room)'}</option>`).join('')}</select></label></section>`,
-    permissions: () => `<section><div class="tiles c3" style="max-width:760px">
+    permissions: () => confirmHtml() + `<section style="margin-top:26px"><div class="label">This computer</div><div class="tiles c3" style="max-width:760px">
       ${tile({ on: micPerm === 'granted', art: micArt(), name: 'Microphone', hint: micPerm === 'granted' ? 'Allowed' : micPerm === 'denied' ? 'Blocked: click the icon left of the window title and allow the mic' : 'Needed to hear you', chip: micPerm === 'granted' ? null : { text: 'ALLOW' }, data: 'data-perm="mic"' })}
       ${tile({ on: !!claude.loggedIn, art: `<span class="mono">CC</span>`, name: 'Claude Code', hint: claude.loggedIn ? 'Signed in on this computer' : claude.installed ? 'Run “claude” once in a terminal to sign in' : 'Not installed', data: 'data-noop' })}</div></section>`,
     deskbridge: () => {
@@ -416,6 +416,22 @@
       <section style="margin-top:24px"><div class="label">Window</div><button class="btn primary" type="button" id="restart">Restart Jarvis</button>
       <button class="btn" type="button" id="redo-onboarding">Run setup again</button></section>`,
   };
+  // What Jarvis asks before acting: a level, and the guardrails it always confirms (system.md CONFIRMATIONS).
+  const CONFIRM_LEVELS = [['risky', 'Only for guardrails', 'Jarvis just does reading, coding instructions and anything reversible, and asks before the guardrails below.'], ['always', 'Always', 'Jarvis reads back every action that changes something before doing it.'], ['never', 'Almost never', 'Jarvis acts at once. It still asks before payments, security settings and anything that can’t be undone.']];
+  function confirmHtml() {
+    const lvl = vals.confirmLevel || 'risky', g = Array.isArray(vals.guardrails) ? vals.guardrails : [];
+    return `<section class="msec"><h2>Confirmations</h2><p class="desc">When Jarvis asks “Shall I go ahead?”. Typed requests are never read back; spoken ones only when they’re long or unclear.</p>
+      <div class="msec-body"><div class="cf-levels" role="radiogroup" aria-label="Confirmations">${CONFIRM_LEVELS.map(([id, name, hint]) => `<label class="cf-level${lvl === id ? ' on' : ''}"><input type="radio" name="confirm-level" value="${id}" ${lvl === id ? 'checked' : ''}><span><b>${name}${id === 'risky' ? ' <span class="chip">RECOMMENDED</span>' : ''}</b><span class="faint">${hint}</span></span></label>`).join('')}</div>
+      <div class="cf-guard${lvl === 'never' ? ' off' : ''}"><div class="label">Guardrails: Jarvis always asks before</div>
+        <ul class="gr-list">${g.map((x, i) => `<li><span>${esc(x)}</span><button type="button" class="link" data-gr-del="${i}" aria-label="Remove ${esc(x)}">Remove</button></li>`).join('')}</ul>
+        <form class="gr-add" id="gr-add" autocomplete="off"><input id="gr-new" placeholder="Add a guardrail, e.g. running database migrations" maxlength="140"><button class="btn soft sm" type="submit">Add</button><button class="link" type="button" data-gr-reset>Reset to the defaults</button></form></div></div></section>`;
+  }
+  document.addEventListener('change', (e) => { if (e.target.name === 'confirm-level') save({ confirmLevel: e.target.value }); });
+  document.addEventListener('submit', (e) => { if (e.target.id !== 'gr-add') return; e.preventDefault(); const v = $('gr-new').value.trim(); if (!v) return; save({ guardrails: [...(vals.guardrails || []), v].slice(0, 25) }); });
+  document.addEventListener('click', (e) => {
+    const d = e.target.closest('[data-gr-del]'); if (d) { const g = [...(vals.guardrails || [])]; g.splice(+d.dataset.grDel, 1); save({ guardrails: g }); return; }
+    if (e.target.closest('[data-gr-reset]')) save({ guardrails: [] });   // empty = the defaults (config.js)
+  });
   // Gemini Nano: what this Chrome can do, and the download (it needs a click to start).
   const nano = { state: '', progress: 0, error: '', startedAt: 0, stuck: false };
   let autostart = { supported: false, on: false, message: '' };
@@ -1575,7 +1591,7 @@
     Wake.onFinalLag = (ms) => act('live:timing', { chromeFinal: ms });
     // The Mic button: words appear in the box as they are heard; the message goes when he stops talking.
     Wake.onInterim = (text) => { $('ask-input').value = text; };
-    Wake.onDictated = (text) => { $('ask-input').value = ''; if (text) { showView('talk'); post({ type: 'text', text }); } renderVoiceButtons(); };
+    Wake.onDictated = (text) => { $('ask-input').value = ''; if (text) { showView('talk'); post({ type: 'text', text, spoken: true }); } renderVoiceButtons(); };
     Wake.onCommand = (text) => {
       try { speechSynthesis.cancel(); } catch {}
       const quick = quickAnswer(text);
@@ -1585,7 +1601,7 @@
       if (jss.active && !/^(?:back to jarvis|go back|back to sessions|exit (?:the |this )?session|start (?:a )?new .*session .*|(?:keep|leave|close) (?:this|the) session.*)$/i.test(text.trim())) { jss.voice = true; jsessSend(text); setState('thinking'); return; }
       if (jss.active && /^(?:back to jarvis|go back|back to sessions|exit (?:the |this )?session)$/i.test(text.trim())) { jsessOpen(''); sayLocal('Back to Jarvis.'); return; }
       voiceTurn = true; spokenUpTo = 0; lastReply = '';
-      post({ type: 'text', text });
+      post({ type: 'text', text, spoken: true });
       setState('thinking');
     };
     Wake.onState = (w) => {

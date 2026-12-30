@@ -926,3 +926,14 @@ html[data-mode="light"] .hud-read .hk, html[data-mode="light"] .hr-tl .hs { colo
 .rs-row .dot.working { background: var(--accent); animation: blink 1.2s infinite; } .rs-row .dot.waiting { background: #d4a55a; }
 .rs-all { align-self: flex-start; margin-top: 2px; }
 .rs-more { font-size: 12px; padding-left: 4px; }
+/* Settings › Permissions › Confirmations */
+.cf-levels { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; }
+.cf-level { display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border: 1px solid var(--border); border-radius: 12px; cursor: pointer; }
+.cf-level.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 6%, transparent); }
+.cf-level > span { display: flex; flex-direction: column; gap: 3px; font-size: 13px; } .cf-level .faint { font-size: 12px; }
+.cf-level input { margin-top: 3px; accent-color: var(--accent); }
+.cf-guard { margin-top: 18px; } .cf-guard.off { opacity: .5; }
+.gr-list { list-style: none; margin: 8px 0 10px; padding: 0; display: flex; flex-direction: column; gap: 4px; max-width: 640px; }
+.gr-list li { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 7px 12px; border-radius: 9px; background: var(--hover); font-size: 13px; }
+.gr-add { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; max-width: 640px; }
+.gr-add input { flex: 1; min-width: 220px; }

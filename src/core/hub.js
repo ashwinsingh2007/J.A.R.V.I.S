@@ -154,7 +154,7 @@ class Hub extends EventEmitter {
         this.emit('visible', true);
         this.emit('ready', ws);
         this.audio.replay(ws);
-      } else if (m.type === 'text' && m.text) this.emit('text', String(m.text).slice(0, 8000));
+      } else if (m.type === 'text' && m.text) this.emit('text', String(m.text).slice(0, 8000), { spoken: !!m.spoken });
       else if (m.type === 'action' && m.name) this.emit('action', String(m.name), m);
     });
   }
