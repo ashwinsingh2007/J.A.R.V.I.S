@@ -1567,6 +1567,34 @@
     u.onend = () => { if (window.Wake && Wake.saying === text) Wake.saying = ''; if (!speechSynthesis.speaking && !speechSynthesis.pending) { setState('idle'); if (window.Wake && !voiceTurn) Wake.converse(); } };
     speechSynthesis.speak(u);
   }
+  // ---------- Barge-in: duck on the first sound of the person's voice, stop if they go on ----------
+  const bi = { paused: false, stopped: false, t0: 0, voiceAt: -1e9 };
+  function bargeDuck(lvl, thr) {
+    bi.t0 = performance.now(); bi.stopped = false;
+    try { if (speechSynthesis.speaking && !speechSynthesis.paused) { speechSynthesis.pause(); bi.paused = true; } } catch {}
+    dispatchEvent(new CustomEvent('jarvis-duck', { detail: 0.15 }));
+    console.info(`[barge] voice at level ${lvl.toFixed(2)} (threshold ${thr.toFixed(2)}): Jarvis ducked in ${Math.round(performance.now() - bi.t0)} ms`);
+  }
+  function bargeResume(ms) {
+    if (bi.paused) { try { speechSynthesis.resume(); } catch {} bi.paused = false; }
+    dispatchEvent(new CustomEvent('jarvis-duck', { detail: 1 }));
+    console.info(`[barge] ${Math.round(ms)} ms of sound, too short: Jarvis carries on`);
+    act('live:timing', { barge: 'resumed', ms: Math.round(ms) });
+  }
+  function bargeStop(why) {
+    if (bi.stopped && performance.now() - bi.t0 < 1500) return;
+    const t = bi.t0 ? Math.round(performance.now() - bi.t0) : 0;
+    bi.stopped = true; bi.paused = false;
+    voiceTurn = false;
+    try { speechSynthesis.cancel(); } catch {}
+    dispatchEvent(new CustomEvent('jarvis-tts-stop'));
+    dispatchEvent(new CustomEvent('jarvis-duck', { detail: 1 }));
+    if (window.Wake) Wake.saying = '';
+    act('live:interrupt');   // the rest of the reply and the server's voice stop too
+    setState('listening');
+    console.info(`[barge] stopped Jarvis (${why}) ${t} ms after the voice began`);
+    act('live:timing', { barge: 'stopped', why, ms: t });
+  }
   /** A spoken turn's reply. The server sends whole sentences (SentenceSplitter), so each one is read the
    *  moment it arrives. */
   function speakReply(text, end) {
@@ -1582,10 +1610,14 @@
     if (end) { voiceTurn = false; spokenUpTo = 0; lastReply = ''; if (window.Wake && !speechSynthesis.speaking && !speechSynthesis.pending) Wake.converse(); }
   }
   if (window.Wake) {
-    Wake.speaking = () => !!(window.speechSynthesis && (speechSynthesis.speaking || speechSynthesis.pending));
+    // Speaking: Chrome's voice, the page's voice clip (sound.js) or the voice agent's (its level in the last 0.4 s).
+    Wake.speaking = () => !!((window.speechSynthesis && (speechSynthesis.speaking || speechSynthesis.pending) && !bi.paused) || bi.paused || (window.__ttsSound && window.__ttsSound.playing()) || performance.now() - bi.voiceAt < 400);
     Wake.onWake = () => { try { speechSynthesis.cancel(); } catch {} setState('listening'); sayLocal('Yes?'); };
     // The person talks over Jarvis: it stops speaking now, and the rest of that answer stays on screen.
-    Wake.onBargeIn = () => { voiceTurn = false; try { speechSynthesis.cancel(); } catch {} if (window.Wake) Wake.saying = ''; setState('listening'); };
+    Wake.onBargeIn = (why) => bargeStop(why || 'words');
+    Wake.onVoiceStart = (lvl, thr) => bargeDuck(lvl, thr);
+    Wake.onVoiceSustained = () => bargeStop('voice');
+    Wake.onVoiceEnd = (ms, sustained) => { if (!sustained && !bi.stopped) bargeResume(ms); };
     Wake.onEnd = () => { if (jState === 'listening') setState('idle'); };
     // Chrome's own end of speech, after we already took the words: how much the early end saved.
     Wake.onFinalLag = (ms) => act('live:timing', { chromeFinal: ms });
@@ -2001,7 +2033,7 @@
         }
         case 'live-picked': { const i = $('ask-input'); i.value = (i.value ? i.value + ' ' : '') + (e.paths || []).join(' '); i.focus(); break; }
         case 'mic': for (const id of ['orb', 'mini-orb', 'panel-orb']) if (orbs[id]) orbs[id].mic(e.level); hudLevel(Math.min(1, (+e.level || 0) * 1.6)); break;
-        case 'voice': for (const id of ['orb', 'mini-orb', 'panel-orb']) if (orbs[id]) orbs[id].voice(e.level); hudLevel(Math.min(1, +e.level || 0)); break;
+        case 'voice': for (const id of ['orb', 'mini-orb', 'panel-orb']) if (orbs[id]) orbs[id].voice(e.level); hudLevel(Math.min(1, +e.level || 0)); if (+e.level > 0.04) bi.voiceAt = performance.now(); break;
         case 'sessions': sessions = Array.isArray(e.data) ? e.data : []; renderSessions(); break;
         case 'music': mu.state = e; renderMusic(); break;
         case 'jsessions': case 'jsession': case 'jsession-reply': case 'jsession-open': case 'jsession-error': case 'jsess-folders': case 'jsess-others': case 'jsession-ext': case 'jsession-ext-reply': jsessEvent(e); break;

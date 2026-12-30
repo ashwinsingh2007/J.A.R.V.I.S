@@ -15,7 +15,26 @@
   const NAME = '(?:jarvis|jarvi[sz]h?|jarwis|jervis|jarves|jarvice|jarbis|jaarvis|javis|charvis|travis|garvis|jarvees|जार्विस|जारविस|जार्वीस)';
   const WAKE = new RegExp(`(?:^|\\b|\\s)(?:(?:hey|hi|hello|ok|okay|oye|arre)\\s+)?${NAME}(?:\\s*,)?(?:\\s+(?:wake\\s*up|uth\\s*jao|are\\s+you\\s+there|you\\s+there))?[\\s,.!?]*`, 'i');
 
-  const W = { onWake() {}, onCommand() {}, onState() {}, onBargeIn() {}, onEnd() {}, onInterim() {}, onDictated() {}, onFinalLag() {}, speaking: () => false, saying: '' };
+  const W = { onWake() {}, onCommand() {}, onState() {}, onBargeIn() {}, onEnd() {}, onInterim() {}, onDictated() {}, onFinalLag() {}, onVoiceStart() {}, onVoiceSustained() {}, onVoiceEnd() {}, speaking: () => false, saying: '' };
+  // Barge-in at the audio level, while Jarvis talks: a voice louder than Jarvis's own echo in the mic
+  // (its floor is learnt while it talks) starts it; 350 ms of it is "sustained"; 250 ms of quiet ends it.
+  const VAD = { on: false, since: 0, last: 0, floor: 0.03, sustained: false, talkStart: 0, MIN: 0.11, HANG: 250, SUSTAIN: 350, LEARN: 450 };
+  function vadStep(lvl) {
+    const now = performance.now();
+    if (!W.speaking()) { if (VAD.on) { VAD.on = false; W.onVoiceEnd(now - VAD.since, VAD.sustained); } VAD.floor = 0.03; VAD.talkStart = 0; return; }
+    // The first moments of each reply only learn how loud Jarvis's own voice is in the mic.
+    if (!VAD.talkStart) VAD.talkStart = now;
+    if (now - VAD.talkStart < VAD.LEARN) { VAD.floor = Math.max(VAD.floor * 0.8 + Math.min(lvl, 0.4) * 0.2, 0.03); return; }
+    const thr = Math.max(VAD.MIN, VAD.floor * 2.4 + 0.035);
+    if (lvl > thr) {
+      VAD.last = now;
+      if (!VAD.on) { VAD.on = true; VAD.since = now; VAD.sustained = false; W.onVoiceStart(lvl, thr); }
+      else if (!VAD.sustained && now - VAD.since >= VAD.SUSTAIN) { VAD.sustained = true; W.onVoiceSustained(now - VAD.since); }
+    } else {
+      if (!VAD.on) VAD.floor = VAD.floor * 0.95 + Math.min(lvl, 0.4) * 0.05;   // Jarvis's own voice in the mic
+      else if (now - VAD.last > VAD.HANG) { VAD.on = false; W.onVoiceEnd(VAD.last - VAD.since, VAD.sustained); }
+    }
+  }
   let cfg = { wake: false, live: false, lang: '', gain: 1 };
   let dictating = false;   // the Mic button: one message, then back to what it was
   let stream = null, ctx = null, gainNode = null, analyser = null, dest = null, rec = null, running = false;
@@ -59,12 +78,15 @@
     dest = ctx.createMediaStreamDestination();
     src.connect(gainNode); gainNode.connect(analyser); gainNode.connect(dest);
     const buf = new Uint8Array(analyser.fftSize);
+    let ticks = 0;
     clearInterval(levelTimer);
     levelTimer = setInterval(() => {
       analyser.getByteTimeDomainData(buf);
       let sum = 0; for (const v of buf) { const x = (v - 128) / 128; sum += x * x; }
-      emit({ level: Math.min(1, Math.sqrt(sum / buf.length) * 4) });
-    }, 80);
+      const lvl = Math.min(1, Math.sqrt(sum / buf.length) * 4);
+      vadStep(lvl);
+      if (++ticks % 2 === 0) emit({ level: lvl });
+    }, 40);
     return true;
   }
   function closeMic() {
@@ -89,7 +111,7 @@
         lastHeard = alts[0];
         const talking = cfg.live || dictating || inConversation() || awaitUntil > Date.now();
         // Barge-in: the person speaks while Jarvis talks (two words, or the name) -> Jarvis stops at once.
-        if (W.speaking() && !bargedIn && (WAKE.test(alts[0]) || alts[0].split(/\s+/).length >= 2)) { bargedIn = true; W.onBargeIn(); }
+        if (W.speaking() && !bargedIn && (WAKE.test(alts[0]) || alts[0].replace(/[^\p{L}\p{N}]/gu, '').length >= 2)) { bargedIn = true; W.onBargeIn('words'); }
         const key = `${gen}:${i}`;
         if (!r.isFinal) {
           if (dictating) W.onInterim(alts[0]);

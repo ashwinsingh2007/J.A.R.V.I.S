@@ -7,7 +7,12 @@
   const gain = ctx.createGain(); analyser.connect(gain); gain.connect(ctx.destination);
   const samples = new Float32Array(analyser.fftSize);
   let source = null, meter = null;
-  const setVolume = (v) => { if (Number.isFinite(+v)) gain.gain.value = Math.max(0, Math.min(1, +v)); };
+  let base = 1, duck = 1;
+  const setVolume = (v) => { if (Number.isFinite(+v)) { base = Math.max(0, Math.min(1, +v)); gain.gain.setTargetAtTime(base * duck, ctx.currentTime, 0.01); } };
+  // Barge-in (live.js): turned down at once while the person talks, stopped if they go on.
+  addEventListener('jarvis-duck', (e) => { duck = Math.max(0, Math.min(1, +e.detail || 0)); gain.gain.setTargetAtTime(base * duck, ctx.currentTime, 0.015); });
+  addEventListener('jarvis-tts-stop', () => { if (source) stop(true); duck = 1; gain.gain.setTargetAtTime(base, ctx.currentTime + 0.05, 0.01); });
+  window.__ttsSound = { playing: () => !!source };
   function stop(notify) {
     if (source) { source.onended = null; try { source.stop(); } catch {} source = null; }
     clearInterval(meter);

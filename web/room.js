@@ -66,6 +66,10 @@
         if (track.kind !== 'audio' || !isAgent(p)) return;
         const el = track.attach();
         el.volume = volume;
+        // Barge-in (live.js): the agent's voice turns down at once while the person talks.
+        el.__duck = (v) => { el.volume = Math.max(0, Math.min(1, volume * v)); };
+        addEventListener('jarvis-duck', (e) => el.__duck(+e.detail || 0));
+        addEventListener('jarvis-tts-stop', () => { el.volume = 0; setTimeout(() => { el.volume = volume; }, 1500); });
         document.body.appendChild(el);
         el.play().then(() => host.send('log', `agent voice: playing (volume ${volume})`), (e) => host.send('log', `agent voice: can't play (${e})`));
         voice = { ...meter(track.mediaStreamTrack), el };
