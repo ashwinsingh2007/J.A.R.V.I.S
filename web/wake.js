@@ -15,7 +15,7 @@
   const NAME = '(?:jarvis|jarvi[sz]h?|jarwis|jervis|jarves|jarvice|jarbis|jaarvis|javis|charvis|travis|garvis|jarvees|जार्विस|जारविस|जार्वीस)';
   const WAKE = new RegExp(`(?:^|\\b|\\s)(?:(?:hey|hi|hello|ok|okay|oye|arre)\\s+)?${NAME}(?:\\s*,)?(?:\\s+(?:wake\\s*up|uth\\s*jao|are\\s+you\\s+there|you\\s+there))?[\\s,.!?]*`, 'i');
 
-  const W = { log() {}, onWake() {}, onCommand() {}, onState() {}, onBargeIn() {}, onEnd() {}, onInterim() {}, onDictated() {}, onFinalLag() {}, onVoiceStart() {}, onVoiceSustained() {}, onVoiceEnd() {}, speaking: () => false, saying: '' };
+  const W = { log() {}, onUtterance() {}, onWake() {}, onCommand() {}, onState() {}, onBargeIn() {}, onEnd() {}, onInterim() {}, onDictated() {}, onFinalLag() {}, onVoiceStart() {}, onVoiceSustained() {}, onVoiceEnd() {}, speaking: () => false, saying: '' };
   // Barge-in at the audio level, while Jarvis talks: a voice louder than Jarvis's own echo in the mic
   // (its floor is learnt while it talks) starts it; 350 ms of it is "sustained"; 250 ms of quiet ends it.
   const VAD = { on: false, since: 0, last: 0, floor: 0.03, sustained: false, talkStart: 0, MIN: 0.11, HANG: 250, SUSTAIN: 350, LEARN: 450 };
@@ -35,7 +35,11 @@
       else if (now - VAD.last > VAD.HANG) { VAD.on = false; W.onVoiceEnd(VAD.last - VAD.since, VAD.sustained); }
     }
   }
-  let cfg = { wake: false, live: false, lang: '', gain: 1 };
+  let cfg = { wake: false, live: false, lang: '', gain: 1, ext: false };
+  // A cloud speech-to-text (Groq, Deepgram…): Mic and Live record each utterance here (voice detection plus
+  // 0.4 s from before it began) and live.js has it transcribed; the wake word stays on Chrome's recognition.
+  const extOn = () => !!cfg.ext && (cfg.live || dictating);
+  const useSR = () => !extOn() && (cfg.wake || cfg.live || dictating);
   let dictating = false;   // the Mic button: one message, then back to what it was
   let stream = null, ctx = null, gainNode = null, analyser = null, dest = null, rec = null, running = false;
   let state = 'off', error = '', awaitUntil = 0, restarts = 0, levelTimer = null, lastHeard = '', hadError = false, bargedIn = false;
@@ -62,6 +66,65 @@
   const emit = (extra = {}) => W.onState({ state, error, heard: lastHeard, live: cfg.live, dictating, ...extra });
   const set = (s, err = '') => { state = s; error = err; emit(); };
 
+  // ---------- utterances for a cloud speech-to-text ----------
+  const U = { pre: [], cur: null, loud: 0, quiet: 0, voiced: 0, floor: 0.02 };
+  function uttStep(block, rate) {
+    if (!extOn() || W.speaking()) { U.cur = null; U.pre = []; U.loud = 0; return; }
+    const copy = new Float32Array(block);
+    let sum = 0; for (let i = 0; i < copy.length; i++) sum += copy[i] * copy[i];
+    const lvl = Math.min(1, Math.sqrt(sum / copy.length) * 4), blockMs = (copy.length / rate) * 1000;
+    const thr = Math.max(0.07, U.floor * 3);
+    if (!U.cur) {
+      U.pre.push(copy); while (U.pre.length * blockMs > 450) U.pre.shift();
+      if (lvl > thr) { if (++U.loud * blockMs >= 160) { U.cur = [...U.pre]; U.quiet = 0; U.voiced = U.loud * blockMs; set('awake'); emit({ capturing: true }); } }
+      else { U.loud = 0; U.floor = U.floor * 0.95 + lvl * 0.05; }
+      return;
+    }
+    U.cur.push(copy);
+    U.quiet = lvl < thr * 0.7 ? U.quiet + blockMs : 0;
+    if (lvl >= thr * 0.7) U.voiced += blockMs;
+    const len = U.cur.length * blockMs;
+    if (U.quiet >= (dictating ? 1100 : 800) || len > 30000) {
+      const parts = U.cur; U.cur = null; U.pre = []; U.loud = 0;
+      if (U.voiced < 300) return;   // too short to be words (a knock, a cough): not sent
+      W.lastTurn = { speechEnd: performance.now() - U.quiet, committed: performance.now(), early: false };
+      W.onUtterance(wav16k(parts, rate));
+    }
+  }
+  /** Samples -> 16 kHz mono 16-bit WAV, base64. */
+  function wav16k(parts, rate) {
+    const total = parts.reduce((a, p) => a + p.length, 0), step = rate / 16000, n = Math.floor(total / step);
+    const all = new Float32Array(total); let o = 0; for (const p of parts) { all.set(p, o); o += p.length; }
+    const buf = new ArrayBuffer(44 + n * 2), v = new DataView(buf);
+    const str = (at, s) => { for (let i = 0; i < s.length; i++) v.setUint8(at + i, s.charCodeAt(i)); };
+    str(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); str(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+    v.setUint32(24, 16000, true); v.setUint32(28, 32000, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); str(36, 'data'); v.setUint32(40, n * 2, true);
+    for (let i = 0; i < n; i++) { const x = Math.max(-1, Math.min(1, all[Math.floor(i * step)])); v.setInt16(44 + i * 2, x < 0 ? x * 0x8000 : x * 0x7fff, true); }
+    let bin = ''; const bytes = new Uint8Array(buf); for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+    return btoa(bin);
+  }
+  /** What was said, taken: a request, a stop, the name alone, or a dictation. True when it was acted on. */
+  function finish(alts, early, speechEnd) {
+    bargedIn = false;
+    const said = alts[0];
+    const talking = cfg.live || dictating || inConversation() || awaitUntil > Date.now();
+    W.lastTurn = { speechEnd, committed: Date.now(), early };
+    if (dictating) { dictating = false; W.onDictated(said); apply(); return true; }
+    if (talking && STOP.test(said.replace(WAKE, '').trim())) { if (cfg.live) { W.onBargeIn(); return true; } endConversation(); W.onEnd(); return true; }
+    const hit = alts.find((t) => WAKE.test(t));
+    if (hit) {
+      const rest = hit.slice(hit.search(WAKE)).replace(WAKE, '').trim();
+      if (rest && !/^(please|sir|yaar|ji)$/i.test(rest)) { command(rest); return true; }
+      W.log(`name only ("${said}"): waiting for the request`);
+      W.onWake(); awaitUntil = Date.now() + 8000; set('awake'); return false;
+    }
+    if (talking) { command(said); return true; }
+    W.log(`not taken (not in a conversation): "${said.slice(0, 60)}"`);
+    return false;
+  }
+  /** A transcript from the cloud speech-to-text: taken like Chrome's final words. */
+  W.external = (text) => { const t = String(text || '').trim(); if (!t || t === '(heard nothing)') { if (state === 'awake' && !inConversation()) set(cfg.live ? 'live' : 'listening'); return; } lastHeard = t; finish([t], false, performance.now()); emit(); };
+
   /** The mic, once: kept open while listening is on. */
   async function openMic() {
     if (stream && stream.active) return true;
@@ -77,6 +140,12 @@
     analyser = ctx.createAnalyser(); analyser.fftSize = 512;
     dest = ctx.createMediaStreamDestination();
     src.connect(gainNode); gainNode.connect(analyser); gainNode.connect(dest);
+    // Utterance capture for a cloud speech-to-text (silent output; it only reads the samples).
+    try {
+      const proc = ctx.createScriptProcessor(4096, 1, 1), mute = ctx.createGain(); mute.gain.value = 0;
+      gainNode.connect(proc); proc.connect(mute); mute.connect(ctx.destination);
+      proc.onaudioprocess = (e) => uttStep(e.inputBuffer.getChannelData(0), ctx.sampleRate);
+    } catch (e) { console.warn('[wake] no utterance capture:', e.message); }
     const buf = new Uint8Array(analyser.fftSize);
     let ticks = 0;
     clearInterval(levelTimer);
@@ -97,7 +166,7 @@
   }
 
   function startRec() {
-    if (!running || rec) return;
+    if (!running || rec || !useSR()) return;
     rec = new SR();
     const gen = ++recGen; committed.clear(); pending = null; clearTimeout(endTimer);
     rec.lang = cfg.lang || navigator.language || 'en-GB';
@@ -138,25 +207,6 @@
         finish(alts, false, Date.now());
       }
     };
-    /** What was said, taken: a request, a stop, the name alone, or a dictation. True when it was acted on. */
-    function finish(alts, early, speechEnd) {
-      bargedIn = false;
-      const said = alts[0];
-      const talking = cfg.live || dictating || inConversation() || awaitUntil > Date.now();
-      W.lastTurn = { speechEnd, committed: Date.now(), early };
-      if (dictating) { dictating = false; W.onDictated(said); apply(); return true; }
-      if (talking && STOP.test(said.replace(WAKE, '').trim())) { if (cfg.live) { W.onBargeIn(); return true; } endConversation(); W.onEnd(); return true; }
-      const hit = alts.find((t) => WAKE.test(t));
-      if (hit) {
-        const rest = hit.slice(hit.search(WAKE)).replace(WAKE, '').trim();
-        if (rest && !/^(please|sir|yaar|ji)$/i.test(rest)) { command(rest); return true; }
-        W.log(`name only ("${said}"): waiting for the request`);
-        W.onWake(); awaitUntil = Date.now() + 8000; set('awake'); return false;
-      }
-      if (talking) { command(said); return true; }
-      W.log(`not taken (not in a conversation): "${said.slice(0, 60)}"`);
-      return false;
-    }
     rec.onerror = (e) => {
       console.warn('[wake] recognition error:', e.error, e.message || '');
       if (e.error !== 'no-speech' && e.error !== 'aborted') W.log(`recognition error: ${e.error}`);
@@ -168,7 +218,7 @@
     };
     // Chrome ends a session after a while or a silence: start again (with a short back-off after errors).
     // No deaf gap: straight back after a normal end; a short back-off only after errors.
-    rec.onend = () => { rec = null; if (!running) return; setTimeout(startRec, hadError ? Math.min(5000, 250 * 2 ** restarts++) : 0); hadError = false; };
+    rec.onend = () => { rec = null; if (!running || !useSR()) return; setTimeout(startRec, hadError ? Math.min(5000, 250 * 2 ** restarts++) : 0); hadError = false; };
     try {
       const track = dest && dest.stream.getAudioTracks()[0];
       try { if (track) rec.start(track); else rec.start(); } catch { rec.start(); }
@@ -197,6 +247,8 @@
     const need = cfg.wake || cfg.live || dictating;
     if (!need) { if (running) stop(); return; }
     if (!running) { start(); return; }
+    if (!useSR() && rec) { try { rec.stop(); } catch {} }
+    else if (useSR() && !rec) startRec();
     if (state !== 'awake' && state !== 'error' && state !== 'starting') set(cfg.live ? 'live' : dictating ? 'dictating' : 'listening');
   }
   W.configure = (c) => {

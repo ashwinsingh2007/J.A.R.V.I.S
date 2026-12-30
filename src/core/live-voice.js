@@ -164,7 +164,9 @@ const TTS = {
 
 // ---------- listening (STT) ----------
 // Each takes a recorded clip (webm/opus) and a language: a BCP-47 tag, 'hinglish', or '' to detect it.
-const form = (buf, name, fields) => { const f = new FormData(); f.append('file', new Blob([buf], { type: 'audio/webm' }), name); for (const [k, v] of Object.entries(fields)) if (v) f.append(k, v); return f; };
+// A clip is WebM (the Test button's recording) or WAV (an utterance from Mic or Live): named and typed by what it is.
+const isWav = (buf) => buf.length > 12 && buf.toString('ascii', 0, 4) === 'RIFF';
+const form = (buf, name, fields) => { const wav = isWav(buf); const f = new FormData(); f.append('file', new Blob([buf], { type: wav ? 'audio/wav' : 'audio/webm' }), wav ? name.replace(/\.webm$/, '.wav') : name); for (const [k, v] of Object.entries(fields)) if (v) f.append(k, v); return f; };
 // 'chrome' (Chrome's own speech recognition) and 'whisper-web' (Whisper in the page) run in the window.
 const STT = {
   chrome: null,
@@ -173,7 +175,7 @@ const STT = {
     key: 'deepgramApiKey',
     async hear(k, buf, l) {
       const q = !l || l === 'hinglish' ? 'language=multi' : `language=${encodeURIComponent(l)}`;
-      const r = await ok(await fetch(`https://api.deepgram.com/v1/listen?model=nova-3&smart_format=true&${q}`, { method: 'POST', headers: { authorization: `Token ${k}`, 'content-type': 'audio/webm' }, body: buf, signal: T(30000) }), 'Deepgram');
+      const r = await ok(await fetch(`https://api.deepgram.com/v1/listen?model=nova-3&smart_format=true&${q}`, { method: 'POST', headers: { authorization: `Token ${k}`, 'content-type': isWav(buf) ? 'audio/wav' : 'audio/webm' }, body: buf, signal: T(30000) }), 'Deepgram');
       const j = await r.json(); return ((((j.results || {}).channels || [])[0] || {}).alternatives || [{}])[0].transcript || '';
     },
   },
@@ -188,6 +190,14 @@ const STT = {
     key: 'openaiApiKey',
     async hear(k, buf, l) {
       const r = await ok(await fetch('https://api.openai.com/v1/audio/transcriptions', { method: 'POST', headers: { authorization: `Bearer ${k}` }, body: form(buf, 'clip.webm', { model: 'gpt-4o-mini-transcribe', language: l === 'hinglish' ? '' : base(l), prompt: l === 'hinglish' ? 'Hinglish: Hindi and English mixed, in Latin letters.' : '' }), signal: T(30000) }), 'OpenAI');
+      return (await r.json()).text || '';
+    },
+  },
+  // Groq: Whisper large-v3 turbo, very fast, free tier with rate limits.
+  groq: {
+    key: 'groqApiKey',
+    async hear(k, buf, l) {
+      const r = await ok(await fetch('https://api.groq.com/openai/v1/audio/transcriptions', { method: 'POST', headers: { authorization: `Bearer ${k}` }, body: form(buf, 'clip.webm', { model: 'whisper-large-v3-turbo', response_format: 'json', language: l === 'hinglish' || !l ? '' : base(l), prompt: l === 'hinglish' ? 'Hinglish: Hindi and English mixed, in Latin letters.' : '' }), signal: T(30000) }), 'Groq');
       return (await r.json()).text || '';
     },
   },
@@ -237,7 +247,7 @@ async function realtimeTest(id, values = {}) {
   try { return { ok: true, message: await p.test(k) }; } catch (e) { return { ok: false, message: e.message }; }
 }
 
-const SECRET = new Set(['humeApiKey', 'elevenLabsApiKey', 'fishApiKey', 'cartesiaApiKey', 'deepgramApiKey', 'openaiApiKey', 'googleCloudApiKey', 'azureSpeechKey', 'assemblyaiApiKey']);
+const SECRET = new Set(['groqApiKey', 'humeApiKey', 'elevenLabsApiKey', 'fishApiKey', 'cartesiaApiKey', 'deepgramApiKey', 'openaiApiKey', 'googleCloudApiKey', 'azureSpeechKey', 'assemblyaiApiKey']);
 function keyFor(p, values, cfg) { const k = p.key; return !k ? '' : (values[k] || cfg[k] || ''); }
 
 async function voices(id, values = {}) {

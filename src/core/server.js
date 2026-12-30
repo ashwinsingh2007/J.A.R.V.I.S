@@ -306,7 +306,7 @@ async function liveAction(name, msg = {}) {
     case 'live:brain-save': brains().save(String(msg.id), msg.values || {}); Object.assign(cfg, C.load()); liveSend(); return;
     case 'live:voices': hub.send('live-voices', { provider: msg.provider, ...(await voices().voices(String(msg.provider), msg.values || {})) }); return;
     case 'live:preview': hub.send('live-preview', { provider: msg.provider, voice: msg.voice, ...(await voices().preview(String(msg.provider), String(msg.voice || ''), msg.speed, msg.values || {})) }); return;
-    case 'live:hear': hub.send('live-heard', { provider: msg.provider, ...(await voices().hear(String(msg.provider), msg.audio, String(msg.lang || ''), msg.values || {})) }); return;
+    case 'live:hear': hub.send('live-heard', { provider: msg.provider, ...(msg.utt ? { utt: String(msg.utt).slice(0, 40) } : {}), ...(await voices().hear(String(msg.provider), msg.audio, String(msg.lang || ''), msg.values || {})) }); return;
     case 'live:realtime-test': hub.send('live-realtime', { provider: msg.provider, ...(await voices().realtimeTest(String(msg.provider), msg.values || {})) }); return;
     case 'live:voice-save': voices().save(msg.values || {}); Object.assign(cfg, C.load()); liveSend(); return;
     case 'live:file': return openFile(msg);

@@ -116,6 +116,7 @@
     { id: 'deepgram', label: 'Deepgram', logo: 'deepgram', brand: 'var(--fg)', desc: 'Fast and accurate · 30+ languages', key: 'deepgramApiKey' },
     { id: 'elevenlabs', label: 'ElevenLabs Scribe', logo: 'elevenlabs', brand: 'var(--fg)', desc: 'Very accurate, many languages', key: 'elevenLabsApiKey' },
     { id: 'openai', label: 'OpenAI Whisper', logo: 'openai', brand: 'var(--fg)', desc: 'OpenAI’s transcription API', key: 'openaiApiKey' },
+    { id: 'groq', label: 'Groq Whisper', mono: 'GQ', desc: 'Whisper large-v3 turbo, very fast · free tier', key: 'groqApiKey' },
     { id: 'assemblyai', label: 'AssemblyAI', mono: 'AA', desc: 'Accurate, detects the language', key: 'assemblyaiApiKey' },
     { id: 'google', label: 'Google Cloud Speech', logo: 'googlecloud', brand: '#4285F4', desc: 'Paid · 125+ languages', key: 'googleCloudApiKey' },
     { id: 'whisper', label: 'Whisper (local server)', mono: 'W', desc: 'On this computer, private (needs setup.sh)' },
@@ -757,6 +758,7 @@
     fishApiKey: { url: 'https://fish.audio/app/api-keys/', how: 'Sign in, open API keys, create one and copy it.', cost: 'Paid by use.' },
     googleCloudApiKey: { url: 'https://console.cloud.google.com/apis/credentials', how: 'Turn on the Text-to-Speech / Speech-to-Text API, then Create credentials → API key.', cost: 'Monthly free tier; needs a billing account.' },
     azureSpeechKey: { url: 'https://portal.azure.com/#create/Microsoft.CognitiveServicesSpeechServices', how: 'Create a Speech resource, then copy Key 1 and its region from Keys and Endpoint.', cost: 'Free tier (F0) with monthly limits.' },
+    groqApiKey: { url: 'https://console.groq.com/keys', how: 'Sign in to the Groq console, click Create API Key, copy it.', cost: 'Free tier with rate limits; very fast.' },
     assemblyaiApiKey: { url: 'https://www.assemblyai.com/app/api-keys', how: 'Sign in, open API Keys, copy your key.', cost: 'Free credit to start, then paid by use.' },
   };
   function keyField(p) {
@@ -1552,7 +1554,9 @@
     if (!window.Wake) return;
     const t = vals.liveStt || {};
     const lang = t.lang === 'hinglish' ? 'en-IN' : t.lang || navigator.language || 'en-GB';
-    Wake.configure({ wake: wakeOn(), live: voiceReady() && !!vals.liveTalk, lang, gain: +t.gain || 1 });
+    // A cloud speech-to-text with its key saved: Mic and Live use it (wake.js records each utterance).
+    const sp = STT.find((x) => x.id === t.provider), ext = !!(sp && sp.key && keysSaved[sp.key] && !sttFallback);
+    Wake.configure({ wake: wakeOn(), live: voiceReady() && !!vals.liveTalk, lang, gain: +t.gain || 1, ext });
     renderVoiceButtons();
   }
   /** Says a line with the chosen voice (Built-in), or nothing when another engine speaks. */
@@ -1566,6 +1570,19 @@
     u.onstart = () => { timed('audio'); setState('speaking'); if (window.Wake) Wake.saying = text; };
     u.onend = () => { if (window.Wake && Wake.saying === text) Wake.saying = ''; if (!speechSynthesis.speaking && !speechSynthesis.pending) { setState('idle'); if (window.Wake && !voiceTurn) Wake.converse(); } };
     speechSynthesis.speak(u);
+  }
+  // The cloud speech-to-text failed (no key, limit, offline): Chrome's recognition until the next reload.
+  let sttFallback = false; const uttAt = {};
+  function uttHeard(e) {
+    const ms = uttAt[e.utt] ? Math.round(performance.now() - uttAt[e.utt]) : null; delete uttAt[e.utt];
+    const h = $('c-heard'); if (h) { h.classList.remove('sending'); h.textContent = ''; }
+    if (!e.ok) {
+      sttFallback = true; wakeConfig();
+      health(`${(STT.find((x) => x.id === e.provider) || {}).label || 'Speech-to-text'} didn't work (${String(e.message || '').slice(0, 80)}). Using Chrome’s speech recognition for now.`, true);
+      act('live:wake-log', { line: `cloud speech-to-text failed: ${String(e.message || '').slice(0, 120)}` }); return;
+    }
+    act('live:wake-log', { line: `transcribed in ${ms} ms: "${String(e.text).slice(0, 60)}"` });
+    if (window.Wake) Wake.external(e.text);
   }
   // "Sending…" under the input bar while a spoken request goes out, until the answer starts.
   let sendingT = 0;
@@ -1624,6 +1641,13 @@
     Wake.onWake = () => { try { speechSynthesis.cancel(); } catch {} setState('listening'); sayLocal('Yes?'); };
     // The person talks over Jarvis: it stops speaking now, and the rest of that answer stays on screen.
     Wake.onBargeIn = (why) => bargeStop(why || 'words');
+    // An utterance for the cloud speech-to-text: transcribed on the server, then taken as what was said.
+    Wake.onUtterance = (b64) => {
+      const t = vals.liveStt || {}, id = 'u' + Date.now();
+      uttAt[id] = performance.now();
+      const h = $('c-heard'); if (h) { h.textContent = 'Transcribing…'; h.classList.add('sending'); }
+      act('live:hear', { provider: t.provider, audio: b64, lang: t.lang || '', utt: id });
+    };
     // Speech events go to the server log too (rate-limited), so a missed request can be traced.
     let wl = 0; Wake.log = (line) => { if (wl++ < 200) act('live:wake-log', { line: String(line).slice(0, 200) }); };
     Wake.onVoiceStart = (lvl, thr) => bargeDuck(lvl, thr);
@@ -2017,7 +2041,7 @@
           rerenderPanes(); break;
         case 'live-openrouter': if (e.url) window.open(e.url, '_blank', 'noopener'); break;
         case 'live-realtime': vstate.msg['rt:' + e.provider] = { ok: e.ok, message: e.message }; rerenderPanes(); break;
-        case 'live-heard': vstate.heard = e.ok ? e.text : ''; vstate.msg['stt:' + e.provider] = { ok: e.ok, message: e.ok ? 'Heard you:' : e.message }; rerenderPanes(); break;
+        case 'live-heard': if (e.utt) { uttHeard(e); break; } vstate.heard = e.ok ? e.text : ''; vstate.msg['stt:' + e.provider] = { ok: e.ok, message: e.ok ? 'Heard you:' : e.message }; rerenderPanes(); break;
         case 'live-perm': micPerm = e.mic || ''; rerenderPanes(); break;
         case 'state': if (voiceTurn && e.state === 'idle') speakReply(null, true); setState(e.state); break;
         case 'transcript':
