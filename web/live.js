@@ -522,7 +522,7 @@
   // Getting a key, for the Brain step (MeetInk's pattern): where to get it, the steps, then paste and Test.
   // OpenRouter connects in one click (OAuth with PKCE): the key comes back to Jarvis by itself.
   const KEYHELP = {
-    gemini: { url: 'https://aistudio.google.com/api-keys', label: 'Get a free key', steps: ['Open Google AI Studio and sign in with any Google account. No card needed.', 'Click <b>Create API key</b> (pick or create any project).', 'Copy the key (it starts with <code>AIza</code>), paste it below and press Test.'], note: 'On the free tier Google may use what you send to improve its models.' },
+    gemini: { url: 'https://aistudio.google.com/apikey', label: 'Get a free key', steps: ['Open Google AI Studio and sign in with any Google account. No card needed.', 'Click <b>Create API key</b> (pick or create any project).', 'Copy the key (it starts with <code>AIza</code>), paste it below and press Test.'], note: 'On the free tier Google may use what you send to improve its models.' },
     openai: { url: 'https://platform.openai.com/api-keys', label: 'Get a key', steps: ['Open OpenAI’s API keys page and sign in.', 'Click <b>Create new secret key</b>.', 'Copy it (it starts with <code>sk-</code>), paste it below and press Test.'], note: 'Paid by use: add credit under Billing first.' },
     anthropic: { url: 'https://console.anthropic.com/settings/keys', label: 'Get a key', steps: ['Open the Anthropic Console and sign in.', 'Click <b>Create Key</b>.', 'Copy it (it starts with <code>sk-ant-</code>), paste it below and press Test.'], note: 'Paid by use: add credit under Billing first.' },
     groq: { url: 'https://console.groq.com/keys', label: 'Get a free key', steps: ['Open the Groq console and sign in.', 'Click <b>Create API Key</b>.', 'Copy it (it starts with <code>gsk_</code>), paste it below and press Test.'], note: 'Free tier with rate limits.' },
@@ -703,9 +703,23 @@
       <div class="connect-acts"><button type="button" class="btn primary" data-rttest="${p.id}">Test and save</button>
         <span class="connect-msg ${m ? (m.ok ? 'ok' : 'bad') : ''}">${esc(m ? m.message : 'The key is stored in your keychain. Talking through it arrives in the next update; until then Jarvis uses your own setup.')}</span></div></div>`;
   }
+  // Where each voice provider's key comes from: the page, one line of how-to, and what it costs.
+  const VKEYHELP = {
+    geminiApiKey: { url: 'https://aistudio.google.com/apikey', how: 'Sign in to Google AI Studio, click Create API key, copy it.', cost: 'Free tier, no card needed (with limits).' },
+    openaiApiKey: { url: 'https://platform.openai.com/api-keys', how: 'Sign in, click Create new secret key, copy it.', cost: 'Paid by use: add credit under Billing first.' },
+    elevenLabsApiKey: { url: 'https://elevenlabs.io/app/settings/api-keys', how: 'Sign in, open your profile → API keys, create one and copy it.', cost: 'Free plan with a small monthly allowance; paid plans for more.' },
+    humeApiKey: { url: 'https://platform.hume.ai/settings/keys', how: 'Sign in to the Hume platform, open API keys, copy the API key.', cost: 'Paid by use; see Hume’s pricing page for any starting credit.' },
+    deepgramApiKey: { url: 'https://console.deepgram.com/', how: 'Sign in to the Deepgram console, open API Keys, create one.', cost: 'Free credit to start, then paid by use.' },
+    cartesiaApiKey: { url: 'https://play.cartesia.ai/keys', how: 'Sign in, open API keys, create one and copy it.', cost: 'Free tier with limited credits; paid plans for more.' },
+    fishApiKey: { url: 'https://fish.audio/app/api-keys/', how: 'Sign in, open API keys, create one and copy it.', cost: 'Paid by use.' },
+    googleCloudApiKey: { url: 'https://console.cloud.google.com/apis/credentials', how: 'Turn on the Text-to-Speech / Speech-to-Text API, then Create credentials → API key.', cost: 'Monthly free tier; needs a billing account.' },
+    azureSpeechKey: { url: 'https://portal.azure.com/#create/Microsoft.CognitiveServicesSpeechServices', how: 'Create a Speech resource, then copy Key 1 and its region from Keys and Endpoint.', cost: 'Free tier (F0) with monthly limits.' },
+    assemblyaiApiKey: { url: 'https://www.assemblyai.com/app/api-keys', how: 'Sign in, open API Keys, copy your key.', cost: 'Free credit to start, then paid by use.' },
+  };
   function keyField(p) {
     if (!p.key) return '';
-    return `<label class="cf"><span class="label">${esc(p.label)} API key</span><input data-vkey="${p.key}" type="password" autocomplete="off" placeholder="${keysSaved[p.key] ? 'Saved in your keychain' : 'Paste your key'}"></label>`
+    const h = VKEYHELP[p.key];
+    return `<label class="cf"><span class="label">${esc(p.label)} API key${h ? ` · <a href="${h.url}" target="_blank" rel="noreferrer">Get API key ↗</a>` : ''}</span><input data-vkey="${p.key}" type="password" autocomplete="off" placeholder="${keysSaved[p.key] ? 'Saved in your keychain' : 'Paste your key'}">${h ? `<span class="cf-hint">${esc(h.how)} <b>${esc(h.cost)}</b> Stored encrypted in your keychain, never shown again.</span>` : ''}</label>`
       + (p.region ? `<label class="cf"><span class="label">Azure region</span><input data-vregion type="text" autocomplete="off" placeholder="e.g. centralindia" value="${esc(azureRegion)}"></label>` : '');
   }
   function ttsPanel(p) {
