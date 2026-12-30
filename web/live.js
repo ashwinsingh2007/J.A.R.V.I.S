@@ -1161,6 +1161,21 @@
   // ---------- Voice in the window (Listening: Built-in): wake word -> request -> reply read aloud ----------
   let voiceTurn = false, spokenUpTo = 0, lastReply = '', wakeState = { state: 'off' };
   const voiceReady = () => !!vals.onboarded && vals.liveVoiceMode !== 'ready';
+  /** The time and the date are answered in the window at once (English and Hinglish), not by the brain. */
+  function quickAnswer(text) {
+    const t = String(text).toLowerCase().replace(/[?.!,]/g, ' ').replace(/\s+/g, ' ').trim();
+    const hing = /\b(kya|kitne|kitna|hai|hua|aaj|baje|batao|bata)\b/.test(t);
+    const d = new Date();
+    if (/^(what'?s|what is|what)? ?(the )?time( is it| now| is it now)?( please)?$|^(tell me|do you know) (the )?time$|^(time|samay) (kya|kitna) (hua|hai)( hai)?$|^kitne baje( hain| hai)?$|^(abhi )?time kya (hua|hai)$/.test(t)) {
+      const s2 = d.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', hour12: true }).replace(/\s?(am|pm)/i, (m) => ' ' + m.trim().toUpperCase());
+      return hing ? `Abhi ${s2} ho rahe hain.` : `It's ${s2}.`;
+    }
+    if (/^(what'?s|what is) (the |today'?s )?(date|day)( today)?$|^(what day is it|which day is it)( today)?$|^aaj (kya|kaunsi) (date|tareekh|tarikh) hai$|^aaj kaun ?sa din hai$|^date kya hai$/.test(t)) {
+      const s2 = d.toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' });
+      return hing ? `Aaj ${s2} hai.` : `It's ${s2}.`;
+    }
+    return '';
+  }
   function wakeOn() { return voiceReady() && !vals.wakeOff && !vals.voiceMuted; }
   function wakeConfig() {
     if (!window.Wake) return;
@@ -1205,6 +1220,8 @@
     Wake.onDictated = (text) => { $('ask-input').value = ''; if (text) { showView('talk'); post({ type: 'text', text }); } renderVoiceButtons(); };
     Wake.onCommand = (text) => {
       try { speechSynthesis.cancel(); } catch {}
+      const quick = quickAnswer(text);
+      if (quick) { addMsg({ role: 'you', text }); openId = null; addMsg({ role: 'jarvis', text: quick }); openId = null; renderThread(); sayLocal(quick); return; }
       voiceTurn = true; spokenUpTo = 0; lastReply = '';
       post({ type: 'text', text });
       setState('thinking');
