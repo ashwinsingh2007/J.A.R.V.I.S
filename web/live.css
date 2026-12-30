@@ -978,3 +978,8 @@ html[data-mode="light"] .hud-read .hk, html[data-mode="light"] .hr-tl .hs { colo
 .key-saved[hidden] { display: none; }
 .key-saved .brain-st { font-size: 13px; }
 .ks-last { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: .04em; margin-left: 2px; }
+button.hud-read.hr-br { right: -14%; bottom: 5%; }
+/* Backdrop: gentle, a deeper shade of the theme colour behind the orb, fading into the background */
+.talk .stage::before { width: min(96%, 74vh); filter: blur(16px);
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--accent) 44%, var(--bg)) 0%, color-mix(in srgb, var(--accent) 24%, var(--bg)) 38%, color-mix(in srgb, var(--accent) 9%, transparent) 64%, transparent 84%); }
+.talk .stage::before { background: radial-gradient(closest-side, color-mix(in srgb, var(--accent) 55%, var(--bg)) 0%, color-mix(in srgb, var(--accent) 32%, var(--bg)) 36%, color-mix(in srgb, var(--accent) 12%, transparent) 62%, transparent 84%); }

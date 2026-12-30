@@ -1418,7 +1418,10 @@
     const n = s.net || {}, bat = s.battery;
     $('hud-net').innerHTML = `<span class="hk">LINK</span><span>${n.online === false ? '<b class="warn">OFFLINE</b>' : '<b>ONLINE</b>'}${n.wifi && n.wifi.name ? ' · ' + esc(n.wifi.name) : ''}</span>${n.ip ? `<span class="hd">${esc(n.ip)}</span>` : ''}${bat ? `<span>PWR <b>${bat.pct}%</b>${bat.ac ? ' · AC' : ''}</span>` : ''}`;
     const working = sessions.filter((x) => x.status === 'working').length;
-    // (No sessions readout on the HUD: they live in the right panel and the Sessions page.)
+    // CURRENT: the session in front (or Jarvis) and what it's doing; a click opens Sessions.
+    const cur = activeSess(), running = sessions.filter((x) => x.status === 'working').length + jss.list.filter((x) => x.status === 'working').length;
+    const doing = cur ? ({ working: 'working', waiting: 'needs you', idle: 'idle' }[cur.status] || cur.status) : (HUD_STATE[jState] || jState).toLowerCase();
+    $('hud-cur').innerHTML = `<span class="hk">CURRENT</span><span><b>${esc((cur ? cur.name : 'Jarvis').toUpperCase())}</b> · ${esc(doing)}</span><span class="hd">${running ? `<b>${running}</b> running` : 'nothing running'}${approvals.length ? ` · <b class="warn">${approvals.length} need you</b>` : ''}</span>`;
   }
   function hudOn(on) {
     clearInterval(hudTimer); hudTimer = 0;
@@ -1975,6 +1978,8 @@
     ].sort((a, b) => b.at - a.at).slice(0, 6);
     $('h-recent').innerHTML = recent.length ? `<div class="rc-grid">${recent.map((r) => r.html).join('')}</div>` : '<div class="empty-note">Results from Jarvis and your agents show here.</div>';
   }
+  // data-go anywhere (the HUD's CURRENT readout, the right panel's See all sessions…); Home has its own handler.
+  document.addEventListener('click', (e) => { const b = e.target.closest('[data-go]'); if (!b || b.closest('#v-home, #set-nav, .rail')) return; if (b.dataset.sec) setSection = b.dataset.sec; showView(b.dataset.go); });
   $('v-home').addEventListener('click', (e) => {
     const b = e.target.closest('button'); if (!b) return;
     const d = b.dataset;
