@@ -520,6 +520,8 @@ function dbSay(r) {
   }
   return r.note || r.text || (r.ok ? 'Done.' : 'It did not work.');
 }
+/** The coding agent a request names: claude-code, codex or gemini; none means every agent (lists). */
+const dbAgent = (q) => (['claude-code', 'codex', 'gemini'].includes(String(q.agent || '')) ? { agent: String(q.agent) } : {});
 /** A plain answer (lists, messages): the payload when there is one, else the note. */
 async function dbPlain(p) {
   const r = await p;
@@ -545,14 +547,15 @@ function dbFollow(jobId, label) {
 }
 const DB_OPS = {
   status: async () => { const s = await require('./deskbridge').status(); return { ok: s.paired, text: s.message }; },
-  sessions: (q) => dbPlain(require('./deskbridge').tool('list_sessions', { agent: 'claude-code', ...(q.project ? { project: String(q.project).slice(0, 80) } : {}), limit: 15 })),
-  search: (q) => dbPlain(require('./deskbridge').tool('search_sessions', { query: String(q.query || '').slice(0, 200), agent: 'claude-code', limit: 10 })),
-  read: (q) => dbPlain(require('./deskbridge').tool('get_session_context', { sessionId: String(q.sessionId || ''), agent: 'claude-code', messages: Math.min(40, Math.max(1, Number(q.count) || 10)) })),
+  sessions: (q) => dbPlain(require('./deskbridge').tool('list_sessions', { ...dbAgent(q), ...(q.project ? { project: String(q.project).slice(0, 80) } : {}), limit: 20 })),
+  search: (q) => dbPlain(require('./deskbridge').tool('search_sessions', { query: String(q.query || '').slice(0, 200), ...dbAgent(q), limit: 10 })),
+  read: (q) => dbPlain(require('./deskbridge').tool('get_session_context', { sessionId: String(q.sessionId || ''), agent: dbAgent(q).agent || 'claude-code', messages: Math.min(40, Math.max(1, Number(q.count) || 10)) })),
   job: async (q) => { const r = await require('./deskbridge').tool('get_job', { jobId: String(q.jobId || ''), waitSeconds: 30 }, { timeout: 45000 }); return { ok: r.ok, text: dbSay(r) }; },
   send: async (q) => {
     const message = String(q.message || '').slice(0, 8000);
     if (!message) return { ok: false, text: 'No message given.' };
-    const args = q.path ? { path: String(q.path), message, waitSeconds: 20 } : { sessionId: String(q.sessionId || ''), agent: 'claude-code', message, waitSeconds: 20, delivery: 'auto' };
+    const agent = dbAgent(q).agent;
+    const args = q.path ? { path: String(q.path), message, waitSeconds: 20, ...(agent ? { agent } : {}) } : { sessionId: String(q.sessionId || ''), agent: agent || 'claude-code', message, waitSeconds: 20, delivery: 'auto' };
     if (!q.path && !args.sessionId) return { ok: false, text: 'Give a sessionId (deskbridge.sh sessions lists them) or a folder.' };
     const r = await require('./deskbridge').tool('send_to_session', args, { timeout: 40000 });
     hub.send('tool', { name: 'delegate', summary: `DeskBridge · ${message.slice(0, 80)}` });

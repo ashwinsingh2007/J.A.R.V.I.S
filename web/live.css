@@ -736,3 +736,5 @@ a.btn { text-decoration: none; }
 .mu-x { position: absolute; top: 6px; right: 8px; }
 .mu-credit { margin-top: 6px; font-size: 11.5px; }
 .badge.dot { min-width: 8px; width: 8px; height: 8px; padding: 0; }
+.db-note { display: flex; gap: 12px; align-items: center; justify-content: space-between; padding: 10px 14px; margin-bottom: 12px; border-radius: 10px; background: color-mix(in srgb, var(--accent) 10%, transparent); font-size: 13px; }
+.db-note.ok { background: color-mix(in srgb, var(--success, #3a7) 12%, transparent); }

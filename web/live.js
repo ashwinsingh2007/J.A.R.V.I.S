@@ -146,7 +146,7 @@
   const chromeTag = (t) => (t === 'hinglish' ? 'en-IN' : t || defaultLang());
   const vstate = { moreOpen: {}, modePicked: false, rtOpen: '', ttsOpen: '', sttOpen: '', voices: {}, msg: {}, filter: 'all', mics: [], heard: '', level: 0 };
   let connectOpen = '', brainTest = {};
-  const STEPS = ['Welcome', 'HUD', 'Voice & Listening', 'Speech brain', 'Harness agents', 'Permissions', 'Theme', 'Ready'];
+  const STEPS = ['Welcome', 'HUD', 'Voice & Listening', 'Speech brain', 'Harness agents', 'DeskBridge', 'Permissions', 'Theme', 'Ready'];
   // A ready-made voice hears, thinks and speaks in one: no Brain step, and no Listening or Voice screens.
   const skipped = (name) => vals.liveVoiceMode === 'ready' && name === 'Speech brain';
   // Voice & Listening has screens of its own, one at a time: the mode, then (own setup) listening, then voice.
@@ -338,8 +338,12 @@
           ${b.soon ? '' : `<span class="brain-acts">${enabled && !def ? `<button type="button" class="link" data-default="${b.id}">Make default</button>` : ''}<button type="button" class="link" data-connect="${b.id}" aria-expanded="${connectOpen === b.id}">${connectOpen === b.id ? 'Close' : 'Connect…'}</button></span>`}
         </div>`;
       }).join('');
+      // Several on: they work directly; DeskBridge puts their sessions and approvals in one place.
+      const many = BRAINS.filter((b) => !b.hidden && !b.soon && on.has(b.id)).length > 1;
+      const note = !many ? '' : dbs.paired ? '<div class="db-note ok"><span>DeskBridge is connected: Jarvis can use these agents together and reach their sessions.</span></div>'
+        : '<div class="db-note"><span><b>Works better with DeskBridge:</b> one place for every agent’s sessions, approvals and results. Without it, Jarvis still runs each agent directly: the default, or the one you name (“use Gemini for this”).</span><button type="button" class="btn primary sm" data-go-db>Connect DeskBridge</button></div>';
       return `<section class="msec"><h2>Harness agents</h2><p class="desc">Full agents with their own loop and tools, on this computer. Turn on several and mark a default; or name one to use it (“use Gemini for this”).</p>
-          <div class="msec-body"><div class="brains">${back}</div></div></section>`;
+          <div class="msec-body">${note}<div class="brains">${back}</div></div></section>`;
     },
     voice: () => {
       const t = vals.liveTts || {};
@@ -378,7 +382,7 @@
       const acts = p ? '' : `${d.found && !d.paired && !d.old && !d.off ? '<button class="btn primary" type="button" data-db="pair">Connect DeskBridge</button>' : ''}
         <button class="btn" type="button" data-db="status">Check again</button>
         ${d.paired || d.hasToken ? '<button class="btn" type="button" data-db="forget">Disconnect</button>' : ''}`;
-      return `<section class="msec"><p class="desc">Lets Jarvis reach your Claude Code sessions on this computer: “what is the Jarvis session doing?”, “ask the website session to fix the footer”. Jarvis reads back what it will send and waits for your yes.</p>
+      return `<section class="msec"><p class="desc">Connect DeskBridge so Jarvis can talk to Claude Code, Codex and Gemini CLI on this Mac: start tasks, check sessions and hear the results, all by voice. “What is the website session doing?” “Ask Codex to fix the footer.” Jarvis reads back what it will send and waits for your yes.</p>
         <div class="msec-body"><p class="brain-st ${st.st}" style="font-size:13px"><i></i>${esc(st.text)}</p>
         ${d.message && !d.paired && !p ? `<p class="faint">${esc(d.message)}</p>` : ''}${code}<div class="db-acts">${acts}</div>
         <p class="faint" style="margin-top:18px">Only on 127.0.0.1. The key DeskBridge gives stays encrypted on this computer and is used only by the Jarvis server. Disconnect forgets it here; remove Jarvis in the DeskBridge dashboard to revoke it there too.</p></div></section>`;
@@ -900,6 +904,8 @@
     const v = voiceClick(e); if (v === 'keep') return; if (v) { rerenderPanes(); return; }
     const b = e.target.closest('button'); if (!b || b.disabled) return;
     const d = b.dataset;
+    if ('obSkip' in d) { go(step + 1); return; }
+    if ('goDb' in d) { setSection = 'deskbridge'; if (view !== 'settings') showView('settings'); else renderSettings(); return; }
     if (d.db) { b.disabled = true; if (d.db === 'pair') b.textContent = 'Asking DeskBridge…'; act('live:deskbridge', { op: d.db }); return; }
     if (d.mode) save({ themeMode: d.mode });
     else if (d.look) save({ liveLook: d.look });
@@ -964,6 +970,7 @@
         <canvas id="welcome-orb" class="hero-orb" aria-hidden="true"></canvas></div>`,
     HUD: () => `<h1>How should Jarvis look?</h1><p class="lead">Pick the orb you’ll see while Jarvis listens, thinks and talks. The theme and colours are in Settings › Appearance.</p>${PANES.hud()}`,
     'Speech brain': () => `<h1>Speech brain</h1><p class="lead">The model Jarvis thinks and talks with. Gemini Nano is built into Chrome: free, and nothing leaves this computer.</p>${PANES.frontline()}`,
+    DeskBridge: () => `<h1>DeskBridge <span class="chip">RECOMMENDED</span></h1><p class="lead">One connection to all your AI coding agents. Optional: Jarvis works fully without it.</p>${PANES.deskbridge()}<p style="margin-top:14px"><button type="button" class="btn soft" data-ob-skip>Skip for now</button></p>`,
     'Harness agents': () => `<h1>Harness agents</h1><p class="lead">Full agents with their own loop and tools that do the real work. Jarvis hands them tasks and tells you how it went.</p>${PANES.agents()}`,
     Theme: () => `<h1>Pick a look</h1><p class="lead">Optional. The default is already set; skip this if you like it.</p>${PANES.appearance()}`,
     'Voice & Listening': () => `<div class="sub-ind" aria-label="Screen ${sub + 1} of ${subCount()}">${Array.from({ length: subCount() }, (_, i) => `<i class="${i === sub ? 'on' : i < sub ? 'done' : ''}"></i>`).join('')}<span>${sub + 1} / ${subCount()}</span></div>` + STEP_BODY[SUBS[Math.min(sub, subCount() - 1)]](),
@@ -986,7 +993,7 @@
     return big + `<section class="msec"><h2>Ready-made voice</h2><p class="desc">It still hands real work to your agents.</p>
       <div class="msec-body"><div class="brains">${REALTIME.map((p) => providerTile(p, 'rt', (rt.provider || 'gemini-live') === p.id)).join('')}</div></div></section>`;
   }
-  const HINTS = { Welcome: 'Everything here can be changed later in Settings.', HUD: 'Try the states under the preview.', 'Speech brain': 'You can change it any time in Settings.', Theme: 'Optional: Continue keeps the default.', 'Harness agents': 'Claude Code is the best tested. Several can be on at once.', Permissions: 'You can allow it later too.' };
+  const HINTS = { Welcome: 'Everything here can be changed later in Settings.', HUD: 'Try the states under the preview.', 'Speech brain': 'You can change it any time in Settings.', Theme: 'Optional: Continue keeps the default.', 'Harness agents': 'Claude Code is the best tested. Several can be on at once.', DeskBridge: 'You can connect it later in Settings, DeskBridge.', Permissions: 'You can allow it later too.' };
 
   function renderOnboarding() {
     const name = STEPS[step];
@@ -1010,6 +1017,7 @@
     if (name === 'HUD') { orbOn('preview-orb', 'idle'); previewState(previewSt); }
     if (name === 'Theme') orbOn('theme-orb', 'idle');
     if (name === 'Speech brain') { if (!nano.state) nanoCheck(); if (!oll.checked) act('live:ollama', { op: 'status' }); }
+    if (name === 'DeskBridge') { if (!dbs.asked) { dbs.asked = true; act('live:deskbridge', { op: 'status' }); } dbTick(); }
     $('ob-next').textContent = step === 0 ? 'Let’s set it up →' : name === 'Theme' ? 'Keep this look →' : 'Continue →';
   }
   function renderReady() {
@@ -1236,7 +1244,7 @@
   function renderSettings() {
     $('set-nav').innerHTML = SET_SECTIONS.map(([id, l]) => `<button type="button" data-sec="${id}" class="${id === setSection ? 'on' : ''}">${l}</button>`).join('');
     const title = SET_SECTIONS.find((s) => s[0] === setSection)[1];
-    const lead = { voice: 'How Jarvis sounds.', listening: 'How Jarvis hears you, and when it listens.', frontline: 'The model Jarvis thinks and talks with.', agents: 'Full agents with their own loop and tools that do the real work.', deskbridge: 'Your Claude Code sessions, by voice and chat.', appearance: 'Theme, accent colour, light or dark.', hud: 'How Jarvis looks while it listens, thinks and talks.', permissions: 'What Jarvis may use on this computer.', system: 'Versions and files.' }[setSection];
+    const lead = { voice: 'How Jarvis sounds.', listening: 'How Jarvis hears you, and when it listens.', frontline: 'The model Jarvis thinks and talks with.', agents: 'Full agents with their own loop and tools that do the real work.', deskbridge: 'One connection to all your AI coding agents.', appearance: 'Theme, accent colour, light or dark.', hud: 'How Jarvis looks while it listens, thinks and talks.', permissions: 'What Jarvis may use on this computer.', system: 'Versions and files.' }[setSection];
     orbOff('preview-orb'); orbOff('theme-orb');
     $('set-pane').innerHTML = `<h2>${title}</h2><p class="lead">${lead}</p>` + PANES[setSection]();
     if (setSection === 'appearance') orbOn('theme-orb', 'idle');
@@ -1673,7 +1681,7 @@
         }
         case 'reactor': if (Array.isArray(e.harnesses)) { harnesses = e.harnesses; if (loaded) rerenderPanes(); } break;
         case 'autostart': autostart = e; rerenderPanes(); break;
-        case 'deskbridge': { const was = !!dbs.pairing; dbs = { ...e, checked: true, asked: true, hasToken: e.paired || /no longer knows/.test(e.message || '') }; if (view === 'settings' && setSection === 'deskbridge') renderSettings(); else if (was !== !!dbs.pairing) dbTick(); break; }
+        case 'deskbridge': { const was = !!dbs.pairing; dbs = { ...e, checked: true, asked: true, hasToken: e.paired || /no longer knows/.test(e.message || '') }; if (!vals.onboarded && STEPS[step] === 'DeskBridge') renderOnboarding(); else if (view === 'settings' && (setSection === 'deskbridge' || setSection === 'agents')) renderSettings(); else if (was !== !!dbs.pairing) dbTick(); break; }
         case 'disk': diskEvent(e); break;
         case 'sysinfo': sys = e; if (view === 'system') { renderSys(); renderFixTop(); } break;
         case 'apps': disk.apps = e.items || []; renderApps(); break;

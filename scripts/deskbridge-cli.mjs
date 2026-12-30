@@ -3,9 +3,14 @@ import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 
-const [cmd = 'status', a = '', ...rest] = process.argv.slice(2);
+// --agent claude-code|codex|gemini anywhere picks the coding agent (lists show every agent without it).
+const argv = process.argv.slice(2);
+let agent = '';
+const ai = argv.indexOf('--agent');
+if (ai >= 0) { agent = argv[ai + 1] || ''; argv.splice(ai, 2); }
+const [cmd = 'status', a = '', ...rest] = argv;
 const b = rest.join(' ');
-const q = { op: 'deskbridge', cmd };
+const q = { op: 'deskbridge', cmd, ...(agent ? { agent } : {}) };
 switch (cmd) {
   case 'status': break;
   case 'sessions': if (a) q.project = [a, b].filter(Boolean).join(' '); break;
