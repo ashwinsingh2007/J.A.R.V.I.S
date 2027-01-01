@@ -46,7 +46,7 @@
     "test:voice": "node test/voice-livekit.mjs"
   },
   "devDependencies": {
-    "playwright": "^1.65.1"
+    "playwright": "^1.66.1"
   },
   "dependencies": {
     "livekit-client": "^2.26.3"
